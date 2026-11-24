@@ -2,6 +2,7 @@ package com.sellspark.SellsHRMS.service.greetings;
 
 import java.time.LocalDateTime;
 import java.time.Year;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 
@@ -10,10 +11,12 @@ import org.springframework.stereotype.Component;
 
 import com.sellspark.SellsHRMS.entity.Employee;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingDeliveryStatus;
+import com.sellspark.SellsHRMS.entity.greetings.GreetingOccurrence;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingOccurrenceStatus;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateMode;
 import com.sellspark.SellsHRMS.repository.EmployeeRepository;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingDeliveryRepository;
+import com.sellspark.SellsHRMS.repository.greetings.GreetingOccurrenceRepository;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingTemplateDefaultRepository;
 
 import jakarta.mail.internet.AddressException;
@@ -40,6 +43,7 @@ public class GreetingDeliveryWorker {
     private final GreetingDeliveryProperties properties;
     private final GreetingDeliveryService deliveryService;
     private final GreetingDeliveryRepository deliveryRepository;
+    private final GreetingOccurrenceRepository occurrenceRepository;
     private final EmployeeRepository employeeRepository;
     private final GreetingTemplateDefaultRepository templateDefaultRepository;
     private final GreetingTemplateRenderer templateRenderer;
@@ -58,6 +62,7 @@ public class GreetingDeliveryWorker {
         }
 
         LocalDateTime now = LocalDateTime.now();
+        LocalDateTime dueAtUtc = LocalDateTime.now(ZoneOffset.UTC);
 
         // Quarantine expired leases before discovery so no abandoned PROCESSING row is sent twice.
         int recovered = deliveryService.recoverExpiredLeases(now);
@@ -66,7 +71,7 @@ public class GreetingDeliveryWorker {
         }
 
         List<GreetingDeliveryRef> eligible = deliveryRepository.findEligibleForClaimRefs(
-                claimableStatuses(), sendableOccurrenceStatuses(), now,
+                claimableStatuses(), sendableOccurrenceStatuses(), now, dueAtUtc,
                 org.springframework.data.domain.PageRequest.of(0, properties.getBatchSize()))
                 .stream()
                 .map(row -> new GreetingDeliveryRef((Long) row[0], (Long) row[1]))
@@ -80,7 +85,7 @@ public class GreetingDeliveryWorker {
                 }
             } catch (Exception exception) {
                 log.error("Failed to process greeting delivery {} for org {}", ref.deliveryId(),
-                        ref.organisationId(), exception.getMessage());
+                        ref.organisationId(), exception);
             }
         }
         if (processed > 0) {
@@ -103,7 +108,20 @@ public class GreetingDeliveryWorker {
         if (!properties.isEnabled() || !properties.getScheduler().isEnabled()) {
             return;
         }
+        prepareDueOccurrences();
         processDeliveries();
+    }
+
+    private void prepareDueOccurrences() {
+        List<GreetingOccurrence> dueOccurrences = occurrenceRepository
+                .findDueForDelivery(sendableOccurrenceStatuses(), LocalDateTime.now(ZoneOffset.UTC));
+        for (var occurrence : dueOccurrences) {
+            try {
+                deliveryService.prepareDeliveries(occurrence.getId());
+            } catch (Exception exception) {
+                log.error("Failed to prepare due greeting occurrence {}", occurrence.getId(), exception);
+            }
+        }
     }
 
     private boolean processOne(Long organisationId, Long deliveryId) {

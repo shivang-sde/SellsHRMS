@@ -31,6 +31,7 @@ import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateDefault;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateMode;
 import com.sellspark.SellsHRMS.repository.EmployeeRepository;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingDeliveryRepository;
+import com.sellspark.SellsHRMS.repository.greetings.GreetingOccurrenceRepository;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingTemplateDefaultRepository;
 import com.sellspark.SellsHRMS.service.greetings.GreetingDeliveryProperties;
 import com.sellspark.SellsHRMS.service.greetings.GreetingDeliveryService;
@@ -55,6 +56,8 @@ class GreetingDeliveryWorkerTest {
     @Mock
     private GreetingDeliveryRepository deliveryRepository;
     @Mock
+    private GreetingOccurrenceRepository occurrenceRepository;
+    @Mock
     private EmployeeRepository employeeRepository;
     @Mock
     private GreetingTemplateDefaultRepository templateDefaultRepository;
@@ -75,7 +78,7 @@ class GreetingDeliveryWorkerTest {
         properties.setMaxAttempts(3);
         properties.setBackoff(Duration.ofMinutes(5));
         worker = new GreetingDeliveryWorker(properties, deliveryService, deliveryRepository,
-                employeeRepository, templateDefaultRepository, templateRenderer, smtpSender);
+                occurrenceRepository, employeeRepository, templateDefaultRepository, templateRenderer, smtpSender);
     }
 
     @Test
@@ -84,7 +87,7 @@ class GreetingDeliveryWorkerTest {
 
         assertEquals(0, worker.processDeliveries());
 
-        verifyNoInteractions(deliveryService, deliveryRepository, employeeRepository,
+        verifyNoInteractions(deliveryService, deliveryRepository, occurrenceRepository, employeeRepository,
                 templateDefaultRepository, templateRenderer, smtpSender);
     }
 
@@ -92,7 +95,7 @@ class GreetingDeliveryWorkerTest {
     void disabledSchedulerDoesNotRunTheWorker() {
         worker.scheduledProcess();
 
-        verifyNoInteractions(deliveryService, deliveryRepository, employeeRepository,
+        verifyNoInteractions(deliveryService, deliveryRepository, occurrenceRepository, employeeRepository,
                 templateDefaultRepository, templateRenderer, smtpSender);
     }
 
@@ -308,7 +311,7 @@ class GreetingDeliveryWorkerTest {
     void expiredLeasesAreRecoveredBeforeDiscovery() {
         when(deliveryService.recoverExpiredLeases(any(LocalDateTime.class))).thenReturn(2);
         when(deliveryRepository.findEligibleForClaimRefs(anyCollection(), anyCollection(),
-                any(LocalDateTime.class), any(Pageable.class))).thenReturn(List.of());
+                any(LocalDateTime.class), any(LocalDateTime.class), any(Pageable.class))).thenReturn(List.of());
 
         assertEquals(0, worker.processDeliveries());
 
@@ -318,7 +321,7 @@ class GreetingDeliveryWorkerTest {
     private void stubEligibleDelivery() {
         when(deliveryService.recoverExpiredLeases(any(LocalDateTime.class))).thenReturn(0);
         when(deliveryRepository.findEligibleForClaimRefs(anyCollection(), anyCollection(),
-                any(LocalDateTime.class), any(Pageable.class)))
+                any(LocalDateTime.class), any(LocalDateTime.class), any(Pageable.class)))
                 .thenReturn(List.<Object[]>of(new Object[] { ORG_ID, DELIVERY_ID }));
     }
 

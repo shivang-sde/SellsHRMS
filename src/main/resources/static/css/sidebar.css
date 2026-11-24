@@ -514,10 +514,10 @@
     height: 100vh;
     height: 100dvh;
 
+    /* Simple translucent dark background only.
+       backdrop-filter is intentionally NOT used: it sat above the sidebar
+       and blurred the open drawer. */
     background: var(--overlay);
-
-    backdrop-filter: blur(3px);
-    -webkit-backdrop-filter: blur(3px);
 
     opacity: 0;
     visibility: hidden;

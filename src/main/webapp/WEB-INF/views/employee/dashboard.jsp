@@ -2,7 +2,8 @@
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 
-<div class="container-fluid emp-dashboard-page">
+<div class="container-fluid emp-dashboard-page"
+     data-context-path="${pageContext.request.contextPath}">
 
     <%-- Section A: welcome and employee context --%>
     <%-- Section A: welcome and employee context --%>

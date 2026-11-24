@@ -2,6 +2,7 @@ package com.sellspark.SellsHRMS.service.greetings;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -163,6 +164,7 @@ public class GreetingDeliveryService {
                 SENDABLE_OCCURRENCE_STATUSES,
                 claimToken,
                 now,
+                LocalDateTime.now(ZoneOffset.UTC),
                 now.plus(lease));
         if (claimed != 1) {
             return Optional.empty();
@@ -199,6 +201,7 @@ public class GreetingDeliveryService {
                 SENDABLE_OCCURRENCE_STATUSES,
                 claimToken,
                 now,
+                LocalDateTime.now(ZoneOffset.UTC),
                 now.plus(lease));
         if (claimed != 1) {
             return null;

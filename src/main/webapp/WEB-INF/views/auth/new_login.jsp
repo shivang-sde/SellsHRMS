@@ -827,7 +827,7 @@
 
             <div class="hero-brand">
                 <i class="fa-solid fa-users"></i>
-                <span>SellsHRMS</span>
+                <span>HRMS</span>
             </div>
 
             <div class="hero-badge">

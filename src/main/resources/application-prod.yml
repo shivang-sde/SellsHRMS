@@ -133,6 +133,13 @@ notification:
         from-email: ${SYSTEM_FROM_EMAIL:noreply@sellspark.com}
         from-name: ${SYSTEM_FROM_NAME:Sellspark HRMS}
 
+greetings:
+  delivery:
+    enabled: ${GREETINGS_DELIVERY_ENABLED:true}
+    scheduler:
+      enabled: ${GREETINGS_DELIVERY_SCHEDULER_ENABLED:true}
+      fixed-delay-ms: ${GREETINGS_DELIVERY_SCHEDULER_FIXED_DELAY_MS:120000}
+
 # Server configuration
 server:
     port: ${SERVER_PORT:8080}

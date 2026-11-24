@@ -1,14 +1,19 @@
 package com.sellspark.SellsHRMS.repository.greetings;
 
+import java.util.Collection;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
-import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.sellspark.SellsHRMS.entity.greetings.GreetingOccurrence;
+import com.sellspark.SellsHRMS.entity.greetings.GreetingOccurrenceStatus;
+
 import jakarta.persistence.LockModeType;
 
 public interface GreetingOccurrenceRepository extends JpaRepository<GreetingOccurrence, Long> {
@@ -28,7 +33,7 @@ public interface GreetingOccurrenceRepository extends JpaRepository<GreetingOccu
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @EntityGraph(attributePaths = "occasion")
-    @org.springframework.data.jpa.repository.Query("""
+    @Query("""
             select o from GreetingOccurrence o
             where o.organisation.id = :organisationId
               and o.occasion.id = :occasionId
@@ -41,4 +46,16 @@ public interface GreetingOccurrenceRepository extends JpaRepository<GreetingOccu
 
     boolean existsByOrganisation_IdAndOccasion_IdAndOccurrenceYear(Long organisationId, Long occasionId,
             Integer occurrenceYear);
+
+    @EntityGraph(attributePaths = { "organisation", "occasion" })
+    @Query("""
+            select o from GreetingOccurrence o
+            where o.status in :statuses
+              and o.scheduledAtUtc <= :dueAtUtc
+              and o.occasion.enabled = true
+            order by o.scheduledAtUtc asc, o.id asc
+            """)
+    List<GreetingOccurrence> findDueForDelivery(
+            @Param("statuses") Collection<GreetingOccurrenceStatus> statuses,
+            @Param("dueAtUtc") LocalDateTime dueAtUtc);
 }

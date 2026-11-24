@@ -14,6 +14,21 @@ document.addEventListener("DOMContentLoaded", () => {
   
   const isMobile = () => window.innerWidth <= 992;
 
+  /* Guard: pages without the sidebar must not throw. */
+  if (!sidebar) return;
+
+  /* Single source of truth for the mobile drawer state:
+     class, overlay visibility, scroll lock and ARIA stay synchronized. */
+  const setMobileOpen = (open) => {
+    sidebar.classList.toggle("mobile-open", open);
+    overlay?.classList.toggle("visible", open);
+    document.body.style.overflow = open ? "hidden" : "";
+    toggleBtns.forEach(btn => {
+      btn.setAttribute("aria-expanded", String(open));
+      btn.setAttribute("aria-label", open ? "Close sidebar" : "Open sidebar");
+    });
+  };
+
   /* --------------------------------------------------
      1. Sidebar Toggle Logic
   -------------------------------------------------- */
@@ -21,13 +36,7 @@ document.addEventListener("DOMContentLoaded", () => {
     e?.stopPropagation();
     
     if (isMobile()) {
-      const isOpen = sidebar.classList.toggle("mobile-open");
-      overlay?.classList.toggle("visible", isOpen);
-      document.body.style.overflow = isOpen ? "hidden" : "";
-      toggleBtns.forEach(btn => {
-        btn.setAttribute("aria-expanded", String(isOpen));
-        btn.setAttribute("aria-label", isOpen ? "Close sidebar" : "Open sidebar");
-      });
+      setMobileOpen(!sidebar.classList.contains("mobile-open"));
     } else {
       const isCollapsed = sidebar.classList.toggle("collapsed");
       viewport?.classList.toggle("collapsed", isCollapsed);
@@ -45,14 +54,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
   toggleBtns.forEach(btn => btn.addEventListener("click", toggleSidebar));
 
-  overlay?.addEventListener("click", () => {
-    sidebar.classList.remove("mobile-open");
-    overlay.classList.remove("visible");
-    document.body.style.overflow = "";
-    toggleBtns.forEach(btn => {
-      btn.setAttribute("aria-expanded", "false");
-      btn.setAttribute("aria-label", "Open sidebar");
-    });
+  overlay?.addEventListener("click", () => setMobileOpen(false));
+
+  /* Escape closes the mobile drawer (registered once, not per open/close). */
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && sidebar.classList.contains("mobile-open")) {
+      setMobileOpen(false);
+    }
   });
 
   /* --------------------------------------------------
@@ -105,9 +113,7 @@ document.addEventListener("DOMContentLoaded", () => {
       // Mobile auto-close on link click
       a.addEventListener("click", () => {
         if (isMobile() && !a.classList.contains("toggle-link")) {
-          sidebar.classList.remove("mobile-open");
-          overlay?.classList.remove("visible");
-          document.body.style.overflow = "";
+          setMobileOpen(false);
         }
       });
     });
@@ -142,9 +148,7 @@ document.addEventListener("DOMContentLoaded", () => {
   -------------------------------------------------- */
   window.addEventListener("resize", () => {
     if (!isMobile()) {
-      sidebar.classList.remove("mobile-open");
-      overlay?.classList.remove("visible");
-      document.body.style.overflow = "";
+      setMobileOpen(false);
     }
     initTooltips();
   });

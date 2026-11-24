@@ -358,7 +358,9 @@
   --z-fixed: 1030;
   --z-header: 1040;
   --z-sidebar: 1050;
-  --z-overlay: 1060;
+  /* Mobile drawer overlay: must sit above sticky header (--z-header)
+     but BELOW the sidebar so the drawer stays above the overlay. */
+  --z-overlay: 1045;
   --z-modal: 1070;
   --z-popover: 1080;
   --z-tooltip: 1090;

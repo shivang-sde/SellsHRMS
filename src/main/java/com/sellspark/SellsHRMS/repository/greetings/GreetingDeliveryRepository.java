@@ -55,7 +55,10 @@ public interface GreetingDeliveryRepository extends JpaRepository<GreetingDelive
                and d.claimExpiresAt is null
                and (d.nextAttemptAt is null or d.nextAttemptAt <= :now)
                and d.occurrence.id in (
-                   select o.id from GreetingOccurrence o where o.status in :occurrenceStatuses)
+                   select o.id from GreetingOccurrence o
+                   where o.status in :occurrenceStatuses
+                     and o.scheduledAtUtc <= :dueAtUtc
+                     and o.occasion.enabled = true)
             """)
     int claim(@Param("organisationId") Long organisationId,
             @Param("deliveryId") Long deliveryId,
@@ -64,6 +67,7 @@ public interface GreetingDeliveryRepository extends JpaRepository<GreetingDelive
             @Param("occurrenceStatuses") Collection<GreetingOccurrenceStatus> occurrenceStatuses,
             @Param("claimToken") String claimToken,
             @Param("now") LocalDateTime now,
+            @Param("dueAtUtc") LocalDateTime dueAtUtc,
             @Param("expiresAt") LocalDateTime expiresAt);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
@@ -133,7 +137,10 @@ public interface GreetingDeliveryRepository extends JpaRepository<GreetingDelive
             select d.organisation.id, d.id from GreetingDelivery d
             where d.status in :statuses
               and d.occurrence.id in (
-                  select o.id from GreetingOccurrence o where o.status in :occurrenceStatuses)
+                  select o.id from GreetingOccurrence o
+                  where o.status in :occurrenceStatuses
+                    and o.scheduledAtUtc <= :dueAtUtc
+                    and o.occasion.enabled = true)
               and (d.nextAttemptAt is null or d.nextAttemptAt <= :now)
               and d.claimExpiresAt is null
             order by d.createdAt asc
@@ -142,6 +149,7 @@ public interface GreetingDeliveryRepository extends JpaRepository<GreetingDelive
             @Param("statuses") Collection<GreetingDeliveryStatus> statuses,
             @Param("occurrenceStatuses") Collection<GreetingOccurrenceStatus> occurrenceStatuses,
             @Param("now") LocalDateTime now,
+            @Param("dueAtUtc") LocalDateTime dueAtUtc,
             Pageable pageable);
 
     /**

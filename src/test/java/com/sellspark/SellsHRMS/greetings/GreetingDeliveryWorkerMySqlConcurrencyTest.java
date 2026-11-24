@@ -186,7 +186,7 @@ class GreetingDeliveryWorkerMySqlConcurrencyTest {
         List<Object[]> eligible = deliveryRepository.findEligibleForClaimRefs(
                 EnumSet.of(GreetingDeliveryStatus.PENDING, GreetingDeliveryStatus.RETRYING),
                 EnumSet.of(GreetingOccurrenceStatus.PENDING, GreetingOccurrenceStatus.PROCESSING),
-                LocalDateTime.now(), PageRequest.of(0, 10));
+                LocalDateTime.now(), LocalDateTime.now(java.time.ZoneOffset.UTC), PageRequest.of(0, 10));
         assertTrue(eligible.stream().noneMatch(row -> delivery.getId().equals(row[1])));
     }
 
@@ -332,11 +332,11 @@ class GreetingDeliveryWorkerMySqlConcurrencyTest {
                 .recurrenceType(GreetingRecurrenceType.VARIABLE_ANNUAL_DATE)
                 .timezone("UTC")
                 .build());
-        LocalDateTime scheduled = LocalDateTime.of(2026, 12, 25, 9, 0);
+        LocalDateTime scheduled = LocalDateTime.now(java.time.ZoneOffset.UTC).minusMinutes(1);
         GreetingOccurrence occurrence = occurrenceRepository.saveAndFlush(GreetingOccurrence.builder()
                 .organisation(organisation)
                 .occasion(occasion)
-                .occurrenceYear(2026)
+                .occurrenceYear(scheduled.getYear())
                 .scheduledLocalDateTime(scheduled)
                 .timezone("UTC")
                 .scheduledAtUtc(scheduled)

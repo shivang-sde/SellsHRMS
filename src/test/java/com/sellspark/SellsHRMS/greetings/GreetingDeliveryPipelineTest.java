@@ -6,9 +6,16 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.Year;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CyclicBarrier;
@@ -22,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,15 +59,19 @@ import com.sellspark.SellsHRMS.repository.greetings.GreetingOccurrenceRepository
 import com.sellspark.SellsHRMS.repository.greetings.GreetingTemplateDefaultRepository;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingTemplateOverrideRepository;
 import com.sellspark.SellsHRMS.service.greetings.GreetingDeliveryPreparation;
+import com.sellspark.SellsHRMS.service.greetings.GreetingDeliveryProperties;
 import com.sellspark.SellsHRMS.service.greetings.GreetingDeliveryService;
 import com.sellspark.SellsHRMS.service.greetings.GreetingDeliveryService.DeliveryOutcome;
 import com.sellspark.SellsHRMS.service.greetings.GreetingDeliveryService.GreetingDeliveryClaim;
+import com.sellspark.SellsHRMS.service.greetings.GreetingDeliveryWorker;
 import com.sellspark.SellsHRMS.service.greetings.GreetingDeliveryWriter;
 import com.sellspark.SellsHRMS.service.greetings.GreetingOrganisationContextService;
 import com.sellspark.SellsHRMS.service.greetings.GreetingRecipientResolution;
 import com.sellspark.SellsHRMS.service.greetings.GreetingRecipientResolver;
 import com.sellspark.SellsHRMS.service.greetings.GreetingTemplateRenderer;
 import com.sellspark.SellsHRMS.service.greetings.GreetingTemplateService;
+import com.sellspark.SellsHRMS.service.greetings.GreetingSmtpSender;
+import com.sellspark.SellsHRMS.service.greetings.GreetingSmtpSender.SmtpSendResult;
 
 @DataJpaTest(properties = {
         "spring.flyway.enabled=false",
@@ -75,7 +87,9 @@ import com.sellspark.SellsHRMS.service.greetings.GreetingTemplateService;
         GreetingTemplateService.class,
         GreetingOrganisationContextService.class,
         GreetingDeliveryWriter.class,
-        GreetingDeliveryService.class
+        GreetingDeliveryService.class,
+        GreetingDeliveryProperties.class,
+        GreetingDeliveryWorker.class
 })
 class GreetingDeliveryPipelineTest {
 
@@ -83,6 +97,12 @@ class GreetingDeliveryPipelineTest {
     private GreetingRecipientResolver recipientResolver;
     @Autowired
     private GreetingDeliveryService deliveryService;
+    @Autowired
+    private GreetingDeliveryProperties deliveryProperties;
+    @Autowired
+    private GreetingDeliveryWorker deliveryWorker;
+    @MockBean
+    private GreetingSmtpSender smtpSender;
     @Autowired
     private GreetingTemplateService templateService;
     @Autowired
@@ -217,7 +237,8 @@ class GreetingDeliveryPipelineTest {
         assertEquals(java.util.Set.of(aarav.getId(), diya.getId()), rendered.keySet());
         assertTrue(rendered.get(aarav.getId()).subject().contains("G-1"));
         assertTrue(rendered.get(aarav.getId()).htmlBody().contains("Sellspark"));
-        assertTrue(rendered.get(aarav.getId()).htmlBody().contains("2026"));
+        assertTrue(rendered.get(aarav.getId()).htmlBody()
+                .contains(String.valueOf(Year.now(ZoneOffset.UTC).getValue())));
         assertTrue(rendered.get(diya.getId()).subject().contains("G-2"));
 
         List<GreetingDelivery> deliveries = deliveriesFor(organisation, occurrence);
@@ -252,6 +273,66 @@ class GreetingDeliveryPipelineTest {
         assertEquals(0, second.createdCount());
         assertEquals(1, second.existingCount());
         assertEquals(1, deliveriesFor(organisation, occurrence).size());
+    }
+
+    @Test
+    void scheduledWorkerPreparesDueOccurrencesAndSendsOnlyEligibleDeliveriesOnce() {
+        Organisation organisation = saveOrganisation("Scheduled tenant");
+        Employee recipient = saveEmployee(organisation, "S-1", "scheduled@example.com",
+                Employee.EmployeeStatus.ACTIVE, false);
+        saveEmployee(organisation, "S-2", "scheduled.inactive@example.com",
+                Employee.EmployeeStatus.INACTIVE, false);
+
+        GreetingOccasion dueOccasion = saveOccasion(organisation, "SCHEDULED_DAY", null);
+        overrideRepository.saveAndFlush(GreetingTemplateOverride.builder()
+                .organisation(organisation)
+                .occasion(dueOccasion)
+                .templateMode(GreetingTemplateMode.CUSTOM)
+                .customSubject("{{occasionName}} wishes for {{employeeName}}")
+                .customHtmlBody("<p>Hello {{employeeName}} from {{organisationName}}</p>")
+                .build());
+        GreetingOccurrence dueOccurrence = saveOccurrence(organisation, dueOccasion);
+
+        GreetingOccasion futureOccasion = saveOccasion(organisation, "FUTURE_DAY", null);
+        saveDefault(null, "FUTURE_DAY", 1, "Future {{employeeName}}");
+        GreetingOccurrence futureOccurrence = saveOccurrence(organisation, futureOccasion,
+                LocalDateTime.now(ZoneOffset.UTC).plusHours(1));
+        deliveryService.prepareDeliveries(futureOccurrence.getId());
+
+        GreetingOccasion disabledOccasion = saveOccasion(organisation, "DISABLED_DAY", null);
+        disabledOccasion.setEnabled(false);
+        occasionRepository.saveAndFlush(disabledOccasion);
+        saveDefault(null, "DISABLED_DAY", 1, "Disabled {{employeeName}}");
+        GreetingOccurrence disabledOccurrence = saveOccurrence(organisation, disabledOccasion);
+        deliveryService.prepareDeliveries(disabledOccurrence.getId());
+
+        deliveryProperties.setEnabled(true);
+        deliveryProperties.getScheduler().setEnabled(true);
+        when(smtpSender.send(eq(organisation.getId()), eq("scheduled@example.com"), eq("S-1 Employee"),
+                anyString(), anyString()))
+                .thenReturn(new SmtpSendResult(DeliveryOutcome.SENT, null));
+
+        deliveryWorker.scheduledProcess();
+        deliveryWorker.scheduledProcess();
+
+        List<GreetingDelivery> dueDeliveries = deliveriesFor(organisation, dueOccurrence);
+        assertEquals(1, dueDeliveries.size());
+        assertEquals(GreetingDeliveryStatus.SENT, dueDeliveries.get(0).getStatus());
+        assertNotNull(dueDeliveries.get(0).getSentAt());
+        assertEquals(1, deliveriesFor(organisation, futureOccurrence).size());
+        assertEquals(GreetingDeliveryStatus.PENDING,
+                deliveriesFor(organisation, futureOccurrence).get(0).getStatus());
+        assertEquals(1, deliveriesFor(organisation, disabledOccurrence).size());
+        assertEquals(GreetingDeliveryStatus.PENDING,
+                deliveriesFor(organisation, disabledOccurrence).get(0).getStatus());
+
+        org.mockito.ArgumentCaptor<String> subject = org.mockito.ArgumentCaptor.forClass(String.class);
+        org.mockito.ArgumentCaptor<String> htmlBody = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(smtpSender, times(1)).send(eq(organisation.getId()), eq("scheduled@example.com"),
+                eq(recipient.getFirstName() + " Employee"), subject.capture(), htmlBody.capture());
+        assertEquals("SCHEDULED_DAY wishes for " + recipient.getFirstName() + " Employee", subject.getValue());
+        assertTrue(htmlBody.getValue().contains("Scheduled tenant"));
+        assertTrue(htmlBody.getValue().contains(recipient.getFirstName()));
     }
 
     @Test
@@ -426,11 +507,15 @@ class GreetingDeliveryPipelineTest {
     }
 
     private GreetingOccurrence saveOccurrence(Organisation organisation, GreetingOccasion occasion) {
-        LocalDateTime scheduled = LocalDateTime.of(2026, 12, 25, 9, 0);
+        return saveOccurrence(organisation, occasion, LocalDateTime.now(ZoneOffset.UTC).minusMinutes(1));
+    }
+
+    private GreetingOccurrence saveOccurrence(
+            Organisation organisation, GreetingOccasion occasion, LocalDateTime scheduled) {
         return occurrenceRepository.saveAndFlush(GreetingOccurrence.builder()
                 .organisation(organisation)
                 .occasion(occasion)
-                .occurrenceYear(2026)
+                .occurrenceYear(scheduled.getYear())
                 .scheduledLocalDateTime(scheduled)
                 .timezone("UTC")
                 .scheduledAtUtc(scheduled)
