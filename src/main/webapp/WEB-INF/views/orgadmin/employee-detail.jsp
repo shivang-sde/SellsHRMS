@@ -40,7 +40,7 @@
                     <div class="card-body">
                         <div class="row">
                             <div class="col-md-2 text-center">
-                                <img id="employeePhoto" src="/images/default-avatar.png"
+                                <img id="employeePhoto" src="${sessionScope.USER_PHOTO_URL != null ? sessionScope.USER_PHOTO_URL : '/static/images/default-avatar.png'}"
                                     class="img-fluid rounded-circle"
                                     style="width: 120px; height: 120px; object-fit: cover;" alt="Employee Photo">
                             </div>

@@ -2,11 +2,16 @@ package com.sellspark.SellsHRMS.controller.api;
 
 import com.sellspark.SellsHRMS.dto.admin.OrgAdminSummaryDTO;
 import com.sellspark.SellsHRMS.dto.organisation.*;
+import com.sellspark.SellsHRMS.config.UserPrincipal;
+import com.sellspark.SellsHRMS.entity.OrganisationPolicy;
 import com.sellspark.SellsHRMS.service.OrganisationAdminService;
 import com.sellspark.SellsHRMS.service.OrganisationPolicyService;
 import com.sellspark.SellsHRMS.service.OrganisationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -48,23 +53,82 @@ public class OrganisationRestController {
     }
 
     @PostMapping("/{orgId}/policy/create")
+    @PreAuthorize("hasAnyAuthority('ORG_ADMIN', 'SUPER_ADMIN')")
     public ResponseEntity<OrganisationPolicyDTO> createOrganisationPolicy(@PathVariable Long orgId,
-            @RequestBody OrganisationPolicyDTO dto) {
+            @RequestBody OrganisationPolicyDTO dto,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        requirePolicyOrgAccess(principal, orgId);
+        validateOtpEnableTransition(principal, dto);
         organisationPolicyService.createOrUpdatePolicy(orgId, dto);
         return ResponseEntity.ok(dto);
     }
 
     @GetMapping("/{orgId}/policy")
-    public ResponseEntity<OrganisationPolicyDTO> getOrganisationPolicy(@PathVariable Long orgId) {
+    @PreAuthorize("hasAnyAuthority('ORG_ADMIN', 'SUPER_ADMIN')")
+    public ResponseEntity<OrganisationPolicyDTO> getOrganisationPolicy(@PathVariable Long orgId,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        requirePolicyOrgAccess(principal, orgId);
         OrganisationPolicyDTO policy = organisationPolicyService.getOrganisationPolicyByOrgId(orgId);
         return ResponseEntity.ok(policy);
     }
 
     @PutMapping("/{orgId}/policy/{policyId}/update")
+    @PreAuthorize("hasAnyAuthority('ORG_ADMIN', 'SUPER_ADMIN')")
     public ResponseEntity<OrganisationPolicyDTO> updateOrganisationPolicy(@PathVariable Long orgId,
-            @PathVariable Long policyId, @RequestBody OrganisationPolicyDTO dto) {
+            @PathVariable Long policyId, @RequestBody OrganisationPolicyDTO dto,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        requirePolicyOrgAccess(principal, orgId);
+        validateOtpEnableTransition(principal, dto);
         organisationPolicyService.createOrUpdatePolicy(orgId, dto);
         return ResponseEntity.ok(dto);
+    }
+
+    @GetMapping("/policy/otp-login")
+    @PreAuthorize("hasAuthority('ORG_ADMIN')")
+    public ResponseEntity<OrganisationPolicyDTO> getOtpLoginPolicy(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(organisationPolicyService.getOtpLoginPolicy(principal));
+    }
+
+    @PutMapping("/policy/otp-login")
+    @PreAuthorize("hasAuthority('ORG_ADMIN')")
+    public ResponseEntity<OrganisationPolicyDTO> updateOtpLoginPolicy(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestBody OrganisationPolicyDTO dto) {
+        if (dto == null) {
+            throw new IllegalArgumentException("OTP login policy is required");
+        }
+        OrganisationPolicyDTO updated =
+                organisationPolicyService.updateOtpLoginEnabled(principal, dto.getOtpLoginEnabled());
+        return ResponseEntity.ok(updated);
+    }
+
+    private void validateOtpEnableTransition(UserPrincipal principal, OrganisationPolicyDTO dto) {
+        if (dto == null || !"ORG_ADMIN".equals(principal.getSystemRole())
+                || !Boolean.TRUE.equals(dto.getOtpLoginEnabled())) {
+            return;
+        }
+        boolean alreadyEnabled = organisationPolicyService.getPolicyForOrg(principal.getOrganisationId())
+                .map(OrganisationPolicy::getOtpLoginEnabled)
+                .map(Boolean.TRUE::equals)
+                .orElse(false);
+        if (!alreadyEnabled) {
+            organisationPolicyService.validateOtpLoginSmtpConfiguration(principal);
+        }
+    }
+
+    private void requirePolicyOrgAccess(UserPrincipal principal, Long orgId) {
+        if (principal == null) {
+            throw new AccessDeniedException("Authentication required");
+        }
+        if ("SUPER_ADMIN".equals(principal.getSystemRole())) {
+            return;
+        }
+        if (!"ORG_ADMIN".equals(principal.getSystemRole())
+                || principal.getOrganisationId() == null
+                || !principal.getOrganisationId().equals(orgId)) {
+            throw new AccessDeniedException("Organisation policy access denied");
+        }
     }
 
     // List all (summary)

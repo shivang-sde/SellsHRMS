@@ -10,16 +10,21 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 
 import com.sellspark.SellsHRMS.dto.organisation.OrganisationPolicyDTO;
+import com.sellspark.SellsHRMS.config.UserPrincipal;
 import com.sellspark.SellsHRMS.entity.Organisation;
 import com.sellspark.SellsHRMS.entity.OrganisationPolicy;
 import com.sellspark.SellsHRMS.exception.ResourceNotFoundException;
 import com.sellspark.SellsHRMS.repository.OrganisationPolicyRepository;
 import com.sellspark.SellsHRMS.repository.OrganisationRepository;
+import com.sellspark.SellsHRMS.notification.repository.OrganisationEmailConfigRepository;
 import com.sellspark.SellsHRMS.service.OrganisationPolicyService;
 import com.sellspark.SellsHRMS.validator.OrganisationPolicyValidator;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.http.HttpStatus;
+import com.sellspark.SellsHRMS.exception.core.HRMSException;
 
 @Service
 @RequiredArgsConstructor
@@ -29,6 +34,7 @@ public class OrganisationPolicyServiceImpl implements OrganisationPolicyService 
     private final OrganisationPolicyValidator validator;
     private final OrganisationPolicyRepository organisationPolicyRepository;
     private final OrganisationRepository organisationRepository;
+    private final OrganisationEmailConfigRepository organisationEmailConfigRepository;
 
     @Override
     public OrganisationPolicy createOrUpdatePolicy(Long orgId, OrganisationPolicyDTO policyDTO) {
@@ -75,6 +81,7 @@ public class OrganisationPolicyServiceImpl implements OrganisationPolicyService 
                 .weekOffDays(new ArrayList<>(List.of(DayOfWeek.SUNDAY)))
                 .carryForwardEnabled(false)
                 .encashmentEnabled(false)
+                .otpLoginEnabled(false)
                 .createdAt(LocalDateTime.now())
                 .updatedAt(LocalDateTime.now())
                 .build();
@@ -94,6 +101,74 @@ public class OrganisationPolicyServiceImpl implements OrganisationPolicyService 
         OrganisationPolicy policy = getPolicyForOrg(orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Organisation policy not found"));
         return mapEntityToDto(policy);
+    }
+
+    @Override
+    public OrganisationPolicyDTO getOtpLoginPolicy(UserPrincipal principal) {
+        Long orgId = requireAdministratorOrganisation(principal);
+        OrganisationPolicy policy = organisationPolicyRepository.findByOrganisationId(orgId)
+                .orElseGet(() -> createOtpPolicyForOrganisation(orgId));
+        return mapEntityToDto(policy);
+    }
+
+    @Override
+    public OrganisationPolicyDTO updateOtpLoginEnabled(UserPrincipal principal, Boolean otpLoginEnabled) {
+        Long orgId = requireAdministratorOrganisation(principal);
+        if (otpLoginEnabled == null) {
+            throw new IllegalArgumentException("otpLoginEnabled is required");
+        }
+        if (Boolean.TRUE.equals(otpLoginEnabled)) {
+            requireActiveSmtpConfiguration(orgId);
+        }
+
+        OrganisationPolicy policy = organisationPolicyRepository.findByOrganisationId(orgId)
+                .orElseGet(() -> createOtpPolicyForOrganisation(orgId));
+        policy.setOtpLoginEnabled(Boolean.TRUE.equals(otpLoginEnabled));
+        policy.setUpdatedAt(LocalDateTime.now());
+        if (policy.getId() == null) {
+            policy.setCreatedAt(LocalDateTime.now());
+        }
+        return mapEntityToDto(organisationPolicyRepository.save(policy));
+    }
+
+    @Override
+    public void validateOtpLoginSmtpConfiguration(UserPrincipal principal) {
+        requireActiveSmtpConfiguration(requireAdministratorOrganisation(principal));
+    }
+
+    private void requireActiveSmtpConfiguration(Long orgId) {
+        if (organisationEmailConfigRepository.findById(orgId)
+                .filter(config -> Boolean.TRUE.equals(config.getIsActive()))
+                .isEmpty()) {
+            throw new HRMSException(
+                    "Configure and activate your organisation SMTP settings before enabling OTP login.",
+                    "OTP_LOGIN_SMTP_REQUIRED",
+                    HttpStatus.PRECONDITION_FAILED);
+        }
+    }
+
+    private Long requireAdministratorOrganisation(UserPrincipal principal) {
+        if (principal == null) {
+            throw new AccessDeniedException("Authentication required");
+        }
+        if (!"ORG_ADMIN".equals(principal.getSystemRole())) {
+            throw new AccessDeniedException("Organisation policy access denied");
+        }
+        if (principal.getOrganisationId() == null) {
+            throw new AccessDeniedException("Organisation account is required");
+        }
+        return principal.getOrganisationId();
+    }
+
+    private OrganisationPolicy createOtpPolicyForOrganisation(Long orgId) {
+        Organisation org = organisationRepository.findById(orgId)
+                .orElseThrow(() -> new ResourceNotFoundException("Organisation not found"));
+        return organisationPolicyRepository.save(OrganisationPolicy.builder()
+                .organisation(org)
+                .otpLoginEnabled(false)
+                .createdAt(LocalDateTime.now())
+                .updatedAt(LocalDateTime.now())
+                .build());
     }
 
     @Override
@@ -151,6 +226,8 @@ public class OrganisationPolicyServiceImpl implements OrganisationPolicyService 
             entity.setCarryForwardEnabled(dto.getCarryForwardEnabled());
         if (dto.getEncashmentEnabled() != null)
             entity.setEncashmentEnabled(dto.getEncashmentEnabled());
+        if (dto.getOtpLoginEnabled() != null)
+            entity.setOtpLoginEnabled(Boolean.TRUE.equals(dto.getOtpLoginEnabled()));
         if (dto.getAdditionalNotes() != null)
             entity.setAdditionalNotes(dto.getAdditionalNotes());
 
@@ -205,6 +282,7 @@ public class OrganisationPolicyServiceImpl implements OrganisationPolicyService 
         dto.setMinMonthlyHours(policy.getMinMonthlyHours());
         dto.setCarryForwardEnabled(policy.getCarryForwardEnabled());
         dto.setEncashmentEnabled(policy.getEncashmentEnabled());
+        dto.setOtpLoginEnabled(Boolean.TRUE.equals(policy.getOtpLoginEnabled()));
         dto.setAdditionalNotes(policy.getAdditionalNotes());
         dto.setCreatedAt(policy.getCreatedAt());
         dto.setUpdatedAt(policy.getUpdatedAt());

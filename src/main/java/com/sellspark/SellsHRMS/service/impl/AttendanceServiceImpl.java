@@ -2,7 +2,7 @@ package com.sellspark.SellsHRMS.service.impl;
 
 import com.sellspark.SellsHRMS.dto.attendance.*;
 import com.sellspark.SellsHRMS.entity.*;
-import com.sellspark.SellsHRMS.exception.AttendanceAlreadyMarkedException;
+import com.sellspark.SellsHRMS.exception.AttendancePolicyException;
 import com.sellspark.SellsHRMS.exception.InvalidOperationException;
 import com.sellspark.SellsHRMS.exception.ResourceNotFoundException;
 import com.sellspark.SellsHRMS.exception.employee.EmployeeInactiveException;
@@ -13,6 +13,7 @@ import com.sellspark.SellsHRMS.notification.event.NotificationEventPublisher;
 import com.sellspark.SellsHRMS.repository.*;
 import com.sellspark.SellsHRMS.service.AttendanceLeaveSettlementService;
 import com.sellspark.SellsHRMS.service.AttendanceService;
+import com.sellspark.SellsHRMS.service.attendance.AttendancePolicyService;
 import com.sellspark.SellsHRMS.util.EmployeeHierarchyUtil;
 
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -28,7 +30,10 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.sql.SQLException;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -57,50 +62,55 @@ public class AttendanceServiceImpl implements AttendanceService {
     private final DeviceRepository deviceRepo;
 
     private final AttendanceLeaveSettlementService attendanceLeaveSettlementService;
+    private final AttendancePolicyService attendancePolicyService;
+    private final Clock clock;
 
     private final NotificationEventPublisher notificationEventPublisher;
 
     @Override
-    public PunchRecordResponse punchIn(PunchInRequest request) {
-        log.info("Processing punch in for employee: {}", request.getEmployeeId());
+    public PunchRecordResponse punchIn(Long employeeId, PunchInRequest request) {
+        return punchIn(employeeId, request, clock.instant());
+    }
 
-        Employee employee = employeeRepo.findById(request.getEmployeeId())
-                .orElseThrow(() -> new EmployeeNotFoundException(request.getEmployeeId()));
+    private PunchRecordResponse punchIn(Long employeeId, PunchInRequest request, Instant at) {
+        log.info("Processing punch in for employee: {}", employeeId);
 
-        OrganisationPolicy policy = policyRepo.findByOrganisation(employee.getOrganisation())
-                .orElseThrow(() -> new ResourceNotFoundException("Organisation policy", "policy",
-                        employee.getOrganisation().getName()));
+        Employee employee = employeeRepo.findByIdForUpdate(employeeId)
+                .orElseThrow(() -> new EmployeeNotFoundException(employeeId));
+        ZoneId zoneId = attendancePolicyService.zoneId(employee);
 
-        // Check if employee is active
-        if (employee.getStatus() != Employee.EmployeeStatus.ACTIVE) {
-            throw new EmployeeInactiveException(employee.getEmployeeCode());
+        // One open punch per employee, even when it was opened on a previous date.
+        List<PunchInOut> openPunches = openPunchesForUpdate(employeeId);
+        if (!openPunches.isEmpty()) {
+            PunchInOut activePunch = openPunches.get(0);
+            log.info("Punch-in ignored for employee {}; punch {} is still open", employeeId, activePunch.getId());
+            return mapToResponse(activePunch, summaryForRead(employee, activePunch), zoneId);
         }
 
-        // check if on leave
-        Optional<Leave> leave = leaveRepo.findApprovedLeaveByEmployeeAndDate(employee.getId(), LocalDate.now());
-        if (leave.isPresent()) {
-            throw new AttendanceAlreadyMarkedException("Can't punch in! You are on leave today");
-        }
-        ZoneId zoneId = ZoneId.of(employee.getOrganisation().getTimeZone());
-        LocalDate attendanceDate = LocalDate.ofInstant(request.getPunchIn(), zoneId);
+        LocalDate attendanceDate = LocalDate.ofInstant(at, zoneId);
 
-        // Check if already punched in today
         AttendanceSummary existingSummary = summaryRepo
-                .findByEmployeeIdAndAttendanceDate(employee.getId(), attendanceDate)
-                .orElseThrow(() -> new ResourceNotFoundException("AttendanceSummary", "employeeId", employee.getId()));
+                .findByEmployeeIdAndAttendanceDate(employeeId, attendanceDate)
+                .orElse(null);
 
-        if (existingSummary.getEffectivePunchIn() != null) {
-            throw new AttendanceAlreadyMarkedException("Already punched in today");
+        if (existingSummary != null && existingSummary.getEffectivePunchIn() != null) {
+            log.info("Punch-in is idempotent for employee {} on {}", employeeId, attendanceDate);
+            return mapToResponse(existingSummary.getPunchRecord(), existingSummary, zoneId);
         }
-        log.info("No existing punch in found for today. Proceeding with punch  {}", request);
 
-        // 1. Create punch record
+        attendancePolicyService.validatePunchIn(employee, at);
+
+        AttendanceSummary summary = existingSummary == null
+                ? attendancePolicyService.newSummary(employee, attendanceDate)
+                : existingSummary;
+
+        PunchInOut.PUNCHFROM punchedFrom = parsePunchedFrom(request.getPunchedFrom());
         PunchInOut punch = PunchInOut.builder()
                 .organisation(employee.getOrganisation())
                 .employee(employee)
-                .punchIn(request.getPunchIn())
+                .punchIn(at)
                 .punchSource(parsePunchSource(request.getSource()))
-                .punchedFrom(parsePunchedFrom(request.getPunchedFrom()))
+                .punchedFrom(punchedFrom)
                 .attendanceDate(attendanceDate)
                 .lat(request.getLat())
                 .lng(request.getLng())
@@ -108,85 +118,84 @@ public class AttendanceServiceImpl implements AttendanceService {
         try {
             punch = punchRepo.save(punch);
         } catch (DataIntegrityViolationException e) {
-            throw new AttendanceAlreadyMarkedException("Already punched in today");
-        }
-        // 2. Update attendance summary
-        // AttendanceSummary summary = summaryRepo
-        // .findByEmployeeIdAndAttendanceDate(employee.getId(), attendanceDate)
-        // .orElseThrow(() -> new ResourceNotFoundException(
-        // "Attendance summary not found. Please contact administrator."));
-
-        existingSummary.setStatus(AttendanceSummary.AttendanceStatus.PRESENT);
-        existingSummary.setPunchRecord(punch);
-        existingSummary.setEffectivePunchIn(request.getPunchIn());
-        existingSummary.setSource(AttendanceSummary.AttendanceSource.PUNCH_SYSTEM);
-        existingSummary.setRemarks("Punched in via " + request.getPunchedFrom());
-
-        // Check if late (example: 9:30 AM grace period)
-        // TODO: Get shift timing from employee's shift configuration
-        LocalDateTime punchIn = LocalDateTime.ofInstant(request.getPunchIn(), zoneId);
-        LocalTime allowedTime = policy.getOfficeStart().plusMinutes(policy.getLateGraceMinutes());
-
-        if (punchIn.toLocalTime().isAfter(allowedTime)) {
-            existingSummary.setIsLate(true);
+            if (isOneOpenPunchViolation(e)) {
+                throw new AttendancePolicyException("MULTIPLE_ACTIVE_PUNCHES",
+                        "Another open punch already exists for this employee. Close it before punching in again.");
+            }
+            throw e;
         }
 
-        summaryRepo.save(existingSummary);
+        summary.setStatus(AttendanceSummary.AttendanceStatus.PRESENT);
+        summary.setPunchRecord(punch);
+        summary.setEffectivePunchIn(at);
+        summary.setSource(AttendanceSummary.AttendanceSource.PUNCH_SYSTEM);
+        summary.setRemarks("Punched in via " + punchedFrom.name());
+        summary.setIsLate(attendancePolicyService.isLate(employee, at));
+        summary.setIsEarlyOut(false);
+
+        summaryRepo.save(summary);
         log.info("Punch in successful for employee: {}", employee.getEmployeeCode());
-        return mapToResponse(punch, existingSummary, zoneId);
+        return mapToResponse(punch, summary, zoneId);
     }
 
     @Override
-    public PunchRecordResponse punchOut(PunchOutRequest request) {
-        log.info("Processing punch out for punch ID: {}", request.getPunchId());
+    public PunchRecordResponse punchOut(Long employeeId, PunchOutRequest request) {
+        return punchOut(employeeId, request, clock.instant());
+    }
 
-        PunchInOut punch = punchRepo.findById(request.getPunchId())
-                .orElseThrow(() -> new ResourceNotFoundException("Punch record", "id", request.getPunchId()));
+    private PunchRecordResponse punchOut(Long employeeId, PunchOutRequest request, Instant at) {
+        log.info("Processing punch out for employee: {}", employeeId);
 
-        ZoneId zoneId = ZoneId.of(punch.getOrganisation().getTimeZone());
+        Employee employee = employeeRepo.findByIdForUpdate(employeeId)
+                .orElseThrow(() -> new EmployeeNotFoundException(employeeId));
+        ZoneId zoneId = attendancePolicyService.zoneId(employee);
 
-        OrganisationPolicy policy = policyRepo.findByOrganisation(punch.getOrganisation())
-                .orElseThrow(() -> new ResourceNotFoundException("Organisation policy", "policy",
-                        punch.getOrganisation().getName()));
-
-        // check if on leave
-        Optional<Leave> leave = leaveRepo.findApprovedLeaveByEmployeeAndDate(punch.getEmployee().getId(),
-                LocalDate.now());
-        if (leave.isPresent()) {
-            throw new AttendanceAlreadyMarkedException("Can't punch out! You are on leave today");
+        List<PunchInOut> openPunches = openPunchesForUpdate(employeeId);
+        if (openPunches.isEmpty()) {
+            AttendanceSummary todaySummary = summaryRepo
+                    .findForRead(employeeId, LocalDate.ofInstant(at, zoneId))
+                    .orElse(null);
+            if (todaySummary != null && todaySummary.getEffectivePunchOut() != null) {
+                return mapToResponse(todaySummary.getPunchRecord(), todaySummary, zoneId);
+            }
+            throw new AttendancePolicyException("NO_OPEN_PUNCH", "You are not currently punched in.");
         }
 
+        PunchInOut punch = openPunches.get(0);
         if (punch.getPunchOut() != null) {
-            throw new AttendanceAlreadyMarkedException("punched out");
+            return mapToResponse(punch, summaryForRead(employee, punch), zoneId);
         }
 
-        // Validate punch out time is after punch in
-        if (request.getPunchOut().isBefore(punch.getPunchIn())) {
+        if (at.isBefore(punch.getPunchIn())) {
             throw new InvalidOperationException("Punch out time cannot be before punch in time");
         }
 
-        punch.setPunchOut(request.getPunchOut());
-
-        // Calculate work hours
-        Duration duration = Duration.between(punch.getPunchIn(), punch.getPunchOut());
-        double hours = duration.toMinutes() / 60.0;
+        punch.setPunchOut(at);
+        double hours = Math.max(0, Duration.between(punch.getPunchIn(), at).toMinutes() / 60.0);
+        hours = Math.round(hours * 100.0) / 100.0;
         punch.setWorkHours(hours);
+        if (punch.getAttendanceDate() == null) {
+            // Legacy rows created before attendance_date was stamped.
+            punch.setAttendanceDate(LocalDate.ofInstant(punch.getPunchIn(), zoneId));
+        }
         punchRepo.save(punch);
 
-        // Update attendance summary
         AttendanceSummary summary = summaryRepo
-                .findByEmployeeIdAndAttendanceDate(
-                        punch.getEmployee().getId(),
-                        LocalDate.now(zoneId))
-                .orElseThrow(() -> new ResourceNotFoundException("Attendance summary not found"));
+                .findByEmployeeIdAndAttendanceDate(employeeId, punch.getAttendanceDate())
+                .orElseGet(() -> attendancePolicyService.newSummary(employee, punch.getAttendanceDate()));
 
-        summary.setEffectivePunchOut(request.getPunchOut());
-        summary.setWorkHours(hours);
-
-        double fullDayHours = policy.getStandardDailyHours();
+        OrganisationPolicy policy = policyRepo.findByOrganisation(employee.getOrganisation()).orElse(null);
+        double fullDayHours = policy != null && policy.getStandardDailyHours() != null
+                ? policy.getStandardDailyHours()
+                : 8.0;
         double halfDayHours = fullDayHours / 2;
 
-        // Determine status based on hours worked
+        summary.setPunchRecord(punch);
+        summary.setEffectivePunchIn(punch.getPunchIn());
+        summary.setEffectivePunchOut(at);
+        summary.setWorkHours(hours);
+        summary.setSource(AttendanceSummary.AttendanceSource.PUNCH_SYSTEM);
+
         if (hours >= fullDayHours) {
             summary.setStatus(AttendanceSummary.AttendanceStatus.PRESENT);
         } else if (hours >= halfDayHours) {
@@ -197,18 +206,64 @@ public class AttendanceServiceImpl implements AttendanceService {
             summary.setRemarks("Short day - worked " + String.format("%.2f", hours) + " hours");
         }
 
-        // Check if early out (example: before 5:30 PM)
-        // TODO: Get shift timing from employee's shift configuration
-        LocalDateTime punchOut = LocalDateTime.ofInstant(request.getPunchOut(), zoneId);
-        LocalTime allowedExit = policy.getOfficeClosed().minusMinutes(policy.getEarlyOutGraceMinutes());
-
-        if (punchOut.toLocalTime().isBefore(allowedExit)) {
-            summary.setIsEarlyOut(true);
-        }
-
+        boolean crossesMidnight = !punch.getAttendanceDate().equals(LocalDate.ofInstant(at, zoneId));
+        summary.setIsEarlyOut(!crossesMidnight && attendancePolicyService.isEarlyOut(employee, at));
         summaryRepo.save(summary);
 
         return mapToResponse(punch, summary, zoneId);
+    }
+
+    @Override
+    public AttendanceTodayResponse getTodayState(Long employeeId) {
+        return attendancePolicyService.getToday(employeeId);
+    }
+
+    private AttendanceSummary summaryForRead(Employee employee, PunchInOut punch) {
+        LocalDate date = punch.getAttendanceDate() != null
+                ? punch.getAttendanceDate()
+                : LocalDate.ofInstant(punch.getPunchIn(), attendancePolicyService.zoneId(employee));
+        return summaryRepo.findForRead(employee.getId(), date)
+                .orElseGet(() -> attendancePolicyService.newSummary(employee, date));
+    }
+
+    private List<PunchInOut> openPunchesForUpdate(Long employeeId) {
+        List<PunchInOut> openPunches = punchRepo.findOpenPunchesByEmployeeForUpdate(employeeId);
+        if (openPunches.size() > 1) {
+            log.error("Employee {} has {} open punches: {}", employeeId, openPunches.size(),
+                    openPunches.stream().map(PunchInOut::getId).toList());
+            throw new AttendancePolicyException("MULTIPLE_ACTIVE_PUNCHES",
+                    "Multiple open punch records were found for your account. Contact HR to reconcile your attendance.");
+        }
+        return openPunches;
+    }
+
+    private void requireNoOtherOpenPunch(Long employeeId, Long punchId) {
+        boolean anotherOpen = punchRepo.findOpenPunchesByEmployee(employeeId).stream()
+                .anyMatch(open -> !Objects.equals(open.getId(), punchId));
+        if (anotherOpen) {
+            throw new AttendancePolicyException("MULTIPLE_ACTIVE_PUNCHES",
+                    "This edit would create a second open punch for the employee. Close the other open punch first.");
+        }
+    }
+
+    private boolean isOneOpenPunchViolation(DataIntegrityViolationException exception) {
+        Throwable cause = exception;
+        while (cause != null) {
+            if (cause instanceof org.hibernate.exception.ConstraintViolationException constraintViolation) {
+                String constraintName = constraintViolation.getConstraintName();
+                if (constraintName != null
+                        && constraintName.toLowerCase(Locale.ROOT).contains("one_open_punch_per_employee")) {
+                    return true;
+                }
+            }
+            String message = cause.getMessage();
+            if (message != null
+                    && message.toLowerCase(Locale.ROOT).contains("one_open_punch_per_employee")) {
+                return true;
+            }
+            cause = cause.getCause();
+        }
+        return false;
     }
 
     @Override
@@ -224,6 +279,11 @@ public class AttendanceServiceImpl implements AttendanceService {
 
         if (summary.getEmployee() == null) {
             throw new InvalidOperationException("Attendance summary has no associated employee");
+        }
+        if (summary.getOrganisation() == null
+                || (!"SUPER_ADMIN".equals(role)
+                        && !Objects.equals(summary.getOrganisation().getId(), principal.getOrganisationId()))) {
+            throw new InvalidOperationException("You are not authorized to edit this attendance record");
         }
 
         Long targetEmployeeId = summary.getEmployee().getId();
@@ -289,6 +349,9 @@ public class AttendanceServiceImpl implements AttendanceService {
             }
             if (punchIn != null) {
                 punch.setAttendanceDate(LocalDate.ofInstant(punchIn, zoneId));
+            }
+            if (punchOut == null) {
+                requireNoOtherOpenPunch(targetEmployeeId, punch.getId());
             }
             punchRepo.save(punch);
         }
@@ -367,7 +430,7 @@ public class AttendanceServiceImpl implements AttendanceService {
         LocalDate today = LocalDate.now(zoneId);
 
         AttendanceSummary summary = summaryRepo
-                .findByEmployeeIdAndAttendanceDate(employeeId, today)
+                .findForRead(employeeId, today)
                 .orElseThrow(() -> new ResourceNotFoundException("Attendance record not found"));
 
         if (summary.getPunchRecord() != null) {
@@ -541,7 +604,7 @@ public class AttendanceServiceImpl implements AttendanceService {
         // Punch details
         if (punch != null) {
             response.setPunchId(punch.getId());
-            response.setPunchedFrom(punch.getPunchedFrom().name());
+            response.setPunchedFrom(punch.getPunchedFrom() == null ? "SYSTEM" : punch.getPunchedFrom().name());
             response.setPunchSource(
                     punch.getPunchSource() != null && !"null".equals(punch.getPunchSource().name())
                             ? punch.getPunchSource().name()
@@ -694,29 +757,20 @@ public class AttendanceServiceImpl implements AttendanceService {
             throw new InvalidOperationException("Employee does not belong to the device's organisation");
         }
 
+        Instant effectiveTime = request.getTimestamp() != null ? request.getTimestamp() : clock.instant();
+
         if ("IN".equalsIgnoreCase(request.getAction())) {
             PunchInRequest punchInRequest = new PunchInRequest();
-            punchInRequest.setEmployeeId(employee.getId());
-            punchInRequest.setPunchIn(request.getTimestamp());
+            punchInRequest.setClientTimestamp(request.getTimestamp());
             punchInRequest.setSource(PunchInOut.Source.BIOMETRIC.name());
             punchInRequest.setLat(request.getLat());
             punchInRequest.setLng(request.getLng());
             punchInRequest.setPunchedFrom(PunchInOut.PUNCHFROM.WFO.name()); // Assume WFO for devices
-            return punchIn(punchInRequest);
+            return punchIn(employee.getId(), punchInRequest, effectiveTime);
         } else if ("OUT".equalsIgnoreCase(request.getAction())) {
-            // Find the active punch record for today
-            AttendanceSummary summary = summaryRepo
-                    .findByEmployeeIdAndAttendanceDate(employee.getId(), LocalDate.now(zoneId))
-                    .orElseThrow(() -> new ResourceNotFoundException("No attendance record found for today"));
-
-            if (summary.getPunchRecord() == null) {
-                throw new ResourceNotFoundException("No punch-in record found to punch out");
-            }
-
             PunchOutRequest punchOutRequest = new PunchOutRequest();
-            punchOutRequest.setPunchId(summary.getPunchRecord().getId());
-            punchOutRequest.setPunchOut(request.getTimestamp());
-            return punchOut(punchOutRequest);
+            punchOutRequest.setClientTimestamp(request.getTimestamp());
+            return punchOut(employee.getId(), punchOutRequest, effectiveTime);
         } else {
             throw new InvalidOperationException("Invalid action: " + request.getAction());
         }

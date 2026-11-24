@@ -30,6 +30,12 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class PunchPreCheckResponse {
 
+    // ── Canonical server state ─────────────────────────────────
+    private String state;
+    private String reasonCode;
+    private String reason;
+    private boolean canPunchOut;
+
     // ── Holiday ────────────────────────────────────────────────
     private boolean holiday;
     private String  holidayName;          // null when not a holiday

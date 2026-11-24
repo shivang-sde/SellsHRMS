@@ -34,6 +34,10 @@ public interface SalarySlipRepository extends JpaRepository<SalarySlip, Long>, J
 
         List<SalarySlip> findByEmployee_IdOrderByPayRun_YearDescPayRun_MonthDesc(Long empId);
 
+        @EntityGraph(attributePaths = { "payRun" })
+        Optional<SalarySlip> findTopByEmployee_IdAndStatusNotOrderByPayRun_YearDescPayRun_MonthDesc(
+                        Long employeeId, SalarySlip.SlipStatus status);
+
         // 🔹 Fetch single slip by employee & payrun (to prevent duplicate slips)
         Optional<SalarySlip> findByEmployee_IdAndPayRun_Id(Long employeeId, Long payRunId);
 

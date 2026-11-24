@@ -33,18 +33,33 @@ function showToast(type, message) {
 
   const toast = document.createElement("div");
   toast.className = `hrms-toast hrms-toast-${type} showing`;
-  toast.innerHTML = `
-    <div class="toast-content">
-        <i class="fa-solid ${icons[type] || icons.info}"></i> 
-        <span class="toast-message">${message}</span>
-    </div>
-    <button type="button" class="toast-close" aria-label="Close">&times;</button>
-    <div class="toast-progress"></div>
-  `;
-  container.appendChild(toast);
 
-  const closeBtn = toast.querySelector(".toast-close");
+  const content = document.createElement("div");
+  content.className = "toast-content";
+
+  const iconNode = document.createElement("i");
+  iconNode.className = `fa-solid ${icons[type] || icons.info}`;
+  content.appendChild(iconNode);
+
+  const messageNode = document.createElement("span");
+  messageNode.className = "toast-message";
+  messageNode.textContent = message;
+  content.appendChild(messageNode);
+
+  const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
+  closeBtn.className = "toast-close";
+  closeBtn.setAttribute("aria-label", "Close");
+  closeBtn.textContent = "\u00D7";
   closeBtn.onclick = () => dismissToast(toast);
+
+  const progress = document.createElement("div");
+  progress.className = "toast-progress";
+
+  toast.appendChild(content);
+  toast.appendChild(closeBtn);
+  toast.appendChild(progress);
+  container.appendChild(toast);
 
   const autoDismiss = setTimeout(() => dismissToast(toast), 5000);
 

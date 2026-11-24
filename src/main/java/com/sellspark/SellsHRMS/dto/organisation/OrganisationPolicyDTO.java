@@ -56,6 +56,7 @@ public class OrganisationPolicyDTO {
     // Leave
     private Boolean carryForwardEnabled;
     private Boolean encashmentEnabled;
+    private Boolean otpLoginEnabled;
 
     private String additionalNotes;
 

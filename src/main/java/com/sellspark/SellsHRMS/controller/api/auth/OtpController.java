@@ -23,13 +23,12 @@ public class OtpController {
      * Generate OTP for an identifier (email or phone)
      */
     @PostMapping("/generate")
-    public ResponseEntity<ApiResponse<String>> generateOtp(@RequestParam String identifier) {
-        String otp = otpService.generateOtp(identifier);
+    public ResponseEntity<ApiResponse<Void>> generateOtp(@RequestParam String identifier) {
+        otpService.generateOtp(identifier);
         return ResponseEntity.ok(
-                ApiResponse.<String>builder()
+                ApiResponse.<Void>builder()
                         .success(true)
-                        .message("OTP generated successfully")
-                        .data(otp)
+                        .message("OTP request processed")
                         .build());
     }
 

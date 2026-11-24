@@ -16,6 +16,7 @@ $(document).ready(function () {
   // Initial load
   loadEmployeeProfile(employeeId);
   loadTodayPunch();
+  initializeEmailComposer();
 
   // =============================
   // LOAD TODAY'S PUNCH STATUS
@@ -158,6 +159,74 @@ $(document).ready(function () {
     punchInTime = null;
   }
 
+  function initializeEmailComposer() {
+    const $composer = $('#employeeEmailComposer');
+    if (!$composer.length) return;
+
+    function emailDraft() {
+      const recipient = $('#emailComposerRecipient').val().trim();
+      const input = $('#emailComposerRecipient')[0];
+      input.setCustomValidity('');
+      if (!recipient) {
+        input.setCustomValidity('Enter a recipient email address.');
+      }
+      if (!$composer[0].reportValidity()) return null;
+
+      return {
+        recipient,
+        subject: $('#emailComposerSubject').val(),
+        message: $('#emailComposerMessage').val()
+      };
+    }
+
+    function encodedDraft(draft) {
+      return {
+        recipient: encodeURIComponent(draft.recipient),
+        subject: encodeURIComponent(draft.subject),
+        message: encodeURIComponent(draft.message)
+      };
+    }
+
+    $('#openDeviceEmail').on('click', function () {
+      const draft = emailDraft();
+      if (!draft) return;
+      const encoded = encodedDraft(draft);
+      const link = document.createElement('a');
+      link.href = `mailto:${encoded.recipient}?subject=${encoded.subject}&body=${encoded.message}`;
+      link.hidden = true;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      $('#emailComposerStatus').text('Your device email app should open with this draft. Nothing is sent by SellsHRMS.');
+      $('#emailGmailFallback').addClass('d-none');
+    });
+
+    $('#openGmail').on('click', function () {
+      const draft = emailDraft();
+      if (!draft) return;
+      const encoded = encodedDraft(draft);
+      const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encoded.recipient}&su=${encoded.subject}&body=${encoded.message}`;
+      $('#emailGmailFallback').attr('href', gmailUrl).removeClass('d-none');
+      const link = document.createElement('a');
+      link.href = gmailUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.hidden = true;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      $('#emailComposerStatus').text('Gmail was requested in a new tab. It may require sign-in; use the link below if it did not open.');
+    });
+
+    $('#cancelEmailComposer').on('click', function () {
+      $composer[0].reset();
+      $('#emailComposerRecipient')[0].setCustomValidity('');
+      $('#emailComposerStatus').empty();
+      $('#emailGmailFallback').addClass('d-none').removeAttr('href');
+      $composer.closest('details').prop('open', false).find('summary').trigger('focus');
+    });
+  }
+
 
   async function loadEmployeeProfile(id) {
     const container = $('#employeeProfileContainer');
@@ -220,9 +289,6 @@ $(document).ready(function () {
     });
   }
 
-  // =============================
-  // TOAST (UTIL)
-  // =============================
 });
 
 

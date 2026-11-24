@@ -163,30 +163,49 @@ public class GlobalExceptionHandler {
                 return new ResponseEntity<>(errorResponse, HttpStatus.BAD_REQUEST);
         }
 
-        @ExceptionHandler(DataIntegrityViolationException.class)
-        public ResponseEntity<ErrorResponse> handleDataIntegrityViolation(
-                        DataIntegrityViolationException ex,
-                        WebRequest request) {
+        
+@ExceptionHandler(DataIntegrityViolationException.class)
+public ResponseEntity<ErrorResponse> handleDataIntegrityViolation(
+        DataIntegrityViolationException ex,
+        WebRequest request) {
 
-                HRMSException translated = DbExceptionTranslator.translate(ex);
-                if (translated == null) {
-                        translated = new HRMSException(
-                                        "A database constraint was violated.",
-                                        "DB_CONSTRAINT_VIOLATION",
-                                        HttpStatus.CONFLICT);
-                }
+    String traceId = java.util.UUID.randomUUID().toString();
+    MDC.put("traceId", traceId);
 
-                log.error("Data integrity violation: {}", translated.getMessage(), ex);
+    try {
+        HRMSException translated = DbExceptionTranslator.translate(ex);
 
-                ErrorResponse errorResponse = ErrorResponse.of(
-                                translated.getHttpStatus().value(),
-                                translated.getHttpStatus().getReasonPhrase(),
-                                translated.getErrorCode(),
-                                translated.getMessage(),
-                                getPath(request));
-
-                return new ResponseEntity<>(errorResponse, translated.getHttpStatus());
+        if (translated == null) {
+            translated = new HRMSException(
+                    "This record conflicts with existing data. Please review your entries and try again.",
+                    "DB_CONSTRAINT_VIOLATION",
+                    HttpStatus.CONFLICT);
         }
+
+        log.error(
+                "TraceID={} | Database integrity violation | ErrorCode={}",
+                traceId,
+                translated.getErrorCode(),
+                ex);
+
+        ErrorResponse errorResponse = ErrorResponse.of(
+                translated.getHttpStatus().value(),
+                translated.getHttpStatus().getReasonPhrase(),
+                translated.getErrorCode(),
+                translated.getMessage(),
+                getPath(request));
+
+        errorResponse.setTraceId(traceId);
+
+        return new ResponseEntity<>(
+                errorResponse,
+                translated.getHttpStatus());
+
+    } finally {
+        MDC.remove("traceId");
+    }
+}
+
 
         @ExceptionHandler({ InvalidDataAccessResourceUsageException.class,
                         SQLSyntaxErrorException.class,

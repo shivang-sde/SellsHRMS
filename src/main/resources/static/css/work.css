@@ -1,301 +1,284 @@
-/* work.css - Styles for Work Management Module */
+/* ============================================================
+   WORK MANAGEMENT MODULE — work.css
+   Modern Slate & Zinc Edition
+   ============================================================ */
 
-/* Dashboard Stats Cards */
-.stats-card {
-    transition: transform 0.2s, box-shadow 0.2s;
+:root {
+  --work-slate-50: #f8fafc;
+  --work-slate-100: #f1f5f9;
+  --work-slate-200: #e2e8f0;
+  --work-slate-300: #cbd5e1;
+  --work-slate-400: #94a3b8;
+  --work-slate-500: #64748b;
+  --work-slate-600: #475569;
+  --work-slate-700: #334155;
+  --work-slate-800: #1e293b;
+  --work-slate-900: #0f172a;
+
+  --work-primary: #2563eb;
+  --work-primary-soft: #eff6ff;
+  --work-accent: #0284c7;
 }
 
-.stats-card:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 8px 16px rgba(0,0,0,0.1) !important;
+/* ── Slate Helpers & Tabular Numerals ──────────────────────── */
+.text-slate-700 { color: var(--work-slate-700) !important; }
+.text-slate-900 { color: var(--work-slate-900) !important; }
+.bg-slate-50 { background-color: var(--work-slate-50) !important; }
+.tabular-nums { font-variant-numeric: tabular-nums; }
+
+/* ── Dashboard Bento & Stats Cards ─────────────────────────── */
+.work-stat-card,
+.work-panel-card,
+.stats-card,
+.project-card {
+  border: 1px solid var(--work-slate-200) !important;
+  border-radius: 1rem;
+  background-color: #ffffff;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
-/* List Items */
+.work-stat-card:hover,
+.stats-card:hover,
+.project-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--work-slate-300) !important;
+  box-shadow: 0 10px 24px -10px rgba(15, 23, 42, 0.14) !important;
+}
+
+.work-stat-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  flex-shrink: 0;
+}
+
+.work-panel-card .list-group-item {
+  border-color: var(--work-slate-100);
+  padding: 0.95rem 1.25rem;
+  transition: background-color 0.15s ease;
+}
+
+.work-panel-card .list-group-item:hover {
+  background-color: var(--work-slate-50);
+}
+
+.project-card {
+  border-left: 4px solid var(--work-accent) !important;
+}
+
+/* ── List Items ────────────────────────────────────────────── */
 .list-group-item-action {
-    transition: all 0.2s ease;
-    border-left: 3px solid transparent;
+  border-left: 3px solid transparent;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
 }
 
 .list-group-item-action:hover {
-    border-left-color: #0ea5e9;
-    background-color: #f8fafc;
-    transform: translateX(4px);
+  border-left-color: var(--work-primary);
+  background-color: var(--work-slate-50);
+  transform: translateX(3px);
 }
 
-/* Table Styles */
-.table-hover tbody tr {
-    transition: all 0.2s ease;
+/* ── Tables & Ticket Rows ──────────────────────────────────── */
+.table td,
+.table th,
+#ticketsTable th,
+#ticketsTable td {
+  vertical-align: middle;
+  border-color: var(--work-slate-100);
 }
 
-.table-hover tbody tr:hover {
-    background-color: #f8fafc;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+#ticketsTable th,
+#ticketsTable td {
+  padding-top: 0.85rem;
+  padding-bottom: 0.85rem;
 }
 
-/* Status Badges */
+.table-hover tbody tr,
+.ticket-row {
+  transition: background-color 0.16s ease;
+}
+
+.table-hover tbody tr:hover,
+.ticket-row:hover {
+  background-color: var(--work-slate-50);
+}
+
+.ticket-open { background-color: #eff6ff; }
+.ticket-in-progress { background-color: #fffbeb; }
+.ticket-resolved { background-color: #ecfdf5; }
+.ticket-closed { background-color: var(--work-slate-100); }
+
+/* ── Badges & Priority Accents ─────────────────────────────── */
 .badge {
-    padding: 0.35rem 0.65rem;
-    font-weight: 600;
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
+  padding: 0.36rem 0.65rem;
+  font-weight: 600;
+  font-size: 0.72rem;
+  letter-spacing: 0.03em;
+  border-radius: 999px;
 }
 
-/* Priority Badges */
-.badge.bg-danger {
-    background-color: #ef4444 !important;
-}
+.task-priority-high { border-left: 4px solid #ef4444; }
+.task-priority-medium { border-left: 4px solid #f59e0b; }
+.task-priority-low { border-left: 4px solid #06b6d4; }
 
-.badge.bg-warning {
-    background-color: #f59e0b !important;
-}
-
-.badge.bg-info {
-    background-color: #06b6d4 !important;
-}
-
-/* Loading Overlay */
-.loading-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(255, 255, 255, 0.9);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 9999;
-}
-
-/* Card Headers */
+/* ── Cards, Forms & Modals ─────────────────────────────────── */
 .card-header {
-    padding: 1rem 1.5rem;
+  padding: 1rem 1.5rem;
+  background-color: #ffffff;
+  border-bottom: 1px solid var(--work-slate-100);
 }
 
-.card-header h5 {
-    font-size: 1.125rem;
-    font-weight: 600;
+.card-header h5,
+.card-header h6 {
+  font-weight: 700;
+  color: var(--work-slate-900);
 }
 
-/* Form Styles */
 .form-label {
-    font-weight: 600;
-    font-size: 0.875rem;
-    color: #475569;
-    margin-bottom: 0.5rem;
+  font-weight: 600;
+  font-size: 0.84rem;
+  color: var(--work-slate-700);
+  margin-bottom: 0.45rem;
+}
+
+.form-control,
+.form-select {
+  border-radius: 0.65rem;
+  border-color: var(--work-slate-200);
+  color: var(--work-slate-800);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .form-control:focus,
 .form-select:focus {
-    border-color: #0ea5e9;
-    box-shadow: 0 0 0 0.2rem rgba(14, 165, 233, 0.15);
+  border-color: var(--work-primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
 
-/* Button Group */
-.btn-group-sm .btn {
-    padding: 0.25rem 0.5rem;
-    font-size: 0.875rem;
-}
-
-/* Activity Timeline */
-#activityLog .d-flex {
-    position: relative;
-    padding-left: 1rem;
-}
-
-#activityLog .d-flex::before {
-    content: '';
-    position: absolute;
-    left: 20px;
-    top: 50px;
-    bottom: -10px;
-    width: 2px;
-    background: #e5e7eb;
-}
-
-#activityLog .d-flex:last-child::before {
-    display: none;
-}
-
-/* Attachment List */
-#attachmentsList .border {
-    transition: all 0.2s ease;
-}
-
-#attachmentsList .border:hover {
-    background-color: #f8fafc;
-    border-color: #0ea5e9 !important;
-}
-
-/* Modal Enhancements */
 .modal-content {
-    border: none;
-    border-radius: 0.5rem;
-    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 
-                0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  border: 1px solid var(--work-slate-200);
+  border-radius: 1rem;
+  box-shadow: 0 22px 40px -12px rgba(15, 23, 42, 0.18);
 }
 
 .modal-header {
-    border-bottom: 2px solid #f1f5f9;
-    padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid var(--work-slate-100);
+  padding: 1.15rem 1.5rem;
 }
 
 .modal-title {
-    font-weight: 600;
-    color: #1e293b;
+  font-weight: 700;
+  color: var(--work-slate-900);
 }
 
 .modal-footer {
-    border-top: 2px solid #f1f5f9;
-    padding: 1rem 1.5rem;
+  border-top: 1px solid var(--work-slate-100);
+  padding: 1rem 1.5rem;
 }
 
-/* Quick Info Card */
-#quickInfo .progress {
-    background-color: #e5e7eb;
+/* ── Activity Timeline & Attachments ───────────────────────── */
+#activityLog .d-flex {
+  position: relative;
+  padding-left: 1rem;
 }
 
-#quickInfo .progress-bar {
-    background-color: #0ea5e9;
+#activityLog .d-flex::before {
+  content: "";
+  position: absolute;
+  left: 20px;
+  top: 48px;
+  bottom: -10px;
+  width: 2px;
+  background: var(--work-slate-200);
 }
 
-/* Responsive Tables */
-@media (max-width: 768px) {
-    .table-responsive {
-        border: none;
-    }
-    
-    .btn-group {
-        display: flex;
-        flex-direction: column;
-    }
-    
-    .btn-group .btn {
-        border-radius: 0.375rem !important;
-        margin-bottom: 0.25rem;
-    }
+#activityLog .d-flex:last-child::before {
+  display: none;
 }
 
-/* Empty State */
-.text-center .fa-3x {
-    font-size: 3rem;
-}
-
-/* Filter Section */
-.card-body .row.g-3 {
-    align-items: flex-end;
-}
-
-/* Project Cards Enhancement */
-.project-card {
-    border-left: 4px solid #0ea5e9;
-    transition: all 0.3s ease;
-}
-
-.project-card:hover {
-    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
-}
-
-/* Task Priority Indicator */
-.task-priority-high {
-    border-left: 4px solid #ef4444;
-}
-
-.task-priority-medium {
-    border-left: 4px solid #f59e0b;
-}
-
-.task-priority-low {
-    border-left: 4px solid #06b6d4;
-}
-
-/* Ticket Status Colors */
-.ticket-open {
-    background-color: #dbeafe;
-}
-
-.ticket-in-progress {
-    background-color: #fef3c7;
-}
-
-.ticket-resolved {
-    background-color: #d1fae5;
-}
-
-.ticket-closed {
-    background-color: #f3f4f6;
-}
-
-.ticket-row:hover {
-  background-color: #f8f9fa;
-  box-shadow: 0 0 8px rgba(0,0,0,0.05);
-  transition: all 0.2s ease-in-out;
-}
-
-.badge {
-  font-size: 0.75rem;
-  padding: 0.35em 0.5em;
-}
-
-.table td, .table th {
-  vertical-align: middle;
-}
-
+#attachmentsList .border,
 #ticketAttachmentsList > div {
-  background: #f8f9fa;
-  padding: 0.5rem;
-  border-radius: 0.4rem;
-  transition: background 0.2s;
+  background-color: var(--work-slate-50);
+  border-color: var(--work-slate-200) !important;
+  border-radius: 0.65rem;
+  padding: 0.6rem 0.75rem;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
 }
 
+#attachmentsList .border:hover,
 #ticketAttachmentsList > div:hover {
-  background: #e9ecef;
-}
-
-
-/* Animation */
-@keyframes fadeIn {
-    from {
-        opacity: 0;
-        transform: translateY(10px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-.card {
-    animation: fadeIn 0.3s ease-in-out;
-}
-
-/* Custom Scrollbar */
-.table-responsive::-webkit-scrollbar {
-    height: 8px;
-}
-
-.table-responsive::-webkit-scrollbar-track {
-    background: #f1f5f9;
-    border-radius: 4px;
-}
-
-.table-responsive::-webkit-scrollbar-thumb {
-    background: #cbd5e1;
-    border-radius: 4px;
-}
-
-.table-responsive::-webkit-scrollbar-thumb:hover {
-    background: #94a3b8;
+  background-color: var(--work-primary-soft);
+  border-color: #93c5fd !important;
 }
 
 #uploadArea.dragover {
-    background-color: #e9f7ff;
-    border-color: #007bff;
+  background-color: var(--work-primary-soft);
+  border-color: var(--work-primary);
 }
 
 .attachment-icon {
-    font-size: 1.5rem;
-    width: 30px;
-    text-align: center;
+  font-size: 1.4rem;
+  width: 32px;
+  text-align: center;
+  color: var(--work-slate-600);
+}
+
+/* ── Quick Info & Loading Overlay ──────────────────────────── */
+#quickInfo .progress {
+  background-color: var(--work-slate-200);
+  border-radius: 999px;
+}
+
+#quickInfo .progress-bar {
+  background-color: var(--work-primary);
+}
+
+.loading-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(248, 250, 252, 0.85);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+}
+
+/* ── Scrollbars & Responsive Adjustments ───────────────────── */
+.table-responsive::-webkit-scrollbar {
+  height: 7px;
+}
+
+.table-responsive::-webkit-scrollbar-track {
+  background: var(--work-slate-100);
+  border-radius: 999px;
+}
+
+.table-responsive::-webkit-scrollbar-thumb {
+  background: var(--work-slate-300);
+  border-radius: 999px;
+}
+
+.table-responsive::-webkit-scrollbar-thumb:hover {
+  background: var(--work-slate-400);
+}
+
+@media (max-width: 768px) {
+  .table-responsive {
+    border: none;
+  }
+
+  .btn-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .btn-group .btn {
+    border-radius: 0.5rem !important;
+  }
 }

@@ -12,8 +12,10 @@ import lombok.Setter;
 import java.util.ArrayList;
 
 @Entity
-@Table(name = "tbl_employee", uniqueConstraints = @UniqueConstraint(columnNames = { "organisation_id",
-        "employeeCode" }))
+@Table(name = "tbl_employee", uniqueConstraints = {
+        @UniqueConstraint(columnNames = { "organisation_id", "employeeCode" }),
+        @UniqueConstraint(name = "uk_employee_id_org_greeting_delivery", columnNames = { "id", "organisation_id" })
+})
 @Getter
 @Setter
 @NoArgsConstructor

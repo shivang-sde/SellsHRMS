@@ -34,7 +34,7 @@ public class MonitorServiceImpl implements MonitorService {
     private final MonitorCheckRepository checkRepository;
 
     @Override
-    @Scheduled(fixedDelay = 30000) // Run every 30 seconds
+    @Scheduled(fixedDelay = 300000) // Run every 5 minutes
     @Transactional
     public void runChecks() {
         log.debug("Running URL monitor checks...");

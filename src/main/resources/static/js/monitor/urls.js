@@ -18,14 +18,14 @@ $(document).ready(function () {
     loadUrls();
 
     $('#searchInput').on('keypress', function (e) {
-        if (e.which === 13) {
-            loadUrls();
-        }
-    });
+    if (e.which === 13) {
+        loadUrls(1);
+    }
+});
 
-    $('#statusFilter').on('change', function () {
-        loadUrls();
-    });
+$('#statusFilter').on('change', function () {
+    loadUrls(1);
+});
 });
 
 async function loadUrls(page = 1) {

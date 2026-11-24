@@ -45,6 +45,19 @@ List<Task> findByOrganisationIdAndAssignee_IdOrReporter_Id(
     List<Task> findUpcomingReminders(@Param("start") LocalDateTime start,
                                      @Param("end") LocalDateTime end);
 
+    @Query("SELECT t FROM Task t " +
+           "WHERE t.organisation.id = :organisationId " +
+           "AND t.createdBy.id = :employeeId " +
+           "AND t.isSelfTask = true " +
+           "AND t.reminderEnabled = true " +
+           "AND t.reminderAt BETWEEN :start AND :end " +
+           "AND t.isActive = true " +
+           "ORDER BY t.reminderAt ASC")
+    List<Task> findUpcomingRemindersForEmployee(@Param("organisationId") Long organisationId,
+                                                @Param("employeeId") Long employeeId,
+                                                @Param("start") LocalDateTime start,
+                                                @Param("end") LocalDateTime end);
+
     @Query("SELECT t.status, COUNT(t) FROM Task t WHERE t.project.id = :projectId GROUP BY t.status")
     List<Object[]> getStatusCountsByProject(Long projectId);
 
@@ -75,6 +88,9 @@ List<Task> findByOrganisationIdAndAssignee_IdOrReporter_Id(
 //     List<Task> findByAssigneeIdAndIsActiveTrue(Long employeeId);
 
     List<Task> findByAssigneeIdAndStatusAndIsActiveTrue(Long employeeId, TaskStatus status);
+
+    List<Task> findTop5ByOrganisation_IdAndAssignee_IdAndIsActiveTrueAndStatusNotOrderByReminderAtAsc(
+            Long organisationId, Long employeeId, TaskStatus status);
 
     @Query("SELECT t FROM Task t WHERE t.project.id = :projectId " +
            "AND t.status = :status AND t.isActive = true")

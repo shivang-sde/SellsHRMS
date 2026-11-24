@@ -36,36 +36,41 @@ public class AuthService {
     public UserPrincipal authenticate(String email, String rawPassword,
             HttpServletRequest request) {
 
-        User user = userRepository.findByEmail(email).orElse(null);
-        if (user == null || !passwordEncoder.matches(rawPassword, user.getPasswordHash()))
+        UserPrincipal principal = verifyPassword(email, rawPassword);
+        if (principal == null) {
             return null;
+        }
+        return authenticateVerifiedUser(principal.getId(), request);
+    }
 
-        Organisation org = user.getOrganisation();
+    public UserPrincipal verifyPassword(String email, String rawPassword) {
+        User user = userRepository.findByEmailWithDetails(email).orElse(null);
+        if (user == null || !passwordEncoder.matches(rawPassword, user.getPasswordHash())
+                || !Boolean.TRUE.equals(user.getIsActive())) {
+            return null;
+        }
+        return buildPrincipal(user);
+    }
+
+    public UserPrincipal authenticateVerifiedUser(Long userId, HttpServletRequest request) {
+        User user = userRepository.findByIdWithDetails(userId).orElse(null);
+        if (user == null || !Boolean.TRUE.equals(user.getIsActive())) {
+            return null;
+        }
+
+        HttpSession existingSession = request.getSession(false);
+        if (existingSession != null) {
+            request.changeSessionId();
+        }
 
         user.setLastLogin(LocalDateTime.now());
-        log.info("user attempted to login at {}, user active status: {}", LocalDateTime.now(), user.getIsActive());
         userRepository.save(user);
+        UserPrincipal principal = buildPrincipal(user);
+        Organisation org = user.getOrganisation();
 
-        if (user.getIsActive() == null || Boolean.FALSE.equals(user.getIsActive()))
-            return null;
-
-        String userName = resolveUserDisplayName(user);
-
-        // Load permissions dynamically
-        Set<String> perms = accessService.getPermissionsForUser(user.getId());
         List<String> modules = accessService.getModuleCodesForUser(user.getId());
-
-        UserPrincipal principal = UserPrincipal.builder()
-                .id(user.getId())
-                .email(user.getEmail())
-                .name(userName)
-                .systemRole(user.getSystemRole() != null ? user.getSystemRole().toString() : "USER")
-                .orgRole(user.getOrgRole() != null ? user.getOrgRole().getName() : "NONE")
-                .organisationId(user.getOrganisation() != null ? user.getOrganisation().getId() : null)
-                .employeeId(user.getEmployee() != null ? user.getEmployee().getId() : null)
-                .permissions(perms)
-                .lastLogin(user.getLastLogin())
-                .build();
+        Set<String> perms = principal.getPermissions();
+        String userName = principal.getName();
 
         // determine authorities
         List<GrantedAuthority> authorities = new ArrayList<>();
@@ -102,11 +107,13 @@ public class AuthService {
         session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
                 context);
 
+
         // also store convenience items for JSPs (modules + role)
         session.setAttribute("USER_ID", user.getId());
         session.setAttribute("LAST_LOGIN", user.getLastLogin());
         session.setAttribute("EMAIL", user.getEmail());
         session.setAttribute("USER_NAME", userName);
+        session.setAttribute("USER_PHOTO_URL", user.getEmployee() != null ? user.getEmployee().getPhotoUrl() : null);
         session.setAttribute("EMP_ID", user.getEmployee() != null ? user.getEmployee().getId() : null);
         session.setAttribute("SYSTEM_ROLE", principal.getSystemRole());
         session.setAttribute("ORG_ROLE", principal.getOrgRole());
@@ -116,9 +123,26 @@ public class AuthService {
         session.setAttribute("MODULES", modules);
 
         log.info("Authenticated [{}] | Org={} | Modules={} | Role={}",
-                user.getEmail(), org.getName(), modules.size(), principal.getOrgRole());
+                user.getEmail(), org != null ? org.getName() : "none", modules.size(), principal.getOrgRole());
 
         return principal;
+    }
+
+    private UserPrincipal buildPrincipal(User user) {
+        String userName = resolveUserDisplayName(user);
+        Set<String> permissions = accessService.getPermissionsForUser(user.getId());
+        return UserPrincipal.builder()
+                .id(user.getId())
+                .email(user.getEmail())
+                .name(userName)
+                .systemRole(user.getSystemRole() != null ? user.getSystemRole().toString() : "USER")
+                .orgRole(user.getOrgRole() != null ? user.getOrgRole().getName() : "NONE")
+                .organisationId(user.getOrganisation() != null ? user.getOrganisation().getId() : null)
+                .employeeId(user.getEmployee() != null ? user.getEmployee().getId() : null)
+                .permissions(permissions)
+                .lastLogin(user.getLastLogin())
+                .active(Boolean.TRUE.equals(user.getIsActive()))
+                .build();
     }
 
     private String resolveUserDisplayName(User user) {

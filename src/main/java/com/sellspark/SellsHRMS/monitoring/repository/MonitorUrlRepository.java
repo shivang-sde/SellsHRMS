@@ -21,6 +21,34 @@ public interface MonitorUrlRepository extends JpaRepository<MonitorUrl, String> 
 
         List<MonitorUrl> findByOrganisationId(Long orgId);
 
+        boolean existsByOrganisationIdAndUrl(Long organisationId, String url);
+
+        boolean existsByOrganisationIdAndUrlAndIdNot(
+        Long organisationId,
+        String url,
+        String id
+);
+
+@Query("""
+    SELECT u
+    FROM MonitorUrl u
+    WHERE u.organisation.id = :organisationId
+      AND (
+          :status IS NULL
+          OR u.currentStatus = :status
+      )
+      AND (
+          :search IS NULL
+          OR LOWER(u.name) LIKE LOWER(CONCAT('%', :search, '%'))
+          OR LOWER(u.url) LIKE LOWER(CONCAT('%', :search, '%'))
+      )
+    """)
+Page<MonitorUrl> findUrlsWithFilters(
+        @Param("organisationId") Long organisationId,
+        @Param("status") MonitorUrl.Status status,
+        @Param("search") String search,
+        Pageable pageable);
+
         // CORRECTED: Use currentStatus, not status
         Page<MonitorUrl> findByOrganisationIdAndCurrentStatus(@Param("orgId") Long orgId,
                         @Param("currentStatus") MonitorUrl.Status currentStatus, Pageable pageable);

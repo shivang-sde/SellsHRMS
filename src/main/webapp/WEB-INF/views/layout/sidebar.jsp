@@ -5,8 +5,23 @@
 
         <aside id="hrmsSidebar" class="hrms-sidebar">
           <div class="sidebar-header">
-            <button id="sidebarToggle" class="sidebar-toggle-btn sidebar-toggle-inside bg-white">
-              <i class="fa-solid fa-bars-staggered text-black bg-white"></i>
+            <c:choose>
+              <c:when test="${not empty sessionScope.LOGO_URL}">
+                <div class="sidebar-brand">
+                  <img src="${sessionScope.LOGO_URL}" alt="" class="sidebar-logo">
+                  <span>SellsHRMS</span>
+                </div>
+              </c:when>
+              <c:otherwise>
+                <div class="sidebar-brand" aria-label="SellsHRMS">
+                  <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
+                  <span>SellsHRMS</span>
+                </div>
+              </c:otherwise>
+            </c:choose>
+            <button id="sidebarToggle" class="sidebar-toggle-btn sidebar-toggle-inside"
+              type="button" aria-label="Collapse sidebar" aria-expanded="true">
+              <i class="fa-solid fa-bars-staggered" aria-hidden="true"></i>
             </button>
           </div>
           <div class="sidebar-inner">
@@ -98,6 +113,7 @@
                       </li>
                       <li><a href="${pageContext.request.contextPath}/org/notifications/preferences">Notification
                           Prefs</a></li>
+                      <li><a href="${pageContext.request.contextPath}/org/employee-greetings">Employee Greetings</a></li>
                     </ul>
                   </div>
                 </app:ifModule>
@@ -116,7 +132,7 @@
                             <i class="fa-solid fa-plus small text-zinc-500 hover:text-white"></i>
                           </span>
                         </sec:authorize>
-                        <i class="fa-solid fa-chevron-right ms-2 small toggle-chevron"></i>
+                        <i class="fa-solid fa-chevron-right small toggle-chevron"></i>
                       </a>
                       <ul class="sub-menu">
                         <sec:authorize access="hasAnyAuthority('ORG_ADMIN', 'EMPLOYEE_CREATE')">

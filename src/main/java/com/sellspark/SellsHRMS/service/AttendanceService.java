@@ -7,9 +7,11 @@ import java.time.LocalDate;
 import java.util.List;
 
 public interface AttendanceService {
-    PunchRecordResponse punchIn(PunchInRequest request);
+    PunchRecordResponse punchIn(Long employeeId, PunchInRequest request);
 
-    PunchRecordResponse punchOut(PunchOutRequest request);
+    PunchRecordResponse punchOut(Long employeeId, PunchOutRequest request);
+
+    AttendanceTodayResponse getTodayState(Long employeeId);
 
     PunchRecordResponse updateAttendance(PunchRecordResponse request);
 

@@ -2,27 +2,26 @@ package com.sellspark.SellsHRMS.controller.api;
 
 import com.sellspark.SellsHRMS.dto.LoginRequest;
 import com.sellspark.SellsHRMS.dto.LoginResponse;
-import com.sellspark.SellsHRMS.entity.User;
-import com.sellspark.SellsHRMS.exception.core.HRMSException;
-import com.sellspark.SellsHRMS.repository.UserRepository;
+import com.sellspark.SellsHRMS.dto.auth.OtpLoginVerificationRequest;
+import com.sellspark.SellsHRMS.config.UserPrincipal;
 import com.sellspark.SellsHRMS.service.AccessService;
 import com.sellspark.SellsHRMS.service.AuthService;
 import com.sellspark.SellsHRMS.service.SuperAdminService;
 import com.sellspark.SellsHRMS.service.UserService;
+import com.sellspark.SellsHRMS.service.auth.LoginOtpAuthenticationService;
+import com.sellspark.SellsHRMS.service.auth.OtpService;
+import com.sellspark.SellsHRMS.service.auth.PendingLoginChallenge;
 
 import lombok.RequiredArgsConstructor;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 
-import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -31,11 +30,14 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class AuthRestController {
 
+    private static final String PENDING_LOGIN_CHALLENGE = "PENDING_LOGIN_CHALLENGE";
+
     private final AuthService authService;
     private final SuperAdminService superAdminService;
-    private final UserRepository userRepo;
     private final UserService userService;
     private final AccessService accessService;
+    private final LoginOtpAuthenticationService loginOtpAuthenticationService;
+    private final OtpService otpService;
 
     @PostMapping("/register-superadmin")
     public ResponseEntity<?> registerSuperAdmin(@RequestBody LoginRequest request) {
@@ -51,46 +53,135 @@ public class AuthRestController {
     // --------------------------
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest request,
-            HttpServletRequest httpRequest, HttpSession session) {
-
-        var principal = authService.authenticate(
-                request.getEmail(),
-                request.getPassword(),
-                httpRequest);
+            HttpServletRequest httpRequest) {
+        UserPrincipal principal = authService.verifyPassword(request.getEmail(), request.getPassword());
 
         if (principal == null) {
             return ResponseEntity.status(401)
                     .body(Map.of("error", "Invalid email or password"));
         }
 
-        User user = userRepo.findById(principal.getId())
-                .orElseThrow(() -> new HRMSException("User not found with id " + principal.getId() + " .",
-                        "USER_NOT_FOUND", HttpStatus.NOT_FOUND));
-        if (user.getIsActive() == Boolean.FALSE) {
-            return ResponseEntity.status(403)
-                    .body(Map.of("error", "User account is deactivated. Please contact administrator."));
+        if (loginOtpAuthenticationService.isOtpRequired(principal)) {
+            clearExistingAuthentication(httpRequest);
+            var issue = loginOtpAuthenticationService.initiate(principal);
+            if (issue == null) {
+                return ResponseEntity.status(401)
+                        .body(Map.of("error", "Unable to start login verification. Please try again."));
+            }
+            HttpSession pendingSession = httpRequest.getSession(true);
+            pendingSession.setAttribute(PENDING_LOGIN_CHALLENGE,
+                    new PendingLoginChallenge(principal.getId(), principal.getOrganisationId(),
+                            issue.challengeId(), issue.challengeExpiresAt()));
+            return ResponseEntity.ok(Map.of(
+                    "otpRequired", true,
+                    "maskedEmail", maskEmail(principal.getEmail()),
+                    "expiresInSeconds", Math.max(0,
+                            java.time.Duration.between(java.time.LocalDateTime.now(), issue.expiresAt()).toSeconds()),
+                    "resendAfterSeconds", Math.max(0,
+                            java.time.Duration.between(java.time.LocalDateTime.now(),
+                                    issue.resendAvailableAt()).toSeconds())));
         }
 
-        user.setLastLogin(LocalDateTime.now());
+        principal = authService.authenticateVerifiedUser(principal.getId(), httpRequest);
+        if (principal == null) {
+            return ResponseEntity.status(401)
+                    .body(Map.of("error", "Invalid email or password"));
+        }
+        return ResponseEntity.ok(toLoginResponse(principal, httpRequest.getSession(false)));
+    }
 
-        userRepo.save(user);
+    @PostMapping("/otp/verify")
+    public ResponseEntity<?> verifyLoginOtp(
+            @RequestBody OtpLoginVerificationRequest request,
+            HttpServletRequest httpRequest) {
+        HttpSession session = httpRequest.getSession(false);
+        PendingLoginChallenge challenge = pendingChallenge(session);
+        if (challenge == null || !challenge.expiresAt().isAfter(java.time.LocalDateTime.now())) {
+            clearPendingChallenge(session, challenge);
+            return ResponseEntity.status(401).body(Map.of("error", "Login verification expired. Start again."));
+        }
 
-        LoginResponse response = LoginResponse.builder()
-                .id(principal.getId())
-                .email(principal.getEmail())
-                .systemRole(principal.getSystemRole())
-                .organisationId(principal.getOrganisationId())
-                .permissions(principal.getPermissions())
-                .modules(null) // optional — can fill if needed
-                .build();
+        OtpService.LoginOtpVerification verification = otpService.verifyLoginOtp(
+                challenge.userId(), challenge.organisationId(), challenge.challengeId(),
+                request != null ? request.getOtpCode() : null);
+        if (verification == OtpService.LoginOtpVerification.INVALID) {
+            return ResponseEntity.status(401).body(Map.of("error", "Invalid verification code."));
+        }
+        if (verification == OtpService.LoginOtpVerification.EXPIRED) {
+            return ResponseEntity.status(401)
+                    .body(Map.of("error", "Verification code expired. Request a new code."));
+        }
+        if (verification == OtpService.LoginOtpVerification.LOCKED) {
+            clearPendingChallenge(session, challenge);
+            return ResponseEntity.status(429)
+                    .body(Map.of("error", "Too many attempts. Start login again."));
+        }
 
-        // Store user info in session
-        session.setAttribute("USER_ID", principal.getId());
-        session.setAttribute("EMAIL", principal.getEmail());
-        session.setAttribute("SYSTEM_ROLE", principal.getSystemRole());
-        session.setAttribute("OrgId", principal.getOrganisationId());
+        if (!loginOtpAuthenticationService.isPendingChallengeValid(challenge)) {
+            clearPendingChallenge(session, challenge);
+            return ResponseEntity.status(401)
+                    .body(Map.of("error", "Login verification is no longer valid. Start again."));
+        }
 
-        return ResponseEntity.ok(response);
+        session.removeAttribute(PENDING_LOGIN_CHALLENGE);
+        UserPrincipal principal = loginOtpAuthenticationService.completeAfterOtp(challenge, httpRequest);
+        if (principal == null) {
+            clearExistingAuthentication(httpRequest);
+            return ResponseEntity.status(401)
+                    .body(Map.of("error", "Login verification is no longer valid. Start again."));
+        }
+        HttpSession authenticatedSession = httpRequest.getSession(false);
+        if (authenticatedSession != null) {
+            authenticatedSession.setAttribute("OrgId", principal.getOrganisationId());
+        }
+        return ResponseEntity.ok(toLoginResponse(principal, authenticatedSession));
+    }
+
+    @PostMapping("/otp/resend")
+    public ResponseEntity<?> resendLoginOtp(HttpServletRequest httpRequest) {
+        HttpSession session = httpRequest.getSession(false);
+        PendingLoginChallenge challenge = pendingChallenge(session);
+        if (challenge == null || !challenge.expiresAt().isAfter(java.time.LocalDateTime.now())) {
+            clearPendingChallenge(session, challenge);
+            return ResponseEntity.status(401).body(Map.of("error", "Login verification expired. Start again."));
+        }
+        if (!loginOtpAuthenticationService.isPendingChallengeValid(challenge)) {
+            clearPendingChallenge(session, challenge);
+            return ResponseEntity.status(401)
+                    .body(Map.of("error", "Login verification is no longer valid. Start again."));
+        }
+
+        OtpService.LoginOtpResend resend =
+                loginOtpAuthenticationService.resend(challenge);
+        return switch (resend.status()) {
+            case SENT -> ResponseEntity.ok(Map.of(
+                    "message", "A new verification code was sent.",
+                    "resendAfterSeconds", 60));
+            case COOLDOWN -> ResponseEntity.status(429).body(Map.of(
+                    "error", "Please wait before requesting another code.",
+                    "retryAfterSeconds", resend.retryAfterSeconds()));
+            case RATE_LIMITED -> ResponseEntity.status(429)
+                    .body(Map.of("error", "Too many codes requested. Verify the current code or restart later."));
+            case EXPIRED -> {
+                clearPendingChallenge(session, challenge);
+                yield ResponseEntity.status(401).body(Map.of("error", "Login verification expired. Start again."));
+            }
+            case LOCKED -> {
+                clearPendingChallenge(session, challenge);
+                yield ResponseEntity.status(429).body(Map.of("error", "Too many attempts. Start login again."));
+            }
+            case NOT_FOUND -> {
+                clearPendingChallenge(session, challenge);
+                yield ResponseEntity.status(401).body(Map.of("error", "Login verification expired. Start again."));
+            }
+        };
+    }
+
+    @PostMapping("/otp/cancel")
+    public ResponseEntity<?> cancelLoginOtp(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        clearPendingChallenge(session, pendingChallenge(session));
+        return ResponseEntity.ok(Map.of("message", "Login cancelled."));
     }
 
     // --------------------------
@@ -98,6 +189,7 @@ public class AuthRestController {
     // --------------------------
     @PostMapping("/logout")
     public ResponseEntity<?> logout(HttpSession session) {
+        SecurityContextHolder.clearContext();
         if (session != null) {
             session.invalidate();
         }
@@ -144,6 +236,59 @@ public class AuthRestController {
         List<String> modules = accessService.getModuleCodesForUser(userId);
         session.setAttribute("MODULES", modules);
         return ResponseEntity.ok().build();
+    }
+
+    private LoginResponse toLoginResponse(UserPrincipal principal, HttpSession session) {
+        if (session != null) {
+            session.setAttribute("OrgId", principal.getOrganisationId());
+        }
+        return LoginResponse.builder()
+                .id(principal.getId())
+                .email(principal.getEmail())
+                .systemRole(principal.getSystemRole())
+                .organisationId(principal.getOrganisationId())
+                .permissions(principal.getPermissions())
+                .modules(null)
+                .build();
+    }
+
+    private void clearExistingAuthentication(HttpServletRequest request) {
+        SecurityContextHolder.clearContext();
+        HttpSession existing = request.getSession(false);
+        if (existing != null) {
+            existing.invalidate();
+        }
+    }
+
+    private PendingLoginChallenge pendingChallenge(HttpSession session) {
+        if (session == null) {
+            return null;
+        }
+        Object value = session.getAttribute(PENDING_LOGIN_CHALLENGE);
+        return value instanceof PendingLoginChallenge challenge ? challenge : null;
+    }
+
+    private void clearPendingChallenge(HttpSession session, PendingLoginChallenge challenge) {
+        if (challenge != null) {
+            otpService.cancelLoginOtp(
+                    challenge.userId(), challenge.organisationId(), challenge.challengeId());
+            session.removeAttribute(PENDING_LOGIN_CHALLENGE);
+            session.invalidate();
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    private String maskEmail(String email) {
+        if (email == null || !email.contains("@")) {
+            return "your registered email";
+        }
+        int at = email.lastIndexOf('@');
+        String local = email.substring(0, at);
+        String domain = email.substring(at + 1);
+        if (local.length() <= 2) {
+            return "*@" + domain;
+        }
+        return local.charAt(0) + "***" + local.charAt(local.length() - 1) + "@" + domain;
     }
 
 }

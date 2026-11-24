@@ -67,6 +67,8 @@ public class SecurityConfig {
                                                 .requestMatchers("/", "/login", "/new-login", "/register",
                                                                 "/error/**", "/error", "/favicon.ico", "/files/**",
                                                                 "/api/auth/login", "/api/auth/logout",
+                                                                "/api/auth/otp/verify", "/api/auth/otp/resend",
+                                                                "/api/auth/otp/cancel",
                                                                 "/api/auth/register-superadmin",
                                                                 "/api/device/punch",
                                                                 "/actuator/health", "/actuator/info",

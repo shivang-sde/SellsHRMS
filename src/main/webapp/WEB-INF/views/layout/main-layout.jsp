@@ -9,8 +9,10 @@
                 <meta charset="utf-8">
                 <title>${fn:escapeXml(pageTitle)} | SellsHRMS</title>
                 <meta name="viewport" content="width=device-width,initial-scale=1">
+                <meta name="description" content="SellsHRMS workforce operations and human resources management">
+                <link rel="icon" href="${pageContext.request.contextPath}/favicon.ico">
 
-                <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap"
+                <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap"
                     rel="stylesheet">
                 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 
@@ -41,6 +43,7 @@
             </head>
 
             <body class="hrms-app">
+                <a class="skip-link" href="#main-content">Skip to main content</a>
                 <c:if test="${not empty sessionScope.ORG_ID}">
                     <input type="hidden" id="globalOrgId" value="${sessionScope.ORG_ID}">
                 </c:if>
@@ -62,7 +65,7 @@
                         <c:import url="/WEB-INF/views/layout/header.jsp" />
 
                         <div class="hrms-main">
-                            <main class="hrms-content">
+                            <main class="hrms-content" id="main-content" tabindex="-1">
                                 <div class="container-fluid p-0">
                                     <c:choose>
                                         <c:when test="${not empty contentPage}">
@@ -128,6 +131,7 @@
                     Object.assign(window.APP, {
                         USER_NAME: "${fn:escapeXml(sessionScope.USER_NAME)}",
                         USER_ID: "${sessionScope.USER_ID}",
+                        USER_PHOTO_URL: "${sessionScope.USER_PHOTO_URL}",
                         EMPLOYEE_ID: "${sessionScope.EMP_ID}",
                         ORG_ID: "${sessionScope.ORG_ID}",
                         ROLE: "${sessionScope.SYSTEM_ROLE}",
@@ -165,7 +169,7 @@
 
 
                 <!-- for overriding the already existing styles -->
-                <link rel="stylesheet" href="${pageContext.request.contextPath}/css/design-system.css">
+                <!-- <link rel="stylesheet" href="${pageContext.request.contextPath}/css/design-system.css"> -->
                 <link rel="stylesheet" href="${pageContext.request.contextPath}/css/forms.css">
 
             </body>

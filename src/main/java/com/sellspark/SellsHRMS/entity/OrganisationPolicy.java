@@ -93,6 +93,10 @@ public class OrganisationPolicy {
     @Builder.Default
     private Boolean encashmentEnabled = true;
 
+    @Builder.Default
+    @Column(name = "otp_login_enabled", nullable = false)
+    private Boolean otpLoginEnabled = false;
+
     private String additionalNotes;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

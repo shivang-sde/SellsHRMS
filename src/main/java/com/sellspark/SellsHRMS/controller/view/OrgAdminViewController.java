@@ -122,6 +122,16 @@ public class OrgAdminViewController {
         return "layout/main-layout";
     }
 
+    @PreAuthorize("hasAuthority('ORG_ADMIN')")
+    @GetMapping("/employee-greetings")
+    public String employeeGreetingsPage(Model model) {
+        model.addAttribute("pageTitle", "Employee Greetings");
+        model.addAttribute("contentPage", "orgadmin/employee-greetings");
+        model.addAttribute("pageScript", "orgadmin/employee-greetings");
+        model.addAttribute("pageStyle", "orgadmin/employee-greetings");
+        return "layout/main-layout";
+    }
+
     @PreAuthorize("hasAnyAuthority('ORG_ADMIN', 'EMPLOYEE_VIEW_ALL', 'EMPLOYEE_VIEW_TEAM')")
     @GetMapping("/employee/{id}")
     public String employeeDetailPage(@PathVariable Long id, Model model) {

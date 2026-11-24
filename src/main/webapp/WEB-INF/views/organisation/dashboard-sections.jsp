@@ -276,5 +276,4 @@
 </style>
 
 <!-- Scripts -->
-<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-<script src="/js/dashboard-sections.js"></script>
+<script src="${pageContext.request.contextPath}/js/dashboard-sections.js"></script>

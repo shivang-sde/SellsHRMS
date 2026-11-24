@@ -1,5 +1,7 @@
 package com.sellspark.SellsHRMS.service.auth;
 
+import java.time.LocalDateTime;
+
 public interface OtpService {
 
     /**
@@ -19,4 +21,43 @@ public interface OtpService {
      * @return true if valid
      */
     boolean validateOtp(String identifier, String otpCode);
+
+    LoginOtpIssue issueLoginOtp(Long userId, Long organisationId);
+
+    LoginOtpVerification verifyLoginOtp(
+            Long userId, Long organisationId, String challengeId, String otpCode);
+
+    LoginOtpResend resendLoginOtp(Long userId, Long organisationId, String challengeId);
+
+    void cancelLoginOtp(Long userId, Long organisationId, String challengeId);
+
+    record LoginOtpIssue(
+            String challengeId,
+            String code,
+            LocalDateTime expiresAt,
+            LocalDateTime challengeExpiresAt,
+            LocalDateTime resendAvailableAt) {
+    }
+
+    enum LoginOtpVerification {
+        VERIFIED,
+        INVALID,
+        EXPIRED,
+        LOCKED
+    }
+
+    enum LoginOtpResendStatus {
+        SENT,
+        COOLDOWN,
+        RATE_LIMITED,
+        EXPIRED,
+        LOCKED,
+        NOT_FOUND
+    }
+
+    record LoginOtpResend(
+            LoginOtpResendStatus status,
+            LoginOtpIssue issue,
+            long retryAfterSeconds) {
+    }
 }

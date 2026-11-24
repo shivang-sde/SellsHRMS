@@ -26,6 +26,11 @@ public interface AttendanceSummaryRepository
                         Long employeeId,
                         LocalDate date);
 
+        @Query("SELECT a FROM AttendanceSummary a WHERE a.employee.id = :employeeId AND a.attendanceDate = :date")
+        Optional<AttendanceSummary> findForRead(
+                        @Param("employeeId") Long employeeId,
+                        @Param("date") LocalDate date);
+
         @Query("SELECT a FROM AttendanceSummary a " +
                         "JOIN FETCH a.employee e " +
                         "JOIN FETCH e.department d " +

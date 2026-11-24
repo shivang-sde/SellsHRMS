@@ -4,6 +4,8 @@ app:
   upload:
     base-dir: ${UPLOAD_BASE_DIR}
     url-path: /files/hrms
+    employee-photo:
+      max-bytes: ${EMPLOYEE_PHOTO_MAX_BYTES:2097152}
 
   async:
     pool:

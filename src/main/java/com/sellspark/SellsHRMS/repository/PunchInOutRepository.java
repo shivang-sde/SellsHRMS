@@ -3,16 +3,17 @@ package com.sellspark.SellsHRMS.repository;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.sellspark.SellsHRMS.entity.PunchInOut;
 
+import jakarta.persistence.LockModeType;
 import jakarta.transaction.Transactional;
 
 public interface PunchInOutRepository extends JpaRepository<PunchInOut, Long> {
@@ -30,8 +31,33 @@ public interface PunchInOutRepository extends JpaRepository<PunchInOut, Long> {
 
 
 
-    @Query("SELECT p FROM PunchInOut p WHERE  p.employee.id = :employeeId " + "AND p.punchOut IS NULL ORDER BY p.punchIn DESC ")
-    Optional<PunchInOut> findActivePunchByEmployee(@Param("employeeId") Long employeeId );
+    // Returns every open punch so callers can refuse to guess when data is inconsistent. This is an audit query and should be used with care.
+    @Query("SELECT p FROM PunchInOut p WHERE p.employee.id = :employeeId AND p.punchOut IS NULL ORDER BY p.punchIn DESC")
+    List<PunchInOut> findOpenPunchesByEmployee(@Param("employeeId") Long employeeId);
+
+@Query("""
+   SELECT p FROM PunchInOut p
+   WHERE p.employee.id = :employeeId
+     AND p.punchOut IS NULL
+     AND p.attendanceDate = :date
+   """)
+List<PunchInOut> findOpenPunchesByEmployeeAndDate(
+        @Param("employeeId") Long employeeId,
+        @Param("date") LocalDate date);
+
+
+    @Query("""
+   SELECT p FROM PunchInOut p
+   WHERE p.organisation.id = :orgId
+     AND p.punchOut IS NULL
+     AND p.attendanceDate < :today
+   """)
+List<PunchInOut> findOpenPunchesBefore(@Param("orgId") Long orgId,
+                                       @Param("today") LocalDate today);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM PunchInOut p WHERE p.employee.id = :employeeId AND p.punchOut IS NULL ORDER BY p.punchIn DESC")
+    List<PunchInOut> findOpenPunchesByEmployeeForUpdate(@Param("employeeId") Long employeeId);
 
     
     @Query("SELECT p FROM PunchInOut p WHERE p.organisation.id = :orgId " + "AND DATE(p.punchIn) = :date ORDER BY p.punchIn DESC ")

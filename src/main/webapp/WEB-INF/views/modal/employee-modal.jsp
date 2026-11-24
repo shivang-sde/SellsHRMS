@@ -167,6 +167,3 @@
   </div>
 
 </div>
-
-<!-- JS -->
-<script src="/js/employee/employee-dashboard.js"></script>

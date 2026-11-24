@@ -1,0 +1,44 @@
+package com.sellspark.SellsHRMS.repository.greetings;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.repository.query.Param;
+
+import com.sellspark.SellsHRMS.entity.greetings.GreetingOccurrence;
+import jakarta.persistence.LockModeType;
+
+public interface GreetingOccurrenceRepository extends JpaRepository<GreetingOccurrence, Long> {
+    @EntityGraph(attributePaths = "occasion")
+    List<GreetingOccurrence> findAllByOrganisation_IdOrderByScheduledAtUtcAsc(Long organisationId);
+
+    Optional<GreetingOccurrence> findByIdAndOrganisation_Id(Long id, Long organisationId);
+
+    @EntityGraph(attributePaths = { "organisation", "occasion" })
+    Optional<GreetingOccurrence> findWithDetailsById(Long id);
+
+    @EntityGraph(attributePaths = { "organisation", "occasion" })
+    Optional<GreetingOccurrence> findWithDetailsByIdAndOrganisation_Id(Long id, Long organisationId);
+
+    Optional<GreetingOccurrence> findByOrganisation_IdAndOccasion_IdAndOccurrenceYear(
+            Long organisationId, Long occasionId, Integer occurrenceYear);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @EntityGraph(attributePaths = "occasion")
+    @org.springframework.data.jpa.repository.Query("""
+            select o from GreetingOccurrence o
+            where o.organisation.id = :organisationId
+              and o.occasion.id = :occasionId
+              and o.occurrenceYear = :occurrenceYear
+            """)
+    Optional<GreetingOccurrence> findForUpdateByOrganisationOccasionAndYear(
+            @Param("organisationId") Long organisationId,
+            @Param("occasionId") Long occasionId,
+            @Param("occurrenceYear") Integer occurrenceYear);
+
+    boolean existsByOrganisation_IdAndOccasion_IdAndOccurrenceYear(Long organisationId, Long occasionId,
+            Integer occurrenceYear);
+}

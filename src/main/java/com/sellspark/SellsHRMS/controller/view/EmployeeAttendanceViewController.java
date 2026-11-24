@@ -12,7 +12,6 @@ public class EmployeeAttendanceViewController {
     public String attendancePage(Model model) {
         model.addAttribute("pageTitle", "My Attendance");
         model.addAttribute("contentPage", "employee/attendance");
-        model.addAttribute("pageScript", "employee/attendance");
         return "layout/main-layout";
     }
 }

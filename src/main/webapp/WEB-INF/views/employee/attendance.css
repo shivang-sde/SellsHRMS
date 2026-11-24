@@ -1,47 +1,52 @@
-.text-gradient {
-  background: linear-gradient(90deg, #0d6efd, #6610f2);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+/* ============================================================
+   ATTENDANCE HISTORY SECTION STYLES
+   ============================================================ */
+
+.history-card {
+    border: 1px solid var(--slate-200, #e2e8f0);
+    transition: all 0.25s ease;
 }
 
-.attendance-card {
-  transition: all 0.3s ease;
+.history-filter-toolbar .date-input-group {
+    width: auto;
+    max-width: 160px;
 }
 
-.attendance-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 0.5rem 1rem rgba(0,0,0,0.15);
+.history-filter-toolbar .form-control {
+    font-size: 0.825rem;
+    color: var(--slate-700, #334155);
 }
 
-#btnPunchIn, #btnPunchOut {
-  transition: all 0.3s ease;
+.custom-attendance-table th {
+    font-size: 0.7rem;
+    letter-spacing: 0.05em;
+    font-weight: 700;
+    color: var(--slate-500, #64748b) !important;
+    background-color: var(--slate-50, #f8fafc) !important;
+    border-bottom: 1px solid var(--slate-200, #e2e8f0);
 }
 
-#btnPunchIn:hover {
-  background-color: #157347;
-  transform: translateY(-2px);
+.custom-attendance-table td {
+    font-size: 0.875rem;
+    color: var(--slate-800, #1e293b);
+    border-bottom: 1px solid var(--slate-100, #f1f5f9);
+    padding-top: 0.85rem;
+    padding-bottom: 0.85rem;
 }
 
-#btnPunchOut:hover {
-  background-color: #bb2d3b;
-  transform: translateY(-2px);
+.custom-attendance-table tbody tr:last-child td {
+    border-bottom: none;
 }
 
-.pulse-border {
-  animation: pulseBorder 1.8s infinite;
+.custom-attendance-table tbody tr:hover {
+    background-color: var(--slate-50, #f8fafc);
 }
 
-@keyframes pulseBorder {
-  0% { box-shadow: 0 0 0 0 rgba(25, 135, 84, 0.5); }
-  70% { box-shadow: 0 0 0 15px rgba(25, 135, 84, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(25, 135, 84, 0); }
-}
-
-.table-hover tbody tr:hover {
-  background-color: #f8f9fa;
-}
-
-.badge.bg-info {
-  background-color: #0dcaf0 !important;
-  color: #000;
+/* Status Badges within table */
+.custom-attendance-table .badge {
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 0.35em 0.75em;
+    border-radius: 999px;
+    letter-spacing: 0.03em;
 }

@@ -1,3 +1,4 @@
+
 package com.sellspark.SellsHRMS.exception.core;
 
 import java.sql.SQLException;
@@ -18,244 +19,345 @@ public final class DbExceptionTranslator {
     }
 
     /**
-     * Try to translate a throwable into HRMSException. Return null if not
-     * translatable.
+     * Try to translate a throwable into HRMSException.
+     * Return null if the exception cannot be translated.
      */
     public static HRMSException translate(Throwable t) {
+
+        if (t == null) {
+            return null;
+        }
+
         String traceId = MDC.get("traceId");
 
-        // If it's already an HRMSException, return it (no double-wrapping).
+        // Avoid double-wrapping an existing HRMSException.
         if (t instanceof HRMSException hrms) {
             return hrms;
         }
 
-        // If Spring already wrapped it
+        // Spring Data integrity exception.
         if (t instanceof DataIntegrityViolationException dive) {
-            log.debug("[TRACE:{}] Received DataIntegrityViolationException: {}", traceId, dive.getMessage());
+            log.debug(
+                    "[TRACE:{}] Received DataIntegrityViolationException: {}",
+                    traceId,
+                    dive.getMessage());
+
             return translateFromThrowable(dive);
         }
 
+        // Invalid SQL or JPA query.
         if (t instanceof InvalidDataAccessResourceUsageException usageEx) {
-            log.error("[TRACE:{}] Invalid SQL or JPA query: {}", traceId, usageEx.getMessage(), usageEx);
 
-            // try to find the underlying sqlException
-            Throwable cause = usageEx.getCause();
+            log.error(
+                    "[TRACE:{}] Invalid SQL or JPA query: {}",
+                    traceId,
+                    usageEx.getMessage(),
+                    usageEx);
+
+            Throwable cause = usageEx;
+
             while (cause != null) {
+
                 if (cause instanceof SQLException sqlEx) {
                     return translateFromSqlException(sqlEx);
                 }
+
                 cause = cause.getCause();
             }
+
             return new HRMSException(
                     "Internal database query syntax error. Please contact the administrator.",
                     "SQL_SYNTAX_ERROR",
                     HttpStatus.INTERNAL_SERVER_ERROR);
         }
 
-        // Hibernate's ConstraintViolationException may be thrown directly
+        // Hibernate constraint violation.
         if (t instanceof ConstraintViolationException hibernateCve) {
-            log.debug("[TRACE:{}] Received Hibernate ConstraintViolationException: {}", traceId,
+
+            log.debug(
+                    "[TRACE:{}] Received Hibernate ConstraintViolationException: {}",
+                    traceId,
                     hibernateCve.getMessage());
+
             return translateFromHibernate(hibernateCve);
         }
 
-        // Sometimes PersistenceException or other wrappers contain the nested cause
-        // Walk the cause chain and try to locate a known exception
+        // Search nested exception causes.
         Throwable current = t;
+
         while (current != null) {
+
             if (current instanceof ConstraintViolationException hibernateChainCve) {
                 return translateFromHibernate(hibernateChainCve);
             }
+
             if (current instanceof DataIntegrityViolationException diveChain) {
                 return translateFromThrowable(diveChain);
             }
+
             if (current instanceof SQLException sqlEx) {
                 return translateFromSqlException(sqlEx);
             }
+
             current = current.getCause();
         }
 
-        // Not a DB integrity error we can translate
-        log.debug("[TRACE:{}] Unable to translate exception type: {}", traceId, t.getClass().getName());
+        log.debug(
+                "[TRACE:{}] Unable to translate exception type: {}",
+                traceId,
+                t.getClass().getName());
+
         return null;
     }
 
+    /**
+     * Translate Spring Data integrity exceptions.
+     */
     private static HRMSException translateFromThrowable(Throwable t) {
-        Throwable root = (t instanceof DataIntegrityViolationException dive) ? dive.getMostSpecificCause()
+
+        Throwable root = (t instanceof DataIntegrityViolationException dive)
+                ? dive.getMostSpecificCause()
                 : t.getCause();
-        if (root instanceof ConstraintViolationException) {
-            return translateFromHibernate((ConstraintViolationException) root);
+
+        if (root instanceof ConstraintViolationException hibernateEx) {
+            return translateFromHibernate(hibernateEx);
         }
+
         if (root instanceof SQLException sqlEx) {
             return translateFromSqlException(sqlEx);
         }
-        // try walking cause chain as fallback
+
+        // Fallback: walk the complete cause chain.
         Throwable current = t;
+
         while (current != null) {
-            if (current instanceof SQLException s) {
-                return translateFromSqlException(s);
+
+            if (current instanceof ConstraintViolationException hibernateEx) {
+                return translateFromHibernate(hibernateEx);
             }
+
+            if (current instanceof SQLException sqlEx) {
+                return translateFromSqlException(sqlEx);
+            }
+
             current = current.getCause();
         }
+
         return null;
     }
 
-    private static HRMSException translateFromHibernate(ConstraintViolationException hibernateEx) {
+    /**
+     * Translate Hibernate constraint violations.
+     */
+    private static HRMSException translateFromHibernate(
+            ConstraintViolationException hibernateEx) {
+
         String traceId = MDC.get("traceId");
-        log.error("[TRACE:{}] Hibernate constraint violation: constraintName={}, message={}",
+
+        log.error(
+                "[TRACE:{}] Hibernate constraint violation: constraintName={}, message={}",
                 traceId,
                 hibernateEx.getConstraintName(),
                 hibernateEx.getMessage(),
                 hibernateEx);
 
-        // Try to extract underlying SQLException if present
-        SQLException sqlEx = Optional.ofNullable(hibernateEx.getSQLException()).orElse(null);
+        // Extract underlying SQL exception if available.
+        SQLException sqlEx = Optional
+                .ofNullable(hibernateEx.getSQLException())
+                .orElse(null);
+
         if (sqlEx != null) {
             return translateFromSqlException(sqlEx);
         }
 
-        // Fallback based on constraint name if available
+        // Fallback using constraint name.
         String constraint = hibernateEx.getConstraintName();
-        if (constraint != null && constraint.toLowerCase().contains("fk")) {
-            return new HRMSException("This record cannot be deleted because it is referenced by other data.",
-                    "RESOURCE_IN_USE", HttpStatus.CONFLICT);
-        }
 
-        return new HRMSException("A database constraint was violated.", "DB_CONSTRAINT_VIOLATION",
-                HttpStatus.CONFLICT);
-    }
+        if (constraint != null
+                && constraint.toLowerCase().contains("fk")) {
 
-    private static HRMSException translateFromSqlException(SQLException sqlEx) {
-
-        String sqlState = sqlEx.getSQLState();
-        if ("23000".equals(sqlState)) {
-            return new HRMSException("A data integrity constraint was violated.", "INTEGRITY_ERROR",
+            return new HRMSException(
+                    "This record cannot be deleted because it is referenced by other data.",
+                    "RESOURCE_IN_USE",
                     HttpStatus.CONFLICT);
         }
 
-        String traceId = MDC.get("traceId");
-        int errorCode = sqlEx.getErrorCode();
-        String msg = sqlEx.getMessage() == null ? "" : sqlEx.getMessage();
+        return new HRMSException(
+                "A database constraint was violated.",
+                "DB_CONSTRAINT_VIOLATION",
+                HttpStatus.CONFLICT);
+    }
 
-        log.error("[TRACE:{}] SQLException detected: SQLState={}, ErrorCode={}, Message={}",
+    /**
+     * Translate SQL exceptions into safe, user-friendly HRMS exceptions.
+     */
+    private static HRMSException translateFromSqlException(SQLException sqlEx) {
+
+        String sqlState = sqlEx.getSQLState();
+        int errorCode = sqlEx.getErrorCode();
+
+        String msg = sqlEx.getMessage() == null
+                ? ""
+                : sqlEx.getMessage();
+
+        String traceId = MDC.get("traceId");
+
+        log.error(
+                "[TRACE:{}] SQLException detected: SQLState={}, ErrorCode={}",
                 traceId,
-                sqlEx.getSQLState(),
+                sqlState,
                 errorCode,
-                msg,
                 sqlEx);
+
+        // --------------------------------------------------
+        // UNIQUE / DUPLICATE CONSTRAINTS
+        // Check before generic SQLState 23000.
+        // MySQL: 1062
+        // PostgreSQL: 23505
+        // --------------------------------------------------
+
+        if (errorCode == 1062 || "23505".equals(sqlState)) {
+
+            return new HRMSException(
+                    "A record with the same unique value already exists. Please use a different value.",
+                    "DUPLICATE_ENTRY",
+                    HttpStatus.CONFLICT);
+        }
+
+        // --------------------------------------------------
+        // FOREIGN KEY / GENERIC INTEGRITY CONSTRAINTS
+        // --------------------------------------------------
+
+        if ("23000".equals(sqlState)) {
+
+            return new HRMSException(
+                    "This operation conflicts with existing records. Please check the related data.",
+                    "INTEGRITY_ERROR",
+                    HttpStatus.CONFLICT);
+        }
+
+        // --------------------------------------------------
+        // MYSQL-SPECIFIC ERROR HANDLING
+        // --------------------------------------------------
 
         switch (errorCode) {
 
-            // -------------------- FOREIGN KEY CONSTRAINTS --------------------
-            case 1451: // Cannot delete/update parent row: FK constraint fails
+            // FOREIGN KEY CONSTRAINTS
+            case 1451:
                 return new HRMSException(
                         resolveForeignKeyMessage(msg),
                         "RESOURCE_IN_USE",
                         HttpStatus.CONFLICT);
 
-            case 1452: // Cannot add/update child row: FK constraint fails
+            case 1452:
                 return new HRMSException(
                         "Cannot create or update record because a referenced entity does not exist.",
                         "INVALID_REFERENCE",
                         HttpStatus.BAD_REQUEST);
 
-            // -------------------- UNIQUE / DUPLICATE --------------------
-            case 1062: // Duplicate entry for unique key
-                return new HRMSException(
-                        "Duplicate record detected. Please use unique values.",
-                        "DUPLICATE_ENTRY",
-                        HttpStatus.CONFLICT);
-
-            // -------------------- NOT NULL / REQUIRED FIELD --------------------
-            case 1048: // Column cannot be null
+            // NOT NULL / REQUIRED FIELD
+            case 1048:
                 return new HRMSException(
                         "Missing required data. A mandatory field was null.",
                         "NULL_CONSTRAINT",
                         HttpStatus.BAD_REQUEST);
 
-            case 1364: // Field doesn't have a default value
+            case 1364:
                 return new HRMSException(
                         "Missing required field value. No default value is defined.",
                         "MISSING_DEFAULT",
                         HttpStatus.BAD_REQUEST);
 
-            // -------------------- SYNTAX / INVALID SQL --------------------
-            case 1064: // SQL syntax error
+            // SQL SYNTAX / SCHEMA
+            case 1064:
                 return new HRMSException(
                         "Internal database query syntax error. Please contact the administrator.",
                         "SQL_SYNTAX_ERROR",
                         HttpStatus.INTERNAL_SERVER_ERROR);
 
-            case 1146: // Table doesn't exist
+            case 1146:
                 return new HRMSException(
                         "The requested database table does not exist. Contact administrator.",
                         "TABLE_NOT_FOUND",
                         HttpStatus.INTERNAL_SERVER_ERROR);
 
-            case 1054: // Unknown column
+            case 1054:
                 return new HRMSException(
                         "A database column referenced in the query does not exist. Please contact support.",
                         "UNKNOWN_COLUMN",
                         HttpStatus.INTERNAL_SERVER_ERROR);
 
-            // -------------------- DATA TYPE / VALUE ERRORS --------------------
-            case 1264: // Out of range value for column
-            case 1265: // Data truncated for column
+            // DATA TYPE / VALUE ERRORS
+            case 1264:
+            case 1265:
                 return new HRMSException(
                         "Invalid or out-of-range value provided for one of the fields.",
                         "INVALID_DATA_VALUE",
                         HttpStatus.BAD_REQUEST);
 
-            case 1366: // Incorrect integer value / data type mismatch
+            case 1366:
                 return new HRMSException(
                         "Invalid data type provided. Please check your input values.",
                         "DATA_TYPE_MISMATCH",
                         HttpStatus.BAD_REQUEST);
 
-            // -------------------- LOCKS / DEADLOCKS --------------------
-            case 1205: // Lock wait timeout exceeded
+            // LOCKS / DEADLOCKS
+            case 1205:
                 return new HRMSException(
                         "Database operation timed out due to locking. Please retry.",
                         "LOCK_TIMEOUT",
                         HttpStatus.CONFLICT);
 
-            case 1213: // Deadlock found when trying to get lock
+            case 1213:
                 return new HRMSException(
                         "Database deadlock occurred. Please retry the operation.",
                         "DEADLOCK",
                         HttpStatus.CONFLICT);
 
-            // -------------------- CONNECTION / SERVER --------------------
-            case 2002: // Can't connect to MySQL server
-            case 2006: // MySQL server has gone away
+            // CONNECTION / SERVER
+            case 2002:
+            case 2006:
                 return new HRMSException(
                         "Database connection error. Please try again later.",
                         "DB_CONNECTION_ERROR",
                         HttpStatus.SERVICE_UNAVAILABLE);
 
-            // -------------------- DEFAULT FALLBACK --------------------
+            // DEFAULT FALLBACK
             default:
                 return new HRMSException(
                         "A database error occurred. Please contact support if it persists.",
                         "DB_ERROR",
                         HttpStatus.INTERNAL_SERVER_ERROR);
         }
-
     }
 
+    /**
+     * Resolve user-friendly foreign key constraint messages.
+     */
     private static String resolveForeignKeyMessage(String msg) {
-        // Use message contents to map to meaningful user message.
-        // Add more mappings as your schema grows.
-        String lower = msg == null ? "" : msg.toLowerCase();
-        if (lower.contains("tbl_employee") && lower.contains("tbl_designation")) {
+
+        String lower = msg == null
+                ? ""
+                : msg.toLowerCase();
+
+        if (lower.contains("tbl_employee")
+                && lower.contains("tbl_designation")) {
+
             return "This designation cannot be deleted because it is assigned to one or more employees.";
         }
-        if (lower.contains("tbl_employee") && lower.contains("tbl_department")) {
+
+        if (lower.contains("tbl_employee")
+                && lower.contains("tbl_department")) {
+
             return "This department cannot be deleted because employees are still assigned to it.";
         }
-        if (lower.contains("tbl_leave_request") && lower.contains("tbl_leave_type")) {
+
+        if (lower.contains("tbl_leave_request")
+                && lower.contains("tbl_leave_type")) {
+
             return "This leave type cannot be deleted because there are leave requests using it.";
         }
+
         return "This record is being used elsewhere and cannot be deleted.";
     }
 }

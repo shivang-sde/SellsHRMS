@@ -23,9 +23,11 @@
             }
 
             .dashboard-wrapper {
-                padding: 2rem;
-                background-color: var(--slate-100);
-                min-height: calc(100vh - 64px);
+                max-width: 1440px;
+                margin: 0 auto;
+                padding: 1.75rem;
+                background: transparent;
+                min-height: calc(100dvh - 64px);
             }
 
             /* ── Header ────────────────────────── */
@@ -61,7 +63,7 @@
             .kpi-card {
                 background: #ffffff;
                 border: 1px solid var(--slate-200);
-                border-radius: 1.25rem;
+                border-radius: var(--radius);
                 padding: 1.5rem;
                 display: flex;
                 align-items: center;
@@ -118,7 +120,7 @@
             .quick-actions-card {
                 background: #ffffff;
                 border: 1px solid var(--zinc-200);
-                border-radius: 1rem;
+                border-radius: var(--radius);
                 padding: 1.5rem;
                 margin-bottom: 2.5rem;
             }
@@ -136,7 +138,7 @@
                 padding: 0.625rem 1.25rem;
                 background: #ffffff;
                 border: 1px solid var(--zinc-200);
-                border-radius: 0.75rem;
+                border-radius: var(--radius-sm);
                 color: var(--zinc-700);
                 font-size: 0.875rem;
                 font-weight: 600;
@@ -157,14 +159,14 @@
             }
 
             .btn-primary-custom {
-                background: var(--zinc-900);
-                border-color: var(--zinc-900);
+                background: var(--primary);
+                border-color: var(--primary);
                 color: #ffffff;
             }
 
             .btn-primary-custom:hover {
-                background: var(--zinc-800);
-                border-color: var(--zinc-800);
+                background: var(--primary-hover);
+                border-color: var(--primary-hover);
                 color: #ffffff;
             }
 
@@ -195,7 +197,7 @@
                     <p>Welcome back. Here's what's happening with your workforce today.</p>
                 </div>
 
-                <button class="btn btn-primary-custom px-4 py-2" onclick="location.href='/org/create-employee'">
+                <button class="btn btn-primary-custom px-4 py-2" onclick="location.href='${pageContext.request.contextPath}/org/create-employee'">
                     <i class="fas fa-user-plus me-2"></i> Add Employee
                 </button>
             </div>
@@ -234,16 +236,16 @@
                 <h5 class="section-title"><i class="fas fa-bolt text-warning"></i> Quick Actions</h5>
                 <div class="quick-actions-card">
                     <div class="actions-grid">
-                        <a href="/org/departments" class="btn-action">
+                        <a href="${pageContext.request.contextPath}/org/departments" class="btn-action">
                             <i class="fas fa-building"></i> Manage Departments
                         </a>
-                        <a href="/org/designations" class="btn-action">
+                        <a href="${pageContext.request.contextPath}/org/designations" class="btn-action">
                             <i class="fas fa-id-badge"></i> Manage Designations
                         </a>
-                        <a href="/org/employees" class="btn-action">
+                        <a href="${pageContext.request.contextPath}/org/employees" class="btn-action">
                             <i class="fas fa-users"></i> Employee List
                         </a>
-                        <a href="/accountant/user" class="btn-action btn-primary-custom">
+                        <a href="${pageContext.request.contextPath}/accountant/user" class="btn-action btn-primary-custom">
                             <i class="fas fa-user-plus"></i> Add Accountant
                         </a>
                     </div>

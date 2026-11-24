@@ -1,258 +1,258 @@
-$(document).ready(function () {
-  const orgId = window.APP.ORG_ID || $("#globalOrgId").val();
-  const employeeId = window.APP.EMPLOYEE_ID;
-  if (!orgId) return console.warn("No ORG_ID in session");
+(function () {
+  "use strict";
 
-  loadUpcomingReminders();
-
-  // --------------------------
-  // 1️⃣ Load main dashboard data
-  // --------------------------
-  $.getJSON(`/api/dashboard/org/${orgId}`, function (response) {
-    const data = response.data || {};
-    console.log("Dashboard data:", data);
-
-    renderList("#birthdaysContainer", data.birthdays, e => `
-        <div class="d-flex align-items-center gap-3 w-100">
-            <div class="rounded-circle bg-light d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; flex-shrink: 0;">
-                <i class="fas fa-birthday-cake text-pink small"></i>
-            </div>
-            <div>
-                <div class="fw-medium">${e.fullName || (e.firstName + " " + e.lastName)}</div>
-                <div class="text-muted" style="font-size: 0.75rem;">Birthday: ${e.dob} </div>
-            </div>
-        </div>
-    `);
-    $("#birthdaysCount").text(data.birthdays?.length || 0);
-
-    renderList("#anniversaryContainer", data.anniversaries, e => `
-        <div class="d-flex align-items-center gap-3 w-100">
-            <div class="rounded-circle bg-light d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; flex-shrink: 0;">
-                <i class="fas fa-medal text-warning small"></i>
-            </div>
-            <div>
-                <div class="fw-medium">${e.fullName || (e.firstName + " " + e.lastName)}</div>
-                <div class="text-muted" style="font-size: 0.75rem;">Work Anniversary : ${e.doj} </div>
-            </div>
-        </div>
-    `);
-    $("#anniversariesCount").text(data.anniversaries?.length || 0);
-
-    renderList("#holidayContainer", data.holidays, h => `
-        <div class="d-flex align-items-center gap-3 w-100">
-            <div class="rounded-circle bg-light d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; flex-shrink: 0;">
-                <i class="fas fa-calendar-day text-info small"></i>
-            </div>
-            <div>
-                <div class="fw-medium">${h.holidayName}</div>
-                <div class="text-muted" style="font-size: 0.75rem;">${formatDate(h.holidayDate)}</div>
-            </div>
-        </div>
-    `);
-    $("#holidaysCount").text(data.holidays?.length || 0);
-
-    // Combine Events + Announcements for one card
-    const combined = [];
-    if (Array.isArray(data.events))
-      combined.push(...data.events.map(ev => ({
-        label: `
-            <div class="d-flex align-items-center gap-3 w-100">
-                <div class="rounded-circle bg-light d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; flex-shrink: 0;">
-                    <i class="fas fa-calendar-alt text-primary small"></i>
-                </div>
-                <div>
-                    <div class="fw-medium">${ev.title}</div>
-                    <div class="text-muted" style="font-size: 0.75rem;">${formatDate(ev.startDate)}</div>
-                </div>
-            </div>`
-      })));
-    if (Array.isArray(data.announcements))
-      combined.push(...data.announcements.map(an => ({
-        label: `
-            <div class="d-flex align-items-center gap-3 w-100">
-                <div class="rounded-circle bg-light d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; flex-shrink: 0;">
-                    <i class="fas fa-bullhorn text-warning small"></i>
-                </div>
-                <div>
-                    <div class="fw-bold text-dark">${an.title}</div>
-                    <div class="text-muted" style="font-size: 0.75rem;">${an.message}</div>
-                </div>
-            </div>`
-      })));
-    renderList("#eventsContainer", combined, i => i.label);
-    $("#eventsCount").text(combined.length);
-  }).fail(() => showToast("error", "Failed to load dashboard data"));
-
-  async function loadUpcomingReminders() {
-    const container = $('#remindersContainer');
-    container.html('<div class="text-muted small">Loading...</div>');
-
-    try {
-      const res = await fetch(`${window.APP.CONTEXT_PATH}/api/tasks/reminders/upcoming?organisationId=${organisationId}&employeeId=${employeeId}`);
-      const data = await res.json();
-      const reminders = data?.data || [];
-
-      if (!reminders.length) {
-        container.html('<div class="text-muted small">No reminders in next 3 days</div>');
-        return;
-      }
-
-      const html = reminders.map(r => `
-            <div class="border-bottom mb-2 pb-2">
-                <div class="d-flex align-items-start gap-2">
-                    <div class="mt-1">
-                        <i class="fas fa-circle-check text-success" style="font-size: 0.65rem;"></i>
-                    </div>
-                    <div class="flex-grow-1 min-w-0">
-                        <div class="fw-bold text-dark text-truncate" title="${r.title}">${r.title}</div>
-                        <div class="small text-muted text-truncate" style="opacity: 0.8;" title="${r.description || '-'}">
-                            ${r.description || '-'}
-                        </div>
-                        <div class="small text-primary mt-1 d-flex align-items-center gap-1">
-                            <i class="far fa-clock"></i>
-                            <span>${formatDateTime(r.reminderAt)}</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        `).join('');
-
-      container.html(html);
-      $("#remindersCount").text(reminders.length);
-
-    } catch (err) {
-      console.error('Failed to load reminders', err.message);
-      container.html('<div class="text-danger small">Failed to load reminders</div>');
-    }
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
   }
 
-  // Helper function to format LocalDateTime string from backend
-  function formatDateTime(dtString) {
-    if (!dtString) return '-';
-    const dt = new Date(dtString);
-    return dt.toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  function icon(className) {
+    const wrap = element("div", "rounded-circle bg-light d-flex align-items-center justify-content-center");
+    wrap.style.width = "32px";
+    wrap.style.height = "32px";
+    wrap.style.flexShrink = "0";
+    const iconNode = element("i", className + " small");
+    wrap.appendChild(iconNode);
+    return wrap;
   }
 
+  function itemRow(iconClass, title, subtitle) {
+    const row = element("div", "d-flex align-items-center gap-3 w-100");
+    row.appendChild(icon(iconClass));
 
+    const body = element("div");
+    body.appendChild(element("div", "fw-medium", title || "-"));
+    const sub = element("div", "text-muted", subtitle || "-");
+    sub.style.fontSize = "0.75rem";
+    body.appendChild(sub);
+    row.appendChild(body);
+    return row;
+  }
 
+  function setCount(id, value) {
+    const node = document.getElementById(id);
+    if (node) node.textContent = String(value);
+  }
 
-  // --------------------------
-  // 2️⃣ Load Knowledge Base
-  // --------------------------
-  // loadKnowledgeBase(); 
+  function clear(node) {
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
 
-  //   function loadKnowledgeBase() {
-  //   const kbContainer = $("#knowledgeContainer");
-  //   kbContainer.html('<p class="text-center text-muted small mb-0"><i class="fa fa-spinner fa-spin"></i> Loading...</p>');
+  function showMessage(container, message, isError) {
+    container.appendChild(element(
+      "p",
+      isError ? "text-danger small mb-0" : "text-muted small mb-0",
+      message));
+  }
 
-  //   $.getJSON(`/api/kb/org/${orgId}/dashboard`, function (response) {
-  //     const subjects = response.data || response || [];
-  //     console.log("KB Dashboard:", subjects);
-  //     kbContainer.empty();
+  function showRetry(container) {
+    const button = element("button", "btn btn-sm btn-link p-0 small", "Retry");
+    button.type = "button";
+    button.addEventListener("click", loadDashboard);
+    container.appendChild(button);
+  }
 
-  //     if (!subjects || subjects.length === 0) {
-  //       kbContainer.html('<p class="text-muted small mb-0">No knowledge base subjects found.</p>');
-  //       return;
-  //     }
+  function renderSection(containerId, countId, section, emptyText, renderItem) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
 
-  //     const list = $('<ul class="list-group list-group-flush small"></ul>');
-  //     subjects.slice(0, 3).forEach(s => {
-  //       const item = $(`
-  //         <li class="list-group-item">
-  //           <div class="fw-bold text-primary">${s.title}</div>
-  //           <div class="text-muted small">${s.description || ''}</div>
-  //           <ul class="small ps-3 mt-1 mb-0">
-  //             ${(s.recentTopics && s.recentTopics.length > 0)
-  //               ? s.recentTopics.slice(0, 3).map(t => `
-  //                   <li>
-  //                     ${t.title}
-  //                     ${t.hasAttachment ? `<i class="fa fa-paperclip text-secondary ms-1"></i>` : ''}
-  //                   </li>
-  //                 `).join('')
-  //               : '<li class="text-muted">No topics yet.</li>'}
-  //           </ul>
-  //           <div class="mt-1 text-end">
-  //             <a href="#" class="text-decoration-none view-topics" data-id="${s.id}">
-  //               View All <i class="fa fa-chevron-right small"></i>
-  //             </a>
-  //           </div>
-  //         </li>
-  //       `);
-  //       list.append(item);
-  //     });
+    clear(container);
+    const items = Array.isArray(section && section.items) ? section.items : [];
+    setCount(countId, items.length);
 
-  //     kbContainer.append(list);
-  //   }).fail(() => {
-  //     kbContainer.html('<p class="text-muted small mb-0">Failed to load knowledge base.</p>');
-  //   });
-  // }
-
-
-  // --------------------------
-  // 3️⃣ Load Topics when clicked
-  // --------------------------
-  //    
-
-  // function loadTopics(subjectId) {
-  //   const kbContainer = $("#knowledgeContainer");
-  //   kbContainer.html('<p class="text-center text-muted small mb-0"><i class="fa fa-spinner fa-spin"></i> Loading topics...</p>');
-
-  //   $.getJSON(`/api/kb/org/${orgId}/subjects/${subjectId}/with-topics`, function (response) {
-  //     const subject = response.data || response;
-  //     kbContainer.empty();
-
-  //     kbContainer.append(`
-  //       <div class="mb-2">
-  //         <button class="btn btn-sm btn-outline-secondary mb-2" id="kbBackBtn">
-  //           <i class="fa fa-arrow-left"></i> Back
-  //         </button>
-  //         <h6 class="fw-bold mb-1">${subject.title}</h6>
-  //         <p class="small text-muted">${subject.description || ''}</p>
-  //       </div>
-  //     `);
-
-  //     if (!subject.topics || subject.topics.length === 0) {
-  //       kbContainer.append('<p class="text-muted small mb-0">No topics available.</p>');
-  //       return;
-  //     }
-
-  //     const list = $('<ul class="list-group list-group-flush small"></ul>');
-  //     subject.topics.forEach(t => {
-  //       list.append(`
-  //         <li class="list-group-item">
-  //           <div class="fw-semibold">${t.title}</div>
-  //           <div class="text-muted">${t.content ? t.content.substring(0, 80) + '...' : ''}</div>
-  //           ${t.attachmentUrl ? `<a href="${t.attachmentUrl}" target="_blank" class="small text-decoration-none">
-  //             <i class="fa fa-paperclip"></i> View Attachment
-  //           </a>` : ''}
-  //         </li>
-  //       `);
-  //     });
-
-  //     kbContainer.append(list);
-  //     $("#kbBackBtn").click(() => loadKnowledgeBase());
-  //   }).fail(() => {
-  //     $("#knowledgeContainer").html('<p class="text-muted small mb-0">Failed to load topics.</p>');
-  //   });
-  // }
-
-  // --------------------------
-  // Helpers
-  // --------------------------
-  function renderList(container, items, mapFn) {
-    const el = $(container);
-    el.empty();
-    if (!items || items.length === 0) {
-      el.html('<p class="text-muted small mb-0">No upcoming items.</p>');
+    if (section && section.status === "error") {
+      showMessage(container,
+        section.message || "Unable to load this section.", true);
+      showRetry(container);
       return;
     }
-    const list = $('<ul class="list-group list-group-flush small"></ul>');
-    items.forEach(i => list.append(`<li class="list-group-item">${mapFn(i)}</li>`));
-    el.append(list);
+
+    if (!items.length) {
+      showMessage(container,
+        (section && section.message) || emptyText, false);
+      return;
+    }
+
+    const list = element("ul", "list-group list-group-flush small");
+    items.forEach(function (item) {
+      const row = element("li", "list-group-item");
+      row.appendChild(renderItem(item));
+      list.appendChild(row);
+    });
+    container.appendChild(list);
   }
 
-  function formatDate(d) {
-    if (!d) return "";
-    return new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+  function renderEventsAndNotices(eventsSection, announcementsSection) {
+    const container = document.getElementById("eventsContainer");
+    if (!container) return;
+
+    clear(container);
+    const entries = [];
+    const errors = [];
+
+    if (eventsSection && eventsSection.status === "ok"
+      && Array.isArray(eventsSection.items)) {
+      eventsSection.items.forEach(function (event) {
+        entries.push(itemRow("fas fa-calendar-alt text-primary",
+          event.title, event.dateLabel));
+      });
+    } else if (eventsSection && eventsSection.status === "error") {
+      errors.push(eventsSection.message || "Unable to load events.");
+    }
+
+    if (announcementsSection && announcementsSection.status === "ok"
+      && Array.isArray(announcementsSection.items)) {
+      announcementsSection.items.forEach(function (announcement) {
+        entries.push(itemRow("fas fa-bullhorn text-warning",
+          announcement.title, announcement.message));
+      });
+    } else if (announcementsSection && announcementsSection.status === "error") {
+      errors.push(announcementsSection.message || "Unable to load announcements.");
+    }
+
+    setCount("eventsCount", entries.length);
+
+    if (entries.length) {
+      const list = element("ul", "list-group list-group-flush small");
+      entries.forEach(function (entry) {
+        const row = element("li", "list-group-item");
+        row.appendChild(entry);
+        list.appendChild(row);
+      });
+      container.appendChild(list);
+    }
+
+    if (errors.length) {
+      errors.forEach(function (message) {
+        showMessage(container, message, true);
+      });
+      showRetry(container);
+    } else if (!entries.length) {
+      showMessage(container, "No upcoming events or notices.", false);
+    }
   }
-});
+
+  function renderReminder(reminder) {
+    const row = element("div", "border-bottom mb-2 pb-2");
+    const flex = element("div", "d-flex align-items-start gap-2");
+
+    const dot = element("div", "mt-1");
+    const dotIcon = element("i", "fas fa-circle-check text-success");
+    dotIcon.style.fontSize = "0.65rem";
+    dot.appendChild(dotIcon);
+    flex.appendChild(dot);
+
+    const body = element("div", "flex-grow-1 min-w-0");
+    const title = element("div", "fw-bold text-dark text-truncate", reminder.title || "-");
+    title.title = reminder.title || "-";
+    body.appendChild(title);
+
+    const description = element("div", "small text-muted text-truncate",
+      reminder.description || "-");
+    description.style.opacity = "0.8";
+    description.title = reminder.description || "-";
+    body.appendChild(description);
+
+    const time = element("div", "small text-primary mt-1 d-flex align-items-center gap-1");
+    time.appendChild(element("i", "far fa-clock"));
+    time.appendChild(element("span", "", formatReminderDate(reminder.reminderAt)));
+    body.appendChild(time);
+
+    flex.appendChild(body);
+    row.appendChild(flex);
+    return row;
+  }
+
+  function formatReminderDate(value) {
+    if (!value) return "-";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "-";
+    return date.toLocaleString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+  }
+
+  function renderDashboard(data) {
+    const dashboard = data || {};
+
+    renderSection("birthdaysContainer", "birthdaysCount", dashboard.birthdays,
+      "No upcoming birthdays.", function (person) {
+        return itemRow("fas fa-birthday-cake text-pink",
+          person.name, "Birthday: " + (person.dateLabel || "-"));
+      });
+
+    renderSection("anniversaryContainer", "anniversariesCount", dashboard.anniversaries,
+      "No upcoming work anniversaries.", function (person) {
+        return itemRow("fas fa-medal text-warning",
+          person.name, "Work Anniversary: " + (person.dateLabel || "-"));
+      });
+
+    renderSection("holidayContainer", "holidaysCount", dashboard.holidays,
+      "No upcoming holidays.", function (holiday) {
+        return itemRow("fas fa-calendar-day text-info",
+          holiday.name, holiday.dateLabel);
+      });
+
+    renderEventsAndNotices(dashboard.events, dashboard.announcements);
+
+    renderSection("remindersContainer", "remindersCount", dashboard.reminders,
+      "No reminders in the next 3 days.", renderReminder);
+  }
+
+  function renderAllSectionsWithError() {
+    ["birthdays", "anniversaries", "holidays", "reminders"].forEach(function (name) {
+      const section = {
+        status: "error",
+        message: "Unable to load dashboard data.",
+        items: []
+      };
+      if (name === "birthdays") {
+        renderSection("birthdaysContainer", "birthdaysCount", section,
+          "No upcoming birthdays.", function () { return element("div"); });
+      } else if (name === "anniversaries") {
+        renderSection("anniversaryContainer", "anniversariesCount", section,
+          "No upcoming work anniversaries.", function () { return element("div"); });
+      } else if (name === "holidays") {
+        renderSection("holidayContainer", "holidaysCount", section,
+          "No upcoming holidays.", function () { return element("div"); });
+      } else {
+        renderSection("remindersContainer", "remindersCount", section,
+          "No reminders in the next 3 days.", function () { return element("div"); });
+      }
+    });
+
+    renderEventsAndNotices(
+      { status: "error", message: "Unable to load dashboard data.", items: [] },
+      { status: "error", message: "Unable to load dashboard data.", items: [] });
+  }
+
+  async function loadDashboard() {
+    try {
+      const contextPath = (window.APP && window.APP.CONTEXT_PATH) || "";
+      const response = await fetch(contextPath + "/api/dashboard/me", {
+        method: "GET",
+        headers: { "Accept": "application/json" }
+      });
+
+      if (!response.ok) {
+        throw new Error("Dashboard request failed");
+      }
+
+      const payload = await response.json();
+      renderDashboard(payload && payload.data ? payload.data : {});
+    } catch (error) {
+      renderAllSectionsWithError();
+      if (typeof showToast === "function") {
+        showToast("error", "Failed to load dashboard data");
+      }
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", loadDashboard);
+})();

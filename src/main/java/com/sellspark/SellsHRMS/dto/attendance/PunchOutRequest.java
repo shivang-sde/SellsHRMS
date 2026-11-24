@@ -3,10 +3,12 @@ package com.sellspark.SellsHRMS.dto.attendance;
 import lombok.Data;
 
 import java.time.Instant;
-import java.time.LocalDateTime;
 
+/**
+ * Self-service punch-out body. The open punch is resolved from the session
+ * employee; punch IDs and timestamps from the browser are not authoritative.
+ */
 @Data
 public class PunchOutRequest {
-    private Long punchId;
-    private Instant punchOut;
+    private Instant clientTimestamp;
 }

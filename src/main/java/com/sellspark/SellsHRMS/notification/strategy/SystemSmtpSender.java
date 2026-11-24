@@ -63,7 +63,7 @@ public class SystemSmtpSender implements MailSenderStrategy {
                     request.getOrgId() != null ? request.getOrgId().toString() : "SYSTEM",
                     request.getEventCode(),
                     request.getToEmail(),
-                    e.getMessage(),
+                    "Mail transport failure",
                     "SYSTEM");
             return DeliveryStatus.FAILED;
         }

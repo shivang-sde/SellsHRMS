@@ -1,407 +1,489 @@
-$(document).ready(function () {
-  const orgId = window.APP.ORG_ID;
-  const employeeId = window.APP.EMPLOYEE_ID || $("#globalEmployeeId").val();
-  if (!employeeId) return console.error("Employee ID missing!");
+(function () {
+  "use strict";
 
-  initAttendanceCard(employeeId, orgId);
-});
+  $(function () {
+    const $card = $("#mainPunchCard");
+    if (!$card.length) return;
 
-function initAttendanceCard(employeeId, orgId) {
-  let currentPunchId = null;
-  let timerInterval = null;
+    const contextPath = (window.APP && window.APP.CONTEXT_PATH) || "";
+    const BADGE_MODIFIERS = [
+      "status-badge--offduty",
+      "status-badge--not-punched",
+      "status-badge--punched-in",
+      "status-badge--punched-out",
+      "status-badge--holiday",
+      "status-badge--on-leave",
+      "status-badge--week-off",
+    ];
 
-  // Tracks today's punch state so applyPreCheckResult() never overwrites
-  // a real "Punched In" / "Punched Out" badge with a pre-check badge.
-  // Values: "none" | "punched-in" | "punched-out"
-  let punchState = "none";
+    let state = null;
+    let requestInFlight = false;
+    let punchStarting = false;
 
-  // ── pre-check results (populated by runPreCheck) ─────────────────────────
-  let preCheck = {
-    canPunchIn: false,
-    holiday: false,
-    holidayName: null,
-    onLeave: false,
-    weekOff: false,
-    weekOffDay: null,
-    shiftStatus: "BEFORE_SHIFT",
-    officeStart: "--:--",
-    officeClosed: "--:--",
-    lateGraceMinutes: 10,
-  };
-
-  // ── Status Badge Helper ───────────────────────────────────────────────────
-  // type: 'offduty'|'not-punched'|'punched-in'|'punched-out'|'holiday'|'on-leave'|'week-off'
-  const ALL_BADGE_MODIFIERS = [
-    "status-badge--offduty",
-    "status-badge--not-punched",
-    "status-badge--punched-in",
-    "status-badge--punched-out",
-    "status-badge--holiday",
-    "status-badge--on-leave",
-    "status-badge--week-off",
-  ];
-
-  function setStatusBadge(type, label, icon) {
-    const $span = $("#punchStatusBadge .status-badge");
-    $span
-      .removeClass(ALL_BADGE_MODIFIERS.join(" "))
-      .addClass("status-badge--" + type);
-    $span.find(".status-badge__icon").attr("class", "status-badge__icon fas " + icon);
-    $span.find(".status-badge__label").text(label);
-  }
-
-  // ── Throttle/debounce for punch actions ───────────────────────────────────
-  // Prevents double-submissions if user clicks quickly more than once.
-  function throttle(fn, limitMs) {
-    let lastCall = 0;
-    let pending = false;
-    return function (...args) {
-      const now = Date.now();
-      if (pending || now - lastCall < limitMs) return;
-      pending = true;
-      lastCall = now;
-      const btn = $(this);
-      btn.prop("disabled", true);
-      Promise.resolve(fn.apply(this, args)).finally(() => {
-        pending = false;
-        // Re-enable only if the pre-check still allows it
-        btn.prop("disabled", !preCheck.canPunchIn);
-      });
-    };
-  }
-
-  // ── Single pre-check call ─────────────────────────────────────────────────
-  // Replaces the old checkHoliday() + checkLeave() pair.
-  // Priority: holiday → leave → week-off → shift-window → all-clear
-  function runPreCheck() {
-    $("#btnPunchIn").prop("disabled", true);
-
-    $.ajax({
-      url: `/api/attendance/pre-check?employeeId=${employeeId}&orgId=${orgId}`,
-      method: "GET",
-      success: function (data) {
-        preCheck = data;
-        applyPreCheckResult(data);
-      },
-      error: function (xhr) {
-        // If we can't even run the pre-check, fail safe → disable punch-in
-        const msg = xhr.responseJSON?.message || "Unable to verify attendance eligibility.";
-        showToast("error", msg);
-        setStatusBadge("offduty", "Unavailable", "fa-exclamation-triangle");
-        $("#btnPunchIn").prop("disabled", true);
-      },
-    });
-  }
-
-  /**
-   * Applies the pre-check result in strict priority order and updates the
-   * badge + button state accordingly.
-   */
-  function applyPreCheckResult(data) {
-    // ── Guard: if the employee already has a punch record today,
-    //    do NOT let the pre-check badge overwrite it.
-    if (punchState !== "none") return;
-
-    // 1 ─ Holiday (highest priority)
-    if (data.holiday) {
-      const name = data.holidayName || "Holiday";
-      setStatusBadge("holiday", name, "fa-calendar-times");
-      updateGlowStrip("holiday");
-      showShiftInfo(data);
-      return;
+    function api(path) {
+      return contextPath + path;
     }
 
-    // 2 ─ On Leave
-    if (data.onLeave) {
-      setStatusBadge("on-leave", "On Leave", "fa-umbrella-beach");
-      updateGlowStrip("on-leave");
-      $("#btnPunchIn").prop("disabled", true);
-      showShiftInfo(data);
-      return;
-    }
+    function syncFabState(attendanceState) {
+      const $fab = $("#workdayFabBtn");
+      if (!$fab.length) return;
 
-    // 3 ─ Week Off
-    if (data.weekOff) {
-      const day = data.weekOffDay
-        ? data.weekOffDay.charAt(0) + data.weekOffDay.slice(1).toLowerCase()
-        : "Week Off";
-      setStatusBadge("week-off", day + " (Off)", "fa-couch");
-      updateGlowStrip("week-off");
-      showShiftInfo(data);
-      return;
-    }
+      $fab.removeClass("workday-fab--punched-in workday-fab--punched-out");
 
-    // 4 ─ Before shift window
-    if (data.shiftStatus === "BEFORE_SHIFT") {
-      setStatusBadge("not-punched", "Too Early", "fa-clock");
-      updateGlowStrip("default");
-      $("#btnPunchIn").prop("disabled", true);
-      showShiftInfo(data, `Office opens at ${data.officeStart} — punch-in available from ${earliestPunchTime(data.officeStart)}`);
-      return;
-    }
-
-    // 5 ─ After shift window
-    if (data.shiftStatus === "AFTER_SHIFT") {
-      setStatusBadge("not-punched", "Shift Ended", "fa-moon");
-      updateGlowStrip("default");
-      $("#btnPunchIn").prop("disabled", true);
-      showShiftInfo(data, `Office closed at ${data.officeClosed}`);
-      return;
-    }
-
-    // 6 ─ All clear — within shift, enable punch-in
-    setStatusBadge("not-punched", "Not Punched In", "fa-clock");
-    updateGlowStrip("default");
-    const punchedFrom = $("#punchedFrom").val();
-    $("#btnPunchIn").prop("disabled", !punchedFrom);
-    showShiftInfo(data);
-  }
-
-  /** Returns a readable "earliest punch time" string given an HH:mm officeStart. */
-  function earliestPunchTime(officeStart) {
-    try {
-      const [h, m] = officeStart.split(":").map(Number);
-      const d = new Date();
-      d.setHours(h, m - 30, 0);
-      return d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
-    } catch (_) {
-      return officeStart;
-    }
-  }
-
-  /** Shows shift info text in the GPS/status line area. */
-  function showShiftInfo(data, overrideText) {
-    const text = overrideText
-      || `Office hours: ${data.officeStart} – ${data.officeClosed} · Grace: ${data.lateGraceMinutes} min`;
-    $("#lng-lat").html(`<i class="fas fa-business-time me-1"></i> ${text}`);
-  }
-
-  /** Updates the coloured top strip of the punch card to match state. */
-  function updateGlowStrip(state) {
-    const $glow = $("#mainPunchCard .status-indicator-glow");
-    const colours = {
-      "punched-in": "#10b981", // Emerald 500
-      "holiday": "#ec4899",   // Pink 500
-      "on-leave": "#ef4444",   // Red 500
-      "week-off": "#94a3b8",   // Slate 400
-      "default": "#cbd5e1",    // Slate 300
-    };
-    $glow.css({
-      background: colours[state] || colours.default,
-      "box-shadow": state === "punched-in"
-        ? "0 2px 12px rgba(16,185,129,0.4)"
-        : "none",
-    });
-  }
-
-  // ── Initialization ────────────────────────────────────────────────────────
-  runPreCheck();
-
-  $("#punchedFrom")
-    .val("WFO")
-    .on("change", function () {
-      // Only re-evaluate disabled state; never override a pre-check block
-      if (preCheck.canPunchIn) {
-        $("#btnPunchIn").prop("disabled", !$(this).val());
+      if (attendanceState === "PUNCHED_IN") {
+        $fab.addClass("workday-fab--punched-in");
+        $("#workdayFabIcon").attr("class", "fas fa-user-clock");
+        $("#workdayFabLabel").text("Active Shift");
+      } else if (attendanceState === "PUNCHED_OUT") {
+        $fab.addClass("workday-fab--punched-out");
+        $("#workdayFabIcon").attr("class", "fas fa-check-circle");
+        $("#workdayFabLabel").text("Shift Done");
+      } else {
+        $("#workdayFabIcon").attr("class", "fas fa-clock");
+        $("#workdayFabLabel").text("Workday");
       }
-    })
-    .trigger("change");
+    }
 
-  updateClock();
-  setInterval(updateClock, 1000);
-  loadTodayPunch();
+    function setBadge(type, label, icon) {
+      const $badge = $("#punchStatusBadge .status-badge");
+      $badge
+        .removeClass(BADGE_MODIFIERS.join(" "))
+        .addClass("status-badge--" + type);
+      $badge.find(".status-badge__icon").attr("class", "status-badge__icon fas " + icon);
+      $badge.find(".status-badge__label").text(label);
+    }
 
-  // ── Event bindings ────────────────────────────────────────────────────────
-  $("#btnPunchIn").on("click", throttle(punchIn, 3000));
-  $("#btnPunchOut").on("click", throttle(punchOut, 3000));
+    function setGlow(type) {
+      const colours = {
+        "punched-in": "#10b981",
+        "punched-out": "#2563eb",
+        holiday: "#db2777",
+        "on-leave": "#ef4444",
+        "week-off": "#94a3b8",
+        default: "#cbd5e1",
+      };
+      $("#mainPunchCard .status-indicator-glow").css({
+        background: colours[type] || colours.default,
+        "box-shadow": type === "punched-in" ? "0 2px 12px rgba(16,185,129,0.45)" : "none",
+      });
+    }
 
-  // ── Clock ─────────────────────────────────────────────────────────────────
-  function updateClock() {
-    const now = new Date();
-    $("#currentTime").text(now.toLocaleTimeString("en-US", { hour12: false }));
-    $("#currentDate").text(
-      now.toLocaleDateString("en-US", {
+    function setReason(text, isBlocked) {
+      $("#punchReason")
+        .text(text || "")
+        .toggleClass("text-danger fw-medium", Boolean(isBlocked))
+        .toggleClass("text-muted", !isBlocked);
+    }
+
+    function formatTime(value) {
+      if (!value) return "--:--";
+      const hasOffset = /(Z|[+-]\d{2}:\d{2})$/.test(String(value));
+      const options = { hour: "2-digit", minute: "2-digit", hour12: true };
+      if (hasOffset && state && state.timeZone) options.timeZone = state.timeZone;
+      return new Date(value).toLocaleTimeString("en-IN", options);
+    }
+
+    function formatHours(hours) {
+      return `${Number(hours || 0).toFixed(2)}h`;
+    }
+
+    function render(nextState) {
+      state = nextState;
+      $card.attr("aria-busy", "false");
+      const attendanceState = state.state;
+      syncFabState(attendanceState);
+
+      // Update Summary Cards
+      $("#todayPunchIn").text(formatTime(state.punchIn));
+      $("#todayPunchOut").text(formatTime(state.punchOut));
+      $("#todayTotalHours").text(formatHours(state.workHours));
+
+      if (state.punchedFrom && state.punchIn) {
+        $("#punchInSubtext").text(`Logged via ${state.punchedFrom === "WFH" ? "Home (WFH)" : "Office (WFO)"}`);
+      } else {
+        $("#punchInSubtext").text("First check-in of the day");
+      }
+
+      if (state.month) {
+        $("#monthDaysPresent").text(`${state.month.present} Days`);
+        $("#monthBreakdownText").text(
+          `Half day: ${state.month.halfDay} · Leave: ${state.month.leave} · Absent: ${state.month.absent}`
+        );
+      } else {
+        $("#monthDaysPresent").text("0 Days");
+        $("#monthBreakdownText").text("No monthly data available");
+      }
+
+      // Update Status Badge & Glow
+      if (attendanceState === "PUNCHED_IN") {
+        setBadge("punched-in", "Punched In", "fa-user-clock");
+        setGlow("punched-in");
+        setReason(state.reason || "You are currently clocked in.", false);
+      } else if (attendanceState === "PUNCHED_OUT") {
+        setBadge("punched-out", "Shift Completed", "fa-user-check");
+        setGlow("punched-out");
+        setReason(state.reason || "You have completed your shift for today.", false);
+      } else if (attendanceState === "HOLIDAY") {
+        setBadge("holiday", state.holidayName || "Holiday", "fa-calendar-times");
+        setGlow("holiday");
+        setReason(state.reason, true);
+      } else if (attendanceState === "ON_LEAVE") {
+        setBadge("on-leave", "On Leave", "fa-umbrella-beach");
+        setGlow("on-leave");
+        setReason(state.reason, true);
+      } else if (attendanceState === "WEEK_OFF") {
+        const day = state.weekOffDay
+          ? state.weekOffDay.charAt(0) + state.weekOffDay.slice(1).toLowerCase()
+          : "Week Off";
+        setBadge("week-off", `${day} (Off)`, "fa-couch");
+        setGlow("week-off");
+        setReason(state.reason, true);
+      } else if (attendanceState === "POLICY_BLOCKED") {
+        setBadge("not-punched", "Punch Unavailable", "fa-lock");
+        setGlow("default");
+        setReason(state.reason, true);
+      } else {
+        setBadge("not-punched", "Not Punched In", "fa-clock");
+        setGlow("default");
+        setReason(state.reason || "Select work location and start your day.", false);
+      }
+
+      renderFlags();
+      renderOpenPunchWarning();
+
+      const isPunchedIn = attendanceState === "PUNCHED_IN";
+      const isPunchedOut = attendanceState === "PUNCHED_OUT";
+
+      $("#btnPunchIn")
+        .toggle(!isPunchedIn && !isPunchedOut)
+        .prop("disabled", !state.canPunchIn || requestInFlight)
+        .attr("aria-disabled", String(!state.canPunchIn || requestInFlight));
+
+      $("#btnPunchOut")
+        .toggle(isPunchedIn)
+        .prop("disabled", !state.canPunchOut || requestInFlight)
+        .attr("aria-disabled", String(!state.canPunchOut || requestInFlight));
+
+      $("#punchedFromDiv").toggle(!isPunchedIn && !isPunchedOut);
+      $("#workingHours").toggle(isPunchedIn);
+      $("#shiftPolicyInfo").text(shiftText());
+
+      renderElapsed();
+    }
+
+    function shiftText() {
+      if (!state || state.policyMissing) return "Attendance policy not configured";
+      const parts = [];
+      if (state.officeStart && state.officeClosed) {
+        parts.push(`Shift: ${state.officeStart} – ${state.officeClosed}`);
+      }
+      if (state.lateGraceMinutes !== undefined && state.lateGraceMinutes !== null) {
+        parts.push(`Grace: ${state.lateGraceMinutes}m`);
+      }
+      return parts.join(" · ") || "Standard shift timing";
+    }
+
+    function renderFlags() {
+      const $flags = $("#punchFlags");
+      $flags.empty();
+      if (!state) return;
+
+      const flags = [];
+      if (state.late) flags.push({ label: "Late", modifier: "punch-flag--late" });
+      if (state.earlyOut) flags.push({ label: "Early Out", modifier: "punch-flag--early" });
+
+      flags.forEach(function (flag) {
+        $("<span>")
+          .addClass("punch-flag " + flag.modifier)
+          .text(flag.label)
+          .appendTo($flags);
+      });
+    }
+
+    function renderOpenPunchWarning() {
+      const $warning = $("#openPunchWarning");
+      if (!state || state.state !== "PUNCHED_IN" || !state.punchIn || !state.attendanceDate) {
+        $warning.hide().text("");
+        return;
+      }
+
+      const zone = state.timeZone || undefined;
+      const punchDate = new Intl.DateTimeFormat("en-CA", {
+        timeZone: zone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(new Date(state.punchIn));
+
+      if (punchDate === state.attendanceDate) {
+        $warning.hide().text("");
+        return;
+      }
+
+      const label = new Date(state.punchIn).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        timeZone: zone,
+      });
+      $warning.html(`<i class="fas fa-exclamation-circle me-1"></i> Open punch from <strong>${label}</strong>. End workday to close it.`).show();
+    }
+
+    function renderUnavailable(message) {
+      $card.attr("aria-busy", "false");
+      syncFabState(null);
+      setBadge("offduty", "Unavailable", "fa-exclamation-triangle");
+      setGlow("default");
+      setReason(message || "Unable to load attendance status.", true);
+      $("#punchFlags").empty();
+      $("#openPunchWarning").hide().text("");
+      $("#btnPunchIn, #btnPunchOut").prop("disabled", true).attr("aria-disabled", "true");
+    }
+
+    function loadState() {
+      $card.attr("aria-busy", "true");
+      return $.ajax({
+        url: api("/api/attendance/my/state"),
+        method: "GET",
+      })
+        .done(render)
+        .fail(function (xhr) {
+          const message = (xhr.responseJSON && xhr.responseJSON.message)
+            || "Unable to load attendance status.";
+          renderUnavailable(message);
+        });
+    }
+
+    function submitPunch(path, payload) {
+      if (requestInFlight) return;
+      requestInFlight = true;
+      $card.attr("aria-busy", "true");
+      $("#btnPunchIn, #btnPunchOut").prop("disabled", true).attr("aria-disabled", "true");
+      setReason("Recording attendance…", false);
+
+      $.ajax({
+        url: api(path),
+        method: "POST",
+        contentType: "application/json",
+        data: JSON.stringify(payload),
+      })
+        .done(function (data) {
+          requestInFlight = false;
+          render(data);
+          if (typeof showToast === "function") {
+            showToast("success", path.endsWith("punch-in")
+              ? "Workday started successfully."
+              : "Workday ended successfully.");
+          }
+          loadHistory();
+        })
+        .fail(function (xhr) {
+          requestInFlight = false;
+          $card.attr("aria-busy", "false");
+          const message = (xhr.responseJSON && xhr.responseJSON.message)
+            || "Attendance action failed.";
+          if (typeof showToast === "function") {
+            showToast("error", message);
+          }
+          setReason(message, true);
+          $("#btnPunchIn").prop("disabled", !(state && state.canPunchIn));
+          $("#btnPunchOut").prop("disabled", !(state && state.canPunchOut));
+        });
+    }
+
+    async function sharedLocation() {
+      if (!navigator.geolocation) return null;
+      return new Promise(function (resolve) {
+        navigator.geolocation.getCurrentPosition(
+          function (position) {
+            resolve({
+              lat: position.coords.latitude,
+              lng: position.coords.longitude,
+            });
+          },
+          function () {
+            resolve(null);
+          },
+          { timeout: 5000 }
+        );
+      });
+    }
+
+    async function punchIn() {
+      if (!state || !state.canPunchIn || requestInFlight || punchStarting) return;
+      const punchedFrom = $("#punchedFrom").val();
+      if (!punchedFrom) {
+        if (typeof showToast === "function") showToast("error", "Select where you are working from.");
+        return;
+      }
+
+      punchStarting = true;
+      $card.attr("aria-busy", "true");
+      $("#btnPunchIn").prop("disabled", true).attr("aria-disabled", "true");
+      setReason("Acquiring location…", false);
+      try {
+        const location = await sharedLocation();
+        submitPunch("/api/attendance/punch-in", {
+          source: "WEB",
+          punchedFrom: punchedFrom,
+          lat: location ? location.lat : null,
+          lng: location ? location.lng : null,
+        });
+      } finally {
+        punchStarting = false;
+      }
+    }
+
+    function punchOut() {
+      if (!state || !state.canPunchOut || requestInFlight) return;
+      submitPunch("/api/attendance/punch-out", {});
+    }
+
+    function updateTick() {
+      const now = new Date();
+      const zone = state && state.timeZone ? state.timeZone : undefined;
+
+      $("#currentTime").text(
+        now.toLocaleTimeString("en-IN", {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: true,
+          timeZone: zone,
+        })
+      );
+
+      const formattedDate = now.toLocaleDateString("en-US", {
         weekday: "long",
         year: "numeric",
         month: "long",
         day: "numeric",
-      }),
-    );
-  }
-
-  // ── Load today's punch record ─────────────────────────────────────────────
-  function loadTodayPunch() {
-    $.ajax({
-      url: `/api/attendance/today/${employeeId}`,
-      method: "GET",
-      success: function (data) {
-        console.log("data", data);
-        if (data && data.punchIn) {
-          displayPunchStatus(data);
-        } else {
-          resetPunchUI();
-        }
-      },
-      error: function (xhr) {
-        if (xhr.status === 404) {
-          resetPunchUI();
-        } else {
-          showToast("error", "No attendance record found for today");
-        }
-      },
-    });
-  }
-
-  // ── Display punch status ──────────────────────────────────────────────────
-  function displayPunchStatus(data) {
-    currentPunchId = data.punchId;
-
-    $("#todayPunchIn").text(formatTime(data.punchIn));
-    $("#todayPunchOut").text(data.punchOut ? formatTime(data.punchOut) : "--");
-    $("#todayTotalHours").text(data.workHours ? data.workHours.toFixed(2) + "h" : "0h");
-
-    if (data.punchOut) {
-      punchState = "punched-out";
-      setStatusBadge("punched-out", "Punched Out", "fa-user-check");
-      updateGlowStrip("default");
-      $("#btnPunchIn, #btnPunchOut").hide();
-      $("#workingHours").hide();
-      $("#punchedFromDiv").hide();
-    } else if (data.punchIn) {
-      punchState = "punched-in";
-      setStatusBadge("punched-in", "Punched In", "fa-user-clock");
-      updateGlowStrip("punched-in");
-      $("#btnPunchIn").hide();
-      $("#btnPunchOut").show();
-      $("#punchedFromDiv").hide();
-      $("#workingHours").fadeIn();
-      startWorkTimer(data.punchIn);
-    } else {
-      resetPunchUI();
-    }
-  }
-
-  // ── Reset punch UI ────────────────────────────────────────────────────────
-  function resetPunchUI() {
-    // Clear punch state BEFORE calling applyPreCheckResult so the
-    // guard inside it doesn't short-circuit the badge update.
-    punchState = "none";
-    // Re-apply pre-check badge (don't blindly say "Not Punched In" if it's a holiday)
-    applyPreCheckResult(preCheck);
-    $("#btnPunchIn").show();
-    $("#punchedFromDiv").show();
-    $("#btnPunchOut").hide();
-    $("#todayPunchIn, #todayPunchOut").text("--:--");
-    $("#todayTotalHours").text("0h");
-    $("#workingHours").hide();
-    stopWorkTimer();
-  }
-
-  // ── Work timer ────────────────────────────────────────────────────────────
-  function startWorkTimer(punchInTime) {
-    stopWorkTimer();
-    timerInterval = setInterval(() => {
-      const diff = new Date() - new Date(punchInTime);
-      const hours = Math.floor(diff / 3600000);
-      const minutes = Math.floor((diff % 3600000) / 60000);
-      $("#hoursWorked").text(`${hours}h ${minutes}m`);
-    }, 1000);
-  }
-
-  function stopWorkTimer() {
-    if (timerInterval) clearInterval(timerInterval);
-  }
-
-  // ── Punch In ──────────────────────────────────────────────────────────────
-  async function punchIn() {
-    // Guard — pre-check is the authority
-    if (!preCheck.canPunchIn) {
-      if (preCheck.onLeave) showToast("error", "You are on approved leave today.");
-      else if (preCheck.shiftStatus === "BEFORE_SHIFT")
-        showToast("error", `Punch-in opens at ${earliestPunchTime(preCheck.officeStart)}.`);
-      else if (preCheck.shiftStatus === "AFTER_SHIFT")
-        showToast("error", `Punch-in closed. Office hours ended at ${preCheck.officeClosed}.`);
-      return
-    }
-
-    const punchedFrom = $("#punchedFrom").val();
-    if (!punchedFrom) {
-      showToast("error", "Please select where you are punching in from (WFO/WFH).");
-      return;
-    }
-
-    const now = new Date().toISOString();
-    try {
-      const { lat, lng } = await getLocation();
-      await new Promise((resolve, reject) => {
-        $.ajax({
-          url: "/api/attendance/punch-in",
-          method: "POST",
-          contentType: "application/json",
-          data: JSON.stringify({ employeeId, punchIn: now, punchedFrom, lat, lng }),
-          success: function (data) {
-            showToast("success", "Punched in successfully!");
-            displayPunchStatus(data);
-            resolve(data);
-          },
-          error: function (xhr) {
-            const msg = xhr.responseJSON?.message || "Punch-in failed.";
-            showToast("error", msg);
-            reject(new Error(msg));
-          },
-        });
+        timeZone: zone,
       });
-    } catch (e) {
-      if (e.message === "Unable to get location.") {
-        showToast("error", "Unable to get your location. Please allow location access.");
-      }
-      // Other errors already toasted above
-    }
-  }
 
-  // ── Punch Out ─────────────────────────────────────────────────────────────
-  async function punchOut() {
-    if (!currentPunchId) {
-      showToast("error", "No active punch record found.");
-      return;
-    }
-    const now = new Date().toISOString();
-    await new Promise((resolve, reject) => {
-      $.ajax({
-        url: "/api/attendance/punch-out",
-        method: "POST",
-        contentType: "application/json",
-        data: JSON.stringify({ punchId: currentPunchId, punchOut: now }),
-        success: function (data) {
-          showToast("success", "Punched out successfully!");
-          displayPunchStatus(data);
-          stopWorkTimer();
-          resolve(data);
-        },
-        error: function (xhr) {
-          const msg = xhr.responseJSON?.message || "Punch-out failed.";
-          showToast("error", msg);
-          reject(new Error(msg));
-        },
-      });
-    });
-  }
+      $("#currentDate").text(formattedDate);
+      $("#dashboardToday").text(formattedDate);
 
-  // ── Location helper ───────────────────────────────────────────────────────
-  async function getLocation() {
-    return new Promise((resolve, reject) => {
-      if (!navigator.geolocation)
-        return reject(new Error("Geolocation not supported."));
-      navigator.geolocation.getCurrentPosition(
-        (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-        () => reject(new Error("Unable to get location.")),
+      const hour = Number(
+        new Intl.DateTimeFormat("en-US", {
+          hour: "numeric",
+          hourCycle: "h23",
+          timeZone: zone,
+        }).format(now)
+      ) % 24;
+
+      $("#dashboardGreeting").text(
+        hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"
       );
-    });
-  }
 
-  // ── Format helpers ────────────────────────────────────────────────────────
-  function formatTime(dateTimeStr) {
-    if (!dateTimeStr) return "--";
-    return new Date(dateTimeStr).toLocaleTimeString("en-IN", { hour12: true });
-  }
-}
+      renderElapsed();
+    }
+
+    function renderElapsed() {
+      if (!state || !state.punchIn || state.state !== "PUNCHED_IN") return;
+      const elapsed = Math.max(0, Date.now() - new Date(state.punchIn).getTime());
+      const hours = String(Math.floor(elapsed / 3600000)).padStart(2, "0");
+      const minutes = String(Math.floor((elapsed % 3600000) / 60000)).padStart(2, "0");
+      const seconds = String(Math.floor((elapsed % 60000) / 1000)).padStart(2, "0");
+      $("#hoursWorked").text(`${hours}h ${minutes}m ${seconds}s`);
+    }
+
+    function loadHistory() {
+      const $body = $("#attendanceTableBody");
+      if (!$body.length) return;
+
+      const startDate = $("#startDate").val();
+      const endDate = $("#endDate").val();
+      if (!startDate || !endDate) return;
+
+      $.ajax({
+        url: api("/api/attendance/my/history"),
+        method: "GET",
+        data: { startDate: startDate, endDate: endDate },
+      })
+        .done(function (records) {
+          $body.empty();
+          if (!records || !records.length) {
+            $("<tr>")
+              .append(
+                $("<td>")
+                  .attr("colspan", 6)
+                  .addClass("text-center text-muted py-4")
+                  .text("No attendance records found for this period")
+              )
+              .appendTo($body);
+            return;
+          }
+
+          records.forEach(function (record) {
+            const $row = $("<tr>");
+            $("<td>").text(record.attendanceDate || "--").appendTo($row);
+            $("<td>").text(formatTime(record.punchIn)).appendTo($row);
+            $("<td>").text(record.punchOut ? formatTime(record.punchOut) : "--").appendTo($row);
+            $("<td>").text(record.workHours ? formatHours(record.workHours) : "--").appendTo($row);
+
+            const status = (record.status || "UNKNOWN").toUpperCase();
+            let badgeClass = "bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25";
+
+            if (status === "PRESENT") {
+              badgeClass = "bg-success bg-opacity-10 text-success border border-success border-opacity-25";
+            } else if (status === "LATE") {
+              badgeClass = "bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25";
+            } else if (status === "HALF_DAY") {
+              badgeClass = "bg-info bg-opacity-10 text-info border border-info border-opacity-25";
+            } else if (status === "ABSENT" || status === "ON_LEAVE") {
+              badgeClass = "bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25";
+            }
+
+            $("<td>")
+              .append($("<span>").addClass("badge " + badgeClass).text(record.status || "UNKNOWN"))
+              .appendTo($row);
+
+            $("<td>").text(record.remarks || "--").appendTo($row);
+            $body.append($row);
+          });
+        })
+        .fail(function () {
+          $body.empty();
+          $("<tr>")
+            .append(
+              $("<td>")
+                .attr("colspan", 6)
+                .addClass("text-center text-danger py-4")
+                .text("Failed to load attendance history")
+            )
+            .appendTo($body);
+        });
+    }
+
+    function initializeHistory() {
+      const $body = $("#attendanceTableBody");
+      if (!$body.length) return;
+
+      const today = new Date();
+      const first = new Date(today.getFullYear(), today.getMonth(), 1);
+      $("#startDate").val(first.toISOString().split("T")[0]);
+      $("#endDate").val(today.toISOString().split("T")[0]);
+      $("#btnFilter").on("click", loadHistory);
+      loadHistory();
+    }
+
+    // Refresh attendance state when modal opens so data is always fresh
+    $("#workdayModal").on("show.bs.modal", function () {
+      loadState();
+    });
+
+    // Sync segmented radio buttons with #punchedFrom
+    $('input[name="punchedFromRadio"]').on("change", function () {
+      $("#punchedFrom").val($(this).val());
+    });
+
+    $("#btnPunchIn").on("click", punchIn);
+    $("#btnPunchOut").on("click", punchOut);
+
+    updateTick();
+    setInterval(updateTick, 1000);
+    initializeHistory();
+    loadState();
+  });
+})();

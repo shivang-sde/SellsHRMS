@@ -24,9 +24,17 @@ document.addEventListener("DOMContentLoaded", () => {
       const isOpen = sidebar.classList.toggle("mobile-open");
       overlay?.classList.toggle("visible", isOpen);
       document.body.style.overflow = isOpen ? "hidden" : "";
+      toggleBtns.forEach(btn => {
+        btn.setAttribute("aria-expanded", String(isOpen));
+        btn.setAttribute("aria-label", isOpen ? "Close sidebar" : "Open sidebar");
+      });
     } else {
       const isCollapsed = sidebar.classList.toggle("collapsed");
       viewport?.classList.toggle("collapsed", isCollapsed);
+      toggleBtns.forEach(btn => {
+        btn.setAttribute("aria-expanded", String(!isCollapsed));
+        btn.setAttribute("aria-label", isCollapsed ? "Expand sidebar" : "Collapse sidebar");
+      });
       
       // REQUIREMENT: Close all submenus when collapsing
       if (isCollapsed) closeAllSubmenus();
@@ -41,6 +49,10 @@ document.addEventListener("DOMContentLoaded", () => {
     sidebar.classList.remove("mobile-open");
     overlay.classList.remove("visible");
     document.body.style.overflow = "";
+    toggleBtns.forEach(btn => {
+      btn.setAttribute("aria-expanded", "false");
+      btn.setAttribute("aria-label", "Open sidebar");
+    });
   });
 
   /* --------------------------------------------------

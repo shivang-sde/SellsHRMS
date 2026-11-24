@@ -1,0 +1,463 @@
+.greetings-page {
+    display: grid;
+    gap: 1.25rem;
+    color: #253047;
+}
+
+.greetings-header,
+.greetings-section-heading,
+.greetings-gallery-heading,
+.greetings-preview-toolbar {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.greetings-header h1 {
+    margin: 0;
+    font-size: clamp(1.5rem, 2.4vw, 2rem);
+    font-weight: 750;
+    letter-spacing: -0.035em;
+}
+
+.greetings-header p,
+.greetings-section-heading p {
+    max-width: 62ch;
+    margin: 0.35rem 0 0;
+    color: #647084;
+}
+
+.greetings-dashboard {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.greetings-metric {
+    min-width: 0;
+    padding: 1rem;
+    border: 1px solid #dde4ec;
+    border-radius: 0.65rem;
+    background: #fff;
+}
+
+.greetings-metric span {
+    display: block;
+    color: #69758a;
+    font-size: 0.78rem;
+    font-weight: 650;
+}
+
+.greetings-metric strong {
+    display: block;
+    margin-top: 0.35rem;
+    font-size: 1.65rem;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.greetings-metric-attention {
+    border-left: 3px solid #c36a2d;
+}
+
+.greetings-section {
+    overflow: hidden;
+    border: 1px solid #dfe5ec;
+    border-radius: 0.75rem;
+    background: #fff;
+}
+
+.greetings-section-heading {
+    display: block;
+    padding: 1rem 1.15rem;
+    border-bottom: 1px solid #e6eaf0;
+}
+
+.greetings-section-heading h2,
+.greetings-gallery-heading h3 {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+
+.greetings-section-heading p {
+    font-size: 0.875rem;
+}
+
+.greetings-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 12rem;
+    gap: 0.75rem;
+    padding: 0.9rem 1.15rem;
+    border-bottom: 1px solid #edf0f4;
+}
+
+.greetings-card-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    padding: 1rem;
+}
+
+.greetings-occasion-card {
+    display: grid;
+    align-content: start;
+    min-width: 0;
+    min-height: 17rem;
+    padding: 1.1rem;
+    border: 1px solid #dfe5ec;
+    border-radius: 0.65rem;
+    background: #fff;
+    box-shadow: 0 7px 20px rgb(37 48 71 / 5%);
+}
+
+.greetings-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.greetings-category {
+    color: #647084;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.055em;
+}
+
+.greetings-status {
+    border: 1px solid #dfe5ec;
+    border-radius: 999px;
+    padding: 0.22rem 0.55rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.greetings-status.is-enabled {
+    border-color: #acd0bd;
+    background: #edf7f1;
+    color: #21734a;
+}
+
+.greetings-status.is-disabled {
+    background: #f4f6f8;
+    color: #69758a;
+}
+
+.greetings-occasion-card h3 {
+    margin: 0.85rem 0 0.35rem;
+    font-size: 1.1rem;
+    font-weight: 750;
+}
+
+.greetings-occasion-card > p {
+    min-height: 2.7rem;
+    margin: 0;
+    color: #69758a;
+    font-size: 0.875rem;
+}
+
+.greetings-card-details {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin: 1rem 0;
+}
+
+.greetings-card-details div {
+    min-width: 0;
+    border-top: 1px solid #edf0f4;
+    padding-top: 0.55rem;
+}
+
+.greetings-card-details dt {
+    color: #7b8797;
+    font-size: 0.7rem;
+}
+
+.greetings-card-details dd {
+    margin: 0.15rem 0 0;
+    font-size: 0.82rem;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+.greetings-card-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: auto;
+}
+
+.greetings-card-actions .form-switch {
+    min-width: 2.5rem;
+}
+
+.greetings-page .table thead th,
+.greetings-page .table tbody td {
+    padding: 0.75rem 1rem;
+}
+
+.greetings-empty {
+    padding: 1.5rem;
+    color: #647084;
+    text-align: center;
+}
+
+.greetings-skeleton {
+    height: 6rem;
+    border-radius: 0.55rem;
+    background: #eef2f6;
+}
+
+.greetings-gallery {
+    margin-bottom: 1.25rem;
+}
+
+.greetings-gallery-heading {
+    align-items: center;
+    margin-bottom: 0.75rem;
+}
+
+.greetings-gallery-heading .form-select {
+    max-width: 16rem;
+}
+
+.greetings-gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.65rem;
+}
+
+.greetings-template-card {
+    position: relative;
+    min-height: 9rem;
+    padding: 1rem;
+    overflow: hidden;
+    border: 1px solid #dfe5ec;
+    border-radius: 0.65rem;
+    text-align: left;
+}
+
+.greetings-template-card strong,
+.greetings-template-card small,
+.greetings-template-motif {
+    display: block;
+    position: relative;
+    z-index: 1;
+}
+
+.greetings-template-card strong {
+    margin-top: 2.5rem;
+    font-size: 0.9rem;
+}
+
+.greetings-template-card small {
+    margin-top: 0.25rem;
+    opacity: 0.78;
+}
+
+.greetings-template-motif {
+    width: fit-content;
+    border-bottom: 2px solid currentColor;
+    padding-bottom: 0.2rem;
+    font-size: 0.72rem;
+    font-weight: 750;
+    text-transform: uppercase;
+}
+
+.greetings-template-card.is-selected {
+    outline: 3px solid rgb(75 114 184 / 25%);
+    border-color: #4b72b8;
+}
+
+.gallery-diwali { background: #fff4df; color: #7b2d12; }
+.gallery-holi { background: linear-gradient(135deg, #fff4fa 0 55%, #dfefff 55% 72%, #fff6df 72%); color: #263b75; }
+.gallery-winter { background: #eff7f3; color: #254d3d; }
+.gallery-birthday { background: #fff1f7; color: #6d3d78; }
+.gallery-anniversary { background: #edf6f7; color: #315c67; }
+.gallery-appreciation { background: #fbf7eb; color: #5d4a24; }
+.gallery-achievement { background: #f6f1fb; color: #5a3d78; }
+.gallery-organisation { background: #eff5fb; color: #325c93; }
+
+.greetings-designer-grid {
+    display: grid;
+    grid-template-columns: minmax(18rem, 0.75fr) minmax(20rem, 1.25fr);
+    gap: 1rem;
+}
+
+.greetings-designer-controls,
+.greetings-designer-preview {
+    min-width: 0;
+    padding: 1rem;
+    border: 1px solid #dfe5ec;
+    border-radius: 0.65rem;
+    background: #fff;
+}
+
+.greetings-placeholder-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.greetings-html-editor {
+    min-height: 14rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.82rem;
+}
+
+.greetings-designer-preview {
+    background: #edf1f6;
+}
+
+.greetings-preview-toolbar {
+    align-items: center;
+}
+
+.greetings-sample-label {
+    margin: 0.75rem 0;
+    color: #69758a;
+    font-size: 0.78rem;
+}
+
+.greetings-preview-subject {
+    margin-top: 0.75rem;
+    padding: 0.7rem 0.85rem;
+    border: 1px solid #dfe5ec;
+    border-bottom: 0;
+    border-radius: 0.55rem 0.55rem 0 0;
+    background: #f8fafc;
+    font-weight: 650;
+}
+
+.greetings-preview-shell {
+    margin-inline: auto;
+    transition: width 180ms ease;
+}
+
+.greetings-preview-shell.desktop {
+    width: 100%;
+}
+
+.greetings-preview-shell.mobile {
+    width: min(100%, 23rem);
+}
+
+.greetings-preview-frame {
+    display: block;
+    width: 100%;
+    height: 22rem;
+    border: 1px solid #dfe5ec;
+    border-radius: 0 0 0.55rem 0.55rem;
+    background: #fff;
+}
+
+.greetings-template-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1rem;
+}
+
+.greetings-page .form-control:focus,
+.greetings-page .form-select:focus,
+.greetings-page .btn:focus-visible,
+.greetings-page .form-check-input:focus {
+    border-color: #4b72b8;
+    box-shadow: 0 0 0 0.2rem rgb(75 114 184 / 18%);
+}
+
+.greetings-page .btn {
+    transition: transform 120ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+
+.greetings-page .btn:active {
+    transform: translateY(1px);
+}
+
+.greetings-page .table tbody td {
+    padding: 0.75rem 1rem;
+}
+
+@media (max-width: 991.98px) {
+    .greetings-dashboard {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .greetings-gallery-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .greetings-designer-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .greetings-header {
+        flex-direction: column;
+    }
+
+    .greetings-header > .btn,
+    .greetings-template-actions > .btn {
+        width: 100%;
+    }
+
+    .greetings-dashboard,
+    .greetings-card-grid,
+    .greetings-card-details,
+    .greetings-gallery-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .greetings-toolbar {
+        grid-template-columns: 1fr;
+    }
+
+    .greetings-occasion-card {
+        min-height: 0;
+    }
+
+    .greetings-card-actions {
+        align-items: stretch;
+    }
+
+    .greetings-card-actions .btn {
+        width: 100%;
+    }
+
+    .greetings-card-actions .form-switch {
+        margin: 0.25rem 0 0;
+    }
+
+    .greetings-gallery-heading,
+    .greetings-preview-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .greetings-gallery-heading .form-select {
+        max-width: none;
+    }
+
+    .greetings-preview-shell.mobile,
+    .greetings-preview-shell.desktop {
+        width: 100%;
+    }
+
+    .greetings-preview-frame {
+        height: 19rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .greetings-page .btn,
+    .greetings-preview-shell {
+        transition: none;
+    }
+}

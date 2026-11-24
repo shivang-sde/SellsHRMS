@@ -5,6 +5,7 @@ import java.util.Optional;
 import com.sellspark.SellsHRMS.dto.organisation.OrganisationPolicyDTO;
 import com.sellspark.SellsHRMS.entity.Organisation;
 import com.sellspark.SellsHRMS.entity.OrganisationPolicy;
+import com.sellspark.SellsHRMS.config.UserPrincipal;
 
 public interface OrganisationPolicyService {
 
@@ -15,6 +16,12 @@ public interface OrganisationPolicyService {
     Optional<OrganisationPolicy> getPolicyForOrg(Long orgId);
 
     OrganisationPolicyDTO getOrganisationPolicyByOrgId(Long orgId);
+
+    OrganisationPolicyDTO getOtpLoginPolicy(UserPrincipal principal);
+
+    OrganisationPolicyDTO updateOtpLoginEnabled(UserPrincipal principal, Boolean otpLoginEnabled);
+
+    void validateOtpLoginSmtpConfiguration(UserPrincipal principal);
 
     // Integer getMaxLeavesPerYear(Long orgId);
 

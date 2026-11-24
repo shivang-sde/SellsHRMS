@@ -20,6 +20,9 @@
                   <span class="brand-text">Sells<span class="text-muted-foreground">HRMS</span></span>
                 </c:otherwise>
               </c:choose>
+              <div class="header-page-context d-none d-md-block" aria-label="Current page">
+                ${fn:escapeXml(pageTitle)}
+              </div>
             </div>
 
             <!-- Right: User Menu -->
@@ -28,8 +31,8 @@
                 aria-expanded="false">
                 <div class="user-avatar-wrap">
                   <c:choose>
-                    <c:when test="${not empty sessionScope.PROFILE_IMAGE_URL}">
-                      <img src="${sessionScope.PROFILE_IMAGE_URL}"
+                    <c:when test="${not empty sessionScope.USER_PHOTO_URL}">
+                      <img src="${pageContext.request.contextPath}/${sessionScope.USER_PHOTO_URL}" class="user-avatar-img"
                         onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" alt="P">
                       <span style="display:none;">${fn:substring(sessionScope.USER_NAME, 0, 1)}</span>
                     </c:when>

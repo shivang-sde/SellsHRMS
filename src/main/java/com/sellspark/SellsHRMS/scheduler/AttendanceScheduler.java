@@ -18,6 +18,9 @@ import java.util.Optional;
 public class AttendanceScheduler {
 
     private static final Long ROOT_ORG_ID = 1L;
+    private static final String DEFAULT_ZONE = "Asia/Kolkata";
+    private static final LocalTime DEFAULT_CLOSED = LocalTime.of(19, 0);
+    private static final int DEFAULT_EARLY_GRACE = 10;
 
     private final OrganisationRepository organisationRepo;
     private final OrganisationPolicyRepository policyRepo;
@@ -35,21 +38,16 @@ public class AttendanceScheduler {
 
         log.info("========== PRE-MARK START ==========");
 
-        LocalDate today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
-
-        List<Organisation> orgs = organisationRepo.findAll()
-                .stream()
-                .filter(org -> Boolean.TRUE.equals(org.getIsActive()))
-                .filter(org -> !ROOT_ORG_ID.equals(org.getId()))
-                .toList();
+        List<Organisation> orgs = activeOrgs();
 
         log.info("Eligible active orgs found: {}", orgs.size());
 
         for (Organisation org : orgs) {
-
             try {
+                ZoneId zoneId = zoneOf(org);
+                LocalDate today = LocalDate.now(zoneId);
 
-                log.info("Processing org {} - {}", org.getId(), org.getName());
+                log.info("Processing org {} - {} for {}", org.getId(), org.getName(), today);
 
                 OrganisationPolicy policy = policyRepo
                         .findByOrganisationId(org.getId())
@@ -74,7 +72,6 @@ public class AttendanceScheduler {
 
                 for (Employee emp : employees) {
                     try {
-
                         if (summaryRepo.findByEmployeeIdAndAttendanceDate(emp.getId(), today).isPresent()) {
                             skipped++;
                             continue;
@@ -127,8 +124,7 @@ public class AttendanceScheduler {
                     }
                 }
 
-                log.info(
-                        "Org {} completed -> created={}, skipped={}, failed={}",
+                log.info("Org {} completed -> created={}, skipped={}, failed={}",
                         org.getId(), created, skipped, failed);
 
             } catch (Exception e) {
@@ -141,126 +137,173 @@ public class AttendanceScheduler {
 
     // ================= RECONCILE =================
 
-    @Scheduled(cron = "0 50 23 * * ?", zone = "Asia/Kolkata")
+    @Scheduled(cron = "0 50 23 * * ?")
     @Transactional
     public void reconcileDailyAttendance() {
 
         log.info("========== RECONCILE START ==========");
 
-        LocalDate today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
-
-        List<AttendanceSummary> summaries = summaryRepo.findByAttendanceDate(today);
-
-        log.info("Attendance summaries found: {}", summaries.size());
+        List<Organisation> orgs = activeOrgs();
 
         int processed = 0;
         int skipped = 0;
         int failed = 0;
 
-        for (AttendanceSummary summary : summaries) {
-            try {
+        for (Organisation org : orgs) {
+            ZoneId zoneId = zoneOf(org);
+            LocalDate today = LocalDate.now(zoneId);
 
-                Organisation org = summary.getOrganisation();
+            List<AttendanceSummary> summaries = summaryRepo
+                    .findByOrganisationIdAndAttendanceDateOrderByAttendanceDateDesc(org.getId(), today);
 
-                if (ROOT_ORG_ID.equals(org.getId())) {
-                    skipped++;
-                    continue;
-                }
+            for (AttendanceSummary summary : summaries) {
+                try {
+                    OrganisationPolicy policy = policyRepo
+                            .findByOrganisationId(org.getId())
+                            .orElse(null);
 
-                OrganisationPolicy policy = policyRepo
-                        .findByOrganisationId(org.getId())
-                        .orElse(null);
+                    if (policy == null) {
+                        skipped++;
+                        log.warn("Skipping org {} due to missing policy", org.getId());
+                        continue;
+                    }
 
-                if (policy == null || policy.getAutoPunchOutTime() == null) {
-                    skipped++;
-                    log.warn("Skipping org {} due to missing policy", org.getId());
-                    continue;
-                }
+                    // single source of truth for auto punch-out time
+                    LocalTime autoOutBase = Optional.ofNullable(policy.getAutoPunchOutTime())
+                            .orElseGet(() -> Optional.ofNullable(policy.getOfficeClosed())
+                                    .map(t -> t.plusMinutes(
+                                            value(policy.getEarlyOutGraceMinutes(), DEFAULT_EARLY_GRACE)))
+                                    .orElse(DEFAULT_CLOSED));
+                    LocalTime finalAutoTime = autoOutBase
+                            .plusMinutes(Optional.ofNullable(policy.getLateGraceMinutes()).orElse(0));
 
-                if (summary.getStatus() == AttendanceSummary.AttendanceStatus.HOLIDAY
-                        || summary.getStatus() == AttendanceSummary.AttendanceStatus.WEEK_OFF
-                        || summary.getStatus() == AttendanceSummary.AttendanceStatus.ON_LEAVE) {
-                    skipped++;
-                    continue;
-                }
+                    if (summary.getStatus() == AttendanceSummary.AttendanceStatus.HOLIDAY
+                            || summary.getStatus() == AttendanceSummary.AttendanceStatus.WEEK_OFF
+                            || summary.getStatus() == AttendanceSummary.AttendanceStatus.ON_LEAVE) {
+                        skipped++;
+                        continue;
+                    }
 
-                if (summary.getPunchRecord() == null) {
-                    summary.setRemarks("Absent - No punch");
+                    if (summary.getPunchRecord() == null) {
+                        summary.setRemarks("Absent - No punch");
+                        summaryRepo.save(summary);
+                        processed++;
+                        continue;
+                    }
+
+                    if (summary.getEffectivePunchOut() != null) {
+                        skipped++;
+                        continue;
+                    }
+
+                    PunchInOut punch = summary.getPunchRecord();
+
+                    Instant autoPunchOut = LocalDateTime.of(summary.getAttendanceDate(), finalAutoTime)
+                            .atZone(zoneId)
+                            .toInstant();
+
+                    if (!autoPunchOut.isAfter(punch.getPunchIn())) {
+                        autoPunchOut = autoPunchOut.plus(Duration.ofDays(1));
+                    }
+
+                    Duration duration = Duration.between(punch.getPunchIn(), autoPunchOut);
+
+                    double hours = Math.max(0, duration.toMinutes() / 60.0);
+                    hours = Math.round(hours * 100.0) / 100.0;
+
+                    double fullDay = Optional.ofNullable(policy.getStandardDailyHours()).orElse(8.0);
+                    double halfDay = fullDay / 2;
+
+                    if (hours >= fullDay) {
+                        summary.setStatus(AttendanceSummary.AttendanceStatus.PRESENT);
+                    } else if (hours >= halfDay) {
+                        summary.setStatus(AttendanceSummary.AttendanceStatus.HALF_DAY);
+                    } else {
+                        summary.setStatus(AttendanceSummary.AttendanceStatus.SHORT_DAY);
+                    }
+
+                    if (punch.getAttendanceDate() == null) {
+                        punch.setAttendanceDate(summary.getAttendanceDate());
+                    }
+
+                    punch.setPunchOut(autoPunchOut);
+                    punch.setWorkHours(hours);
+                    punchRepo.save(punch);
+
+                    summary.setEffectivePunchOut(autoPunchOut);
+                    summary.setWorkHours(hours);
+                    summary.setRemarks("Auto punched out (Policy: " + finalAutoTime + ")");
                     summaryRepo.save(summary);
+
                     processed++;
-                    continue;
+
+                } catch (Exception e) {
+                    failed++;
+                    log.error("Reconcile failed summary {} : {}", summary.getId(), e.getMessage(), e);
                 }
-
-                if (summary.getEffectivePunchOut() != null) {
-                    skipped++;
-                    continue;
-                }
-
-                PunchInOut punch = summary.getPunchRecord();
-
-                ZoneId zoneId = ZoneId.of(
-                        org.getTimeZone() == null ? "Asia/Kolkata" : org.getTimeZone());
-
-                LocalTime autoTime = policy.getAutoPunchOutTime();
-
-                int graceMinutes = Optional.ofNullable(policy.getLateGraceMinutes()).orElse(0);
-
-                LocalTime finalAutoTime = autoTime.plusMinutes(graceMinutes);
-
-                Instant autoPunchOut = LocalDateTime.of(today, finalAutoTime)
-                        .atZone(zoneId)
-                        .toInstant();
-
-                Duration duration = Duration.between(punch.getPunchIn(), autoPunchOut);
-
-                double hours = Math.max(0, duration.toMinutes() / 60.0);
-                hours = Math.round(hours * 100.0) / 100.0;
-
-                double fullDay = Optional.ofNullable(policy.getStandardDailyHours()).orElse(8.0);
-
-                double halfDay = fullDay / 2;
-
-                if (hours >= fullDay) {
-                    summary.setStatus(AttendanceSummary.AttendanceStatus.PRESENT);
-                } else if (hours >= halfDay) {
-                    summary.setStatus(AttendanceSummary.AttendanceStatus.HALF_DAY);
-                } else {
-                    summary.setStatus(AttendanceSummary.AttendanceStatus.SHORT_DAY);
-                }
-
-                punch.setPunchOut(autoPunchOut);
-                punch.setWorkHours(hours);
-                punchRepo.save(punch);
-
-                summary.setEffectivePunchOut(autoPunchOut);
-                summary.setWorkHours(hours);
-                summary.setRemarks("Auto punched out (Policy: " + finalAutoTime + ")");
-                summaryRepo.save(summary);
-
-                processed++;
-
-            } catch (Exception e) {
-                failed++;
-                log.error("Reconcile failed summary {} : {}",
-                        summary.getId(), e.getMessage(), e);
             }
         }
 
-        log.info(
-                "Reconcile completed -> processed={}, skipped={}, failed={}",
+        log.info("Reconcile completed -> processed={}, skipped={}, failed={}",
                 processed, skipped, failed);
-
         log.info("========== RECONCILE END ==========");
     }
 
-    // ================= WEEK-OFF =================
+    // ================= STALE OPEN PUNCH SWEEP =================
+
+    @Scheduled(cron = "0 55 23 * * ?")
+    @Transactional
+    public void closeStaleOpenPunches() {
+        log.info("========== STALE PUNCH SWEEP START ==========");
+        int total = 0;
+        for (Organisation org : activeOrgs()) {
+            ZoneId zone = zoneOf(org);
+            LocalDate today = LocalDate.now(zone);
+            try {
+                List<PunchInOut> stale = punchRepo.findOpenPunchesBefore(org.getId(), today);
+                for (PunchInOut p : stale) {
+                    if (p.getAttendanceDate() == null) {
+                        p.setAttendanceDate(LocalDate.ofInstant(p.getPunchIn(), zone));
+                    }
+                    p.setPunchOut(p.getPunchIn());
+                    p.setWorkHours(0.0);
+                    p.setIsAutoPunchGenerated(true);
+                    punchRepo.save(p);
+                    total++;
+                }
+                if (!stale.isEmpty()) {
+                    log.info("Org {} -> closed {} stale open punches", org.getId(), stale.size());
+                }
+            } catch (Exception e) {
+                log.error("Stale sweep failed for org {} : {}", org.getId(), e.getMessage(), e);
+            }
+        }
+        log.info("========== STALE PUNCH SWEEP END (closed={}) ==========", total);
+    }
+
+    // ================= HELPERS =================
+
+    private List<Organisation> activeOrgs() {
+        return organisationRepo.findAll()
+                .stream()
+                .filter(org -> Boolean.TRUE.equals(org.getIsActive()))
+                .filter(org -> !ROOT_ORG_ID.equals(org.getId()))
+                .toList();
+    }
+
+    private ZoneId zoneOf(Organisation org) {
+        String zone = org.getTimeZone();
+        return ZoneId.of(zone == null || zone.isBlank() ? DEFAULT_ZONE : zone);
+    }
+
+    private int value(Integer v, int fallback) {
+        return v == null ? fallback : v;
+    }
 
     private boolean isWeekOff(LocalDate date, OrganisationPolicy policy) {
-
         if (policy.getWeekOffDays() == null || policy.getWeekOffDays().isEmpty()) {
             return false;
         }
-
         return policy.getWeekOffDays().contains(date.getDayOfWeek());
     }
 }

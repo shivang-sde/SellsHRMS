@@ -1,6 +1,7 @@
 package com.sellspark.SellsHRMS.monitoring.service.impl;
 
 import com.sellspark.SellsHRMS.entity.User;
+import com.sellspark.SellsHRMS.exception.core.HRMSException;
 import com.sellspark.SellsHRMS.monitoring.dto.*;
 import com.sellspark.SellsHRMS.monitoring.entity.*;
 import com.sellspark.SellsHRMS.monitoring.repository.*;
@@ -12,10 +13,12 @@ import com.sellspark.SellsHRMS.repository.OrganisationRepository;
 import com.sellspark.SellsHRMS.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Sort;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,6 +51,8 @@ public class MonitorUrlServiceImpl implements MonitorUrlService {
                 .orElseThrow(() -> new RuntimeException("Organisation not found: " + organisationId));
         User creator = userRepository.findById(createdBy)
                 .orElseThrow(() -> new RuntimeException("User not found: " + createdBy));
+
+        validateDuplicateUrl(organisationId, request.getUrl(), null);
 
         MonitorUrl url = MonitorUrl.builder()
                 .id(UUID.randomUUID().toString())
@@ -86,7 +91,8 @@ public class MonitorUrlServiceImpl implements MonitorUrlService {
     public MonitorUrlDTO updateUrl(String id, UpdateUrlRequest request, Long organisationId, Long userId) {
         MonitorUrl url = getUrlEntity(id, organisationId);
 
-        if (request.getName() != null)
+        if (request.getName() != null && !request.getUrl().equals(url.getUrl()) )
+            validateDuplicateUrl(organisationId, request.getUrl(), id); 
             url.setName(request.getName());
         if (request.getUrl() != null)
             url.setUrl(request.getUrl());
@@ -134,41 +140,69 @@ public class MonitorUrlServiceImpl implements MonitorUrlService {
         return convertToMonitorUrlDTO(updated);
     }
 
-    @Override
-    public UrlListDTO getUrls(Long organisationId, Long userId, int page, int limit,
-            String status, String search) {
-        Pageable pageable = PageRequest.of(page - 1, limit);
 
-        Page<MonitorUrl> urlPage;
-        if (status != null && !status.isEmpty()) {
-            MonitorUrl.Status urlStatus = MonitorUrl.Status.valueOf(status);
-            urlPage = urlRepository.findByOrganisationIdAndCurrentStatus(organisationId, urlStatus, pageable);
-        } else {
-            urlPage = urlRepository.findByOrganisationId(organisationId, pageable);
+@Override
+public UrlListDTO getUrls(
+        Long organisationId,
+        Long userId,
+        int page,
+        int limit,
+        String status,
+        String search) {
+
+    // Validate pagination inputs
+    page = Math.max(page, 1);
+    limit = Math.max(1, Math.min(limit, 100));
+
+    Pageable pageable = PageRequest.of(
+            page - 1,
+            limit,
+            Sort.by(Sort.Direction.DESC, "createdAt"));
+
+    // Convert status safely
+    MonitorUrl.Status urlStatus = null;
+
+    if (status != null && !status.isBlank()) {
+        try {
+            urlStatus = MonitorUrl.Status.valueOf(
+                    status.trim().toUpperCase());
+        } catch (IllegalArgumentException ex) {
+            throw new HRMSException(
+                    "Invalid monitor status. Please select a valid status.",
+                    "INVALID_MONITOR_STATUS",
+                    HttpStatus.BAD_REQUEST);
         }
-
-        List<MonitorUrl> urls = urlPage.getContent();
-        if (search != null && !search.isEmpty()) {
-            urls = urls.stream()
-                    .filter(u -> u.getName().toLowerCase().contains(search.toLowerCase()) ||
-                            u.getUrl().toLowerCase().contains(search.toLowerCase()))
-                    .collect(Collectors.toList());
-        }
-
-        List<UrlListItemDTO> urlItems = urls.stream()
-                .map(this::convertToUrlListItemDTO)
-                .collect(Collectors.toList());
-
-        return UrlListDTO.builder()
-                .urls(urlItems)
-                .pagination(PaginationDTO.builder()
-                        .page(page)
-                        .limit(limit)
-                        .total((long) urlItems.size())
-                        .totalPages((int) Math.ceil((double) urlItems.size() / limit))
-                        .build())
-                .build();
     }
+
+    // Normalize search
+    String searchTerm = (search == null || search.isBlank())
+            ? null
+            : search.trim();
+
+    // Fetch filtered records with database-level pagination
+    Page<MonitorUrl> urlPage = urlRepository.findUrlsWithFilters(
+            organisationId,
+            urlStatus,
+            searchTerm,
+            pageable);
+
+    List<UrlListItemDTO> urlItems = urlPage.getContent()
+            .stream()
+            .map(this::convertToUrlListItemDTO)
+            .collect(Collectors.toList());
+
+    return UrlListDTO.builder()
+            .urls(urlItems)
+            .pagination(PaginationDTO.builder()
+                    .page(urlPage.getNumber() + 1)
+                    .limit(urlPage.getSize())
+                    .total(urlPage.getTotalElements())
+                    .totalPages(urlPage.getTotalPages())
+                    .build())
+            .build();
+}
+
+
 
     @Override
     public UrlDetailDTO getUrlDetail(String id, Long organisationId, Long userId) {
@@ -493,6 +527,26 @@ public class MonitorUrlServiceImpl implements MonitorUrlService {
         }
         return UptimeTrendDTO.builder().labels(labels).values(values).build();
     }
+
+    private void validateDuplicateUrl(
+        Long organisationId,
+        String url,
+        String excludeId) {
+
+    boolean duplicate = excludeId == null
+            ? urlRepository.existsByOrganisationIdAndUrl(
+                    organisationId, url)
+            : urlRepository.existsByOrganisationIdAndUrlAndIdNot(
+                    organisationId, url, excludeId);
+
+    if (duplicate) {
+        throw new HRMSException(
+                "This URL is already being monitored in your organisation. "
+                        + "Please use the existing monitor or enter a different URL.",
+                "DUPLICATE_MONITOR_URL",
+                HttpStatus.CONFLICT);
+    }
+}
 
     private ResponseTimeChartDTO buildChartDTO(List<Object[]> results) {
         List<String> labels = new ArrayList<>();

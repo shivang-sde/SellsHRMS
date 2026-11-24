@@ -55,31 +55,25 @@ public class TenantSmtpSender implements MailSenderStrategy {
             return DeliveryStatus.RATE_LIMITED;
         }
 
-        JavaMailSender mailSender = createMailSender(config);
-
         try {
+            JavaMailSender mailSender = createMailSender(config);
             MimeMessage mimeMessage = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "UTF-8");
 
-            // ===============================
-            // Load DB Template
-            // ===============================
-            NotificationTemplate template = notificationTemplateService.getTemplate(
-                    request.getEventCode(),
-                    request.getTargetRole());
-
-            Map<String, Object> variables = new HashMap<>(Optional.ofNullable(
-                    request.getTemplateVariables()).orElse(Collections.emptyMap()));
-            // ===============================
-            // Render Subject + Body
-            // ===============================
-            String subject = templateRenderer.render(
-                    template.getSubject(),
-                    variables);
-
-            String body = templateRenderer.render(
-                    template.getBody(),
-                    variables);
+            String subject;
+            String body;
+            if (request.getSubject() != null && request.getBody() != null) {
+                subject = request.getSubject();
+                body = request.getBody();
+            } else {
+                NotificationTemplate template = notificationTemplateService.getTemplate(
+                        request.getEventCode(),
+                        request.getTargetRole());
+                Map<String, Object> variables = new HashMap<>(Optional.ofNullable(
+                        request.getTemplateVariables()).orElse(Collections.emptyMap()));
+                subject = templateRenderer.render(template.getSubject(), variables);
+                body = templateRenderer.render(template.getBody(), variables);
+            }
 
             // ===============================
             // Prepare Email
@@ -129,17 +123,15 @@ public class TenantSmtpSender implements MailSenderStrategy {
 
         } catch (Exception ex) {
 
-            log.error("Email send failed for org: {}, to: {}, event: {}",
+            log.error("Email send failed for org: {}, event: {}",
                     request.getOrgId(),
-                    request.getToEmail(),
-                    request.getEventCode(),
-                    ex);
+                    request.getEventCode());
 
             structuredLogger.logEmailFailed(
                     request.getOrgId().toString(),
                     request.getEventCode(),
                     request.getToEmail(),
-                    ex.getMessage(),
+                    "Mail transport failure",
                     "TENANT_SMTP");
 
             return DeliveryStatus.FAILED;

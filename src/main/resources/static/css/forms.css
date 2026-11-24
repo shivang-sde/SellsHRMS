@@ -1,117 +1,169 @@
+
 /* ================================================
-   Global Form Styling — HRMS Design System
+   SELLS HRMS — GLOBAL FORM DESIGN SYSTEM
+   Blue • Cyan • Turquoise • Navy
+   Shared tokens from layout.css
    ================================================ */
 
-/* Labels — Standardize across all forms */
+
+/* =================================================
+   FORM LABELS
+   ================================================= */
+
 .form-label {
-    font-size: 0.75rem !important;
-    font-weight: 600 !important;
-    color: var(--zinc-500) !important;
-    margin-bottom: 0.35rem !important;
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-semibold);
+    color: var(--text-secondary);
+    margin-bottom: var(--spacing-2);
     display: inline-block;
-    text-transform: uppercase;
-    letter-spacing: 0.025em;
+    letter-spacing: var(--letter-spacing-label);
 }
 
-/* Inputs & Selects — Standardize across all forms */
+
+/* =================================================
+   INPUTS & SELECTS
+   ================================================= */
+
 .form-control,
 .form-select {
-    padding: 0.45rem 0.75rem !important;
-    font-size: 0.875rem !important;
-    height: 38px !important;
-    border: 1px solid var(--zinc-200) !important;
-    border-radius: calc(var(--radius) / 1.5) !important;
-    background-color: var(--background) !important;
-    color: var(--foreground) !important;
-    transition: border-color 0.2s, box-shadow 0.2s !important;
+    min-height: 40px;
+    padding: 0.5rem 0.75rem;
+    font-size: var(--font-size-sm);
+    height: auto;
+    border: 1px solid var(--input);
+    border-radius: var(--border-radius-control);
+    background-color: var(--surface);
+    color: var(--foreground);
+    transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background-color var(--transition-fast);
 }
 
-/* Focus States */
+
+/* =================================================
+   FOCUS STATES
+   ================================================= */
+
 .form-control:focus,
 .form-select:focus {
-    outline: none !important;
-    border-color: var(--zinc-900) !important;
-    box-shadow: 0 0 0 3px rgba(24, 24, 27, 0.05) !important;
-    background-color: var(--background) !important;
+    outline: none;
+    border-color: var(--ring);
+    box-shadow: var(--shadow-focus);
+    background-color: var(--surface);
 }
 
-/* Placeholders */
+
+/* =================================================
+   PLACEHOLDERS
+   ================================================= */
+
 .form-control::placeholder {
-    color: var(--zinc-300) !important;
+    color: var(--text-subtle) !important;
     font-size: 0.8125rem;
 }
 
-/* Disabled States */
+
+/* =================================================
+   DISABLED STATES
+   ================================================= */
+
 .form-control:disabled,
 .form-select:disabled {
-    background-color: var(--zinc-50) !important;
-    color: var(--zinc-400) !important;
+    background-color: var(--surface) !important;
+    color: var(--text-subtle) !important;
     cursor: not-allowed;
 }
 
-/* Required Indicator */
+
+/* =================================================
+   REQUIRED INDICATOR
+   ================================================= */
+
 .required-dot {
-    color: #ef4444;
+    color: var(--danger);
     margin-left: 2px;
     font-weight: bold;
 }
 
-/* Form Field Helper Text */
+
+/* =================================================
+   FIELD HELPER TEXT
+   ================================================= */
+
 .form-text {
     font-size: 0.75rem !important;
-    color: var(--zinc-400) !important;
+    color: var(--text-subtle) !important;
     margin-top: 0.25rem !important;
 }
 
-/* Checkboxes & Radios Custom Styling */
+
+/* =================================================
+   CHECKBOXES & RADIOS
+   ================================================= */
+
 .form-check-input {
-    border-color: var(--zinc-300) !important;
+    border-color: var(--border-strong) !important;
     cursor: pointer;
 }
 
 .form-check-input:checked {
-    background-color: var(--zinc-900) !important;
-    border-color: var(--zinc-900) !important;
+    background-color: var(--brand-blue) !important;
+    border-color: var(--brand-blue) !important;
+}
+
+.form-check-input:focus {
+    border-color: var(--brand-blue) !important;
+    box-shadow: var(--shadow-focus) !important;
 }
 
 .form-check-label {
     font-size: 0.875rem;
-    color: var(--zinc-700);
+    color: var(--text-primary);
     cursor: pointer;
 }
 
-/* Section Grouping Title */
+
+/* =================================================
+   SECTION GROUPING TITLE
+   ================================================= */
+
 .form-group-title {
     font-size: 0.6875rem;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: var(--zinc-400);
+    color: var(--text-subtle);
     font-weight: 700;
     margin-bottom: 0.875rem;
     padding-bottom: 0.25rem;
-    border-bottom: 1px solid var(--zinc-100);
+    border-bottom: 1px solid var(--border);
     display: block;
 }
 
-/* Row Gutter for Forms — High Density */
+
+/* =================================================
+   COMPACT FORM ROW GUTTERS
+   ================================================= */
+
 .row.g-compact {
     --bs-gutter-x: 1.25rem !important;
     --bs-gutter-y: 1.25rem !important;
 }
 
-/* Enterprise Cards for Forms */
+
+/* =================================================
+   FORM CARDS
+   ================================================= */
+
 .card {
     background-color: var(--card) !important;
     border: 1px solid var(--border) !important;
     border-radius: var(--radius) !important;
-    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05) !important;
+    box-shadow: var(--shadow-sm) !important;
     margin-bottom: 1.5rem;
     overflow: hidden;
 }
 
 .card-header {
     padding: 0.75rem 1.25rem !important;
-    background-color: var(--zinc-50) !important;
+    background-color: var(--surface) !important;
     border-bottom: 1px solid var(--border) !important;
     display: flex;
     align-items: center;
@@ -122,14 +174,14 @@
     margin: 0;
     font-size: 0.875rem;
     font-weight: 600;
-    color: var(--zinc-900);
+    color: var(--text-primary);
     display: flex;
     align-items: center;
     gap: 0.5rem;
 }
 
 .card-header i {
-    color: var(--zinc-400);
+    color: var(--brand-cyan);
     font-size: 0.875rem;
 }
 
@@ -137,17 +189,26 @@
     padding: 1.25rem 1.5rem !important;
 }
 
-/* Utility to remove arrows from number inputs */
+
+/* =================================================
+   NUMBER INPUT — REMOVE SPIN BUTTONS
+   ================================================= */
+
 input::-webkit-outer-spin-button,
 input::-webkit-inner-spin-button {
     -webkit-appearance: none;
     margin: 0;
 }
+
 input[type=number] {
     -moz-appearance: textfield;
 }
 
-/* Form Layout Container */
+
+/* =================================================
+   FORM LAYOUT CONTAINER
+   ================================================= */
+
 .compact-form-container {
     max-width: 1100px;
     margin: 0 auto;

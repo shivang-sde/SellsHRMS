@@ -1,21 +1,27 @@
 package com.sellspark.SellsHRMS.controller.api;
 
+import com.sellspark.SellsHRMS.config.UserPrincipal;
 import com.sellspark.SellsHRMS.dto.employee.EmployeeCreateRequest;
 import com.sellspark.SellsHRMS.dto.employee.EmployeeDetailResponse;
 import com.sellspark.SellsHRMS.dto.employee.EmployeeResponse;
 import com.sellspark.SellsHRMS.payload.ApiResponse;
 import com.sellspark.SellsHRMS.service.EmployeeService;
+import com.sellspark.SellsHRMS.service.employee.EmployeePhotoService;
 
 import lombok.AllArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import jakarta.servlet.http.HttpSession;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/employees")
@@ -23,6 +29,7 @@ import java.util.List;
 public class EmployeeRestController {
 
     private final EmployeeService service;
+    private final EmployeePhotoService employeePhotoService;
 
     @PreAuthorize("hasAnyAuthority('EMPLOYEE_CREATE', 'ORG_ADMIN')")
     @PostMapping
@@ -140,5 +147,17 @@ public class EmployeeRestController {
     @PatchMapping("/{id}/status")
     public EmployeeResponse updateStatus(@PathVariable Long id, @RequestParam String status) {
         return service.updateStatus(id, status);
+    }
+
+    // Self-service photo upload. Identity comes from the authenticated principal only.
+    @PostMapping("/me/photo")
+    public ResponseEntity<Map<String, String>> uploadMyPhoto(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestPart("photo") MultipartFile photo) {
+        if (principal == null || principal.getEmployeeId() == null) {
+            throw new AccessDeniedException("An employee profile is required");
+        }
+        String photoUrl = employeePhotoService.updatePhoto(principal.getEmployeeId(), photo);
+        return ResponseEntity.ok(Map.of("photoUrl", photoUrl));
     }
 }
