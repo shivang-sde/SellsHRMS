@@ -4,7 +4,6 @@ const activeToasts = new Set();
 function showToast(type, message) {
   if (!message) return;
   
-  // Prevent duplicate toasts for the same message
   if (activeToasts.has(message)) return;
   activeToasts.add(message);
 
@@ -18,7 +17,6 @@ function showToast(type, message) {
       return c;
     })();
 
-  // Keep max 3 toasts
   if (container.children.length >= 3) {
     const first = container.firstChild;
     if (first) dismissToast(first);
@@ -34,28 +32,36 @@ function showToast(type, message) {
   const toast = document.createElement("div");
   toast.className = `hrms-toast hrms-toast-${type} showing`;
 
-  const content = document.createElement("div");
-  content.className = "toast-content";
-
+  // New: Icon container for better spacing
+  const iconWrap = document.createElement("div");
+  iconWrap.className = "toast-icon-wrap";
   const iconNode = document.createElement("i");
   iconNode.className = `fa-solid ${icons[type] || icons.info}`;
-  content.appendChild(iconNode);
+  iconWrap.appendChild(iconNode);
 
+  // New: Content container
+  const content = document.createElement("div");
+  content.className = "toast-content";
+  
   const messageNode = document.createElement("span");
   messageNode.className = "toast-message";
   messageNode.textContent = message;
+  
   content.appendChild(messageNode);
 
+  // New: Cleaner close button
   const closeBtn = document.createElement("button");
   closeBtn.type = "button";
   closeBtn.className = "toast-close";
   closeBtn.setAttribute("aria-label", "Close");
-  closeBtn.textContent = "\u00D7";
+  closeBtn.innerHTML = '<i class="fa-solid fa-xmark"></i>'; // Use FontAwesome for close
   closeBtn.onclick = () => dismissToast(toast);
 
+  // New: Progress bar at the bottom
   const progress = document.createElement("div");
   progress.className = "toast-progress";
 
+  toast.appendChild(iconWrap);
   toast.appendChild(content);
   toast.appendChild(closeBtn);
   toast.appendChild(progress);

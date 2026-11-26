@@ -24,6 +24,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.sellspark.SellsHRMS.config.UserPrincipal;
 import com.sellspark.SellsHRMS.entity.Organisation;
+import com.sellspark.SellsHRMS.entity.Employee;
+import com.sellspark.SellsHRMS.repository.EmployeeRepository;
 import com.sellspark.SellsHRMS.entity.User;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingOccasion;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateDefault;
@@ -58,12 +60,19 @@ class GreetingAdminRestControllerPreviewTest {
     private GreetingDeliveryService deliveryService;
     @Mock
     private GreetingDeliveryRepository deliveryRepository;
+    @Mock
+    private EmployeeRepository employeeRepository;
 
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        Organisation organisation = Organisation.builder().id(10L).name("Sellspark").build();
+        Organisation organisation = Organisation.builder()
+                .id(10L)
+                .name("Sellspark")
+                .contactEmail("hr@sellspark.test")
+                .timeZone("UTC")
+                .build();
         User user = User.builder().id(7L).build();
         GreetingOccasion occasion = GreetingOccasion.builder()
                 .id(2L)
@@ -92,13 +101,25 @@ class GreetingAdminRestControllerPreviewTest {
         when(overrideRepository.findByOrganisation_IdAndOccasion_Id(10L, 2L)).thenReturn(Optional.empty());
         when(defaultRepository.findTopByOccasionKeyAndActiveTrueOrderByVersionDesc("CHRISTMAS"))
                 .thenReturn(Optional.of(defaultTemplate));
+        when(employeeRepository.findFirstByOrganisationIdAndDeletedFalseAndStatusOrderByIdAsc(
+                10L, Employee.EmployeeStatus.ACTIVE))
+                .thenReturn(Optional.of(Employee.builder()
+                        .id(15L)
+                        .organisation(organisation)
+                        .employeeCode("E-15")
+                        .firstName("Aarav")
+                        .lastName("Mehta")
+                        .email("aarav@sellspark.test")
+                        .status(Employee.EmployeeStatus.ACTIVE)
+                        .build()));
 
         GreetingTemplateService templateService = new GreetingTemplateService(
                 contextService,
                 occasionRepository,
                 defaultRepository,
                 overrideRepository,
-                new GreetingTemplateRenderer());
+                new GreetingTemplateRenderer(),
+                employeeRepository);
         GreetingAdminRestController controller = new GreetingAdminRestController(
                 occasionService, templateService, occurrenceService, deliveryService,
                 contextService, deliveryRepository);
@@ -121,8 +142,8 @@ class GreetingAdminRestControllerPreviewTest {
         String request = """
                 {
                   "employeeName": "Aarav Mehta",
-                  "subject": "Warm wishes this Christmas.",
-                  "htmlBody": "<div style=\\"font-family:Arial, sans-serif;color:#24324a;background:#f4f7fb;padding:32px;text-align:left\\"><table role=\\"presentation\\" width=\\"100%\\" cellpadding=\\"0\\" cellspacing=\\"0\\"><tr><td><h2 style=\\"font-family:Arial, sans-serif\\">Warm wishes for you</h2><p>Wishing you happiness and success on this special occasion.</p><p>Warm regards,<br><strong>{{organisationName}}</strong></p></td></tr></table></div>"
+                  "subject": "Warm wishes for {{firstName}} this Christmas.",
+                  "htmlBody": "<p>Dear {{employeeName}} ({{employeeCode}}), {{employeeEmail}}. Regards, {{organisationEmail}} at {{organisationName}}.</p>"
                 }
                 """;
 
@@ -131,8 +152,11 @@ class GreetingAdminRestControllerPreviewTest {
                         .content(request))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.subject").value("Warm wishes this Christmas."))
-                .andExpect(jsonPath("$.data.htmlBody").value(org.hamcrest.Matchers.containsString("Sellspark")))
+                .andExpect(jsonPath("$.data.subject").value("Warm wishes for Aarav this Christmas."))
+                .andExpect(jsonPath("$.data.htmlBody").value(
+                        org.hamcrest.Matchers.containsString("Aarav Mehta (E-15), aarav@sellspark.test")))
+                .andExpect(jsonPath("$.data.htmlBody").value(
+                        org.hamcrest.Matchers.containsString("hr@sellspark.test at Sellspark")))
                 .andExpect(jsonPath("$.data.htmlBody").value(
                         org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("{{organisationName}}"))));
     }

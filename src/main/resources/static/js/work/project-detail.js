@@ -114,18 +114,31 @@ function renderMembers(members) {
 
       return `
         <tr>
-          <td class="ps-4">
-            <div class="fw-semibold text-slate-900">${escapeHtml(m.employeeName)}</div>
+          <td>
+            <span class="wk-person">
+              <span class="wk-avatar">${escapeHtml(
+                m.employeeName
+                  .split(/\s+/)
+                  .filter(Boolean)
+                  .slice(0, 2)
+                  .map((part) => part.charAt(0))
+                  .join("")
+                  .toUpperCase() || "?"
+              )}</span>
+              <span class="wk-person-name">${escapeHtml(m.employeeName)}</span>
+            </span>
           </td>
-          <td class="text-muted small">${escapeHtml(m.departmentName || "-")}</td>
-          <td class="text-end pe-4">
-            ${
-              canDelete
-                ? `<button type="button" class="btn btn-sm btn-light text-danger" onclick="removeMember(${m.employeeId})" title="Remove Member">
-                     <i class="fas fa-trash"></i>
-                   </button>`
-                : ""
-            }
+          <td class="wk-text-muted small">${escapeHtml(m.departmentName || "-")}</td>
+          <td class="is-actions">
+            <div class="wk-table-actions">
+              ${
+                canDelete
+                  ? `<button type="button" class="wk-icon-btn is-danger" onclick="removeMember(${m.employeeId})" title="Remove member" aria-label="Remove ${escapeHtml(m.employeeName)}">
+                       <i class="fas fa-trash"></i>
+                     </button>`
+                  : ""
+              }
+            </div>
           </td>
         </tr>`;
     })
@@ -226,9 +239,22 @@ function renderTickets(tickets) {
   }
 
   if (!tickets || !tickets.length) {
-    tbody.html(
-      '<tr><td colspan="6" class="text-center text-muted py-4 small">No tickets found</td></tr>'
-    );
+    tbody.html(`
+      <tr>
+        <td colspan="6" class="is-flush">
+          <div class="wk-empty">
+            <span class="wk-empty-icon"><i class="fas fa-ticket" aria-hidden="true"></i></span>
+            <div class="wk-empty-title">No tickets found</div>
+            <p class="wk-empty-text">Create a ticket to track work on this project.</p>
+            ${
+              $("#createTicketBtn").is(":visible")
+                ? '<button type="button" class="wk-btn wk-btn-secondary" onclick="openTicketModal()"><i class="fas fa-plus"></i> New ticket</button>'
+                : ""
+            }
+          </div>
+        </td>
+      </tr>
+    `);
     return;
   }
 
@@ -247,33 +273,32 @@ function renderTickets(tickets) {
 
       return `
         <tr>
-          <td class="ps-4">
-            <a href="${window.APP.CONTEXT_PATH}/work/tickets/${t.id}"
-               class="fw-semibold text-slate-900 text-decoration-none">
-              ${escapeHtml(t.title)}
-            </a>
+          <td>
+            <a href="${window.APP.CONTEXT_PATH}/work/tickets/${t.id}" class="wk-identity-title">${escapeHtml(t.title)}</a>
           </td>
           <td>${getStatusBadge(t.status)}</td>
-          <td class="text-slate-700 small">${escapeHtml((t.assigneeNames || []).join(", ") || "-")}</td>
-          <td class="text-muted small tabular-nums">${formatDate(t.startDate)}</td>
-          <td class="text-muted small tabular-nums">${formatDate(t.endDate)}</td>
-          <td class="pe-4 text-end">
-            <div class="btn-group btn-group-sm">
-              <button type="button" class="btn btn-light text-secondary" onclick="ticketStatusModal(${t.id})" title="Update Status">
+          <td class="wk-text-muted small">${escapeHtml((t.assigneeNames || []).join(", ") || "-")}</td>
+          <td class="is-num">${formatDate(t.startDate)}</td>
+          <td class="is-num">${formatDate(t.endDate)}</td>
+          <td class="is-actions">
+            <div class="wk-table-actions">
+              <button type="button" class="wk-icon-btn" onclick="ticketStatusModal(${t.id})" title="Update status" aria-label="Update status of ${escapeHtml(t.title)}">
                 <i class="fas fa-tasks"></i>
               </button>
               ${
                 isManagerOrLead
                   ? `
-                    <button type="button" class="btn btn-light text-warning" onclick="editTicket(${t.id})" title="Edit Ticket">
-                      <i class="fas fa-edit"></i>
+                    <button type="button" class="wk-icon-btn" onclick="editTicket(${t.id})" title="Edit ticket" aria-label="Edit ${escapeHtml(t.title)}">
+                      <i class="fas fa-pen"></i>
                     </button>
-                    <button type="button" class="btn btn-light text-danger" onclick="deleteTicket(${t.id})" title="Delete Ticket">
+                    <button type="button" class="wk-icon-btn is-danger" onclick="deleteTicket(${t.id})" title="Delete ticket" aria-label="Delete ${escapeHtml(t.title)}">
                       <i class="fas fa-trash"></i>
                     </button>`
                   : canPick
-                  ? `<button type="button" class="btn btn-outline-success rounded-pill px-3 fw-semibold" onclick="pickTicket(${t.id})">Pick</button>`
-                  : `<button type="button" class="btn btn-light text-primary" onclick="viewTicket(${t.id})" title="View Ticket">
+                  ? `<button type="button" class="wk-btn wk-btn-secondary wk-text-warning" onclick="pickTicket(${t.id})" title="Pick ticket" aria-label="Pick ${escapeHtml(t.title)}">
+                       Pick
+                     </button>`
+                  : `<button type="button" class="wk-icon-btn is-primary" onclick="viewTicket(${t.id})" title="View ticket" aria-label="View ${escapeHtml(t.title)}">
                        <i class="fas fa-eye"></i>
                      </button>`
               }
@@ -504,7 +529,7 @@ async function loadAttachments(projectId) {
     list.empty();
 
     if (!res || !res.length) {
-      list.append('<div class="text-center text-muted py-4 small">No attachments yet.</div>');
+      list.append('<div class="wk-empty" style="padding: 18px 12px;"><span class="wk-empty-icon"><i class="fas fa-paperclip" aria-hidden="true"></i></span><div class="wk-empty-title">No attachments yet</div><p class="wk-empty-text">Files and links added to this project appear here.</p></div>');
       return;
     }
 
@@ -710,14 +735,14 @@ function getStatusBadge(status) {
   const s = String(status || "").toUpperCase();
   switch (s) {
     case "IN_PROGRESS":
-      return '<span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25">In Progress</span>';
+      return '<span class="wk-chip wk-chip--progress">In Progress</span>';
     case "COMPLETED":
-      return '<span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25">Completed</span>';
+      return '<span class="wk-chip wk-chip--success">Completed</span>';
     case "ON_HOLD":
-      return '<span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25">On Hold</span>';
+      return '<span class="wk-chip wk-chip--hold">On Hold</span>';
     case "CANCELLED":
-      return '<span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25">Cancelled</span>';
+      return '<span class="wk-chip wk-chip--danger">Cancelled</span>';
     default:
-      return '<span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25">Planning</span>';
+      return '<span class="wk-chip wk-chip--muted">Planning</span>';
   }
 }

@@ -21,4 +21,8 @@ public class UrlListItemDTO {
     private LocalDateTime lastCheckedAt;
     private Boolean isActive;
     private Integer checkInterval;
+
+    // NEW: group info for the list view
+    private String groupId;
+    private String groupName;
 }

@@ -280,6 +280,7 @@ async function editUrl(urlId) {
     try {
         const response = await monitorAPI.getUrl(urlId);
         const url = response.url;
+
         $('#urlModalTitle').text('Edit URL');
         $('#urlId').val(url.id);
         $('#urlName').val(url.name);
@@ -288,7 +289,25 @@ async function editUrl(urlId) {
         $('#checkInterval').val(url.checkInterval);
         $('#timeout').val(url.timeout);
         $('#failureThreshold').val(url.failureThreshold);
+
+        // Populate groups BEFORE showing the modal
         await loadGroupsForSelect();
+
+        // Now safely pre-select the group
+        if (url.groupId) {
+            $('#groupId').val(url.groupId);
+            if ($('#groupId').val() !== url.groupId) {
+                // Group exists in DB but missing from the dropdown (edge case:
+                // user got removed from the group, or a stale group)
+                $('#groupId').append(
+                    `<option value="${url.groupId}">${escapeHtml(url.groupName || url.groupId)}</option>`
+                );
+                $('#groupId').val(url.groupId);
+            }
+        } else {
+            $('#groupId').val('');
+        }
+
         $('#urlModal').modal('show');
     } catch (error) {
         showToast('error', error.message || 'Failed to load URL');

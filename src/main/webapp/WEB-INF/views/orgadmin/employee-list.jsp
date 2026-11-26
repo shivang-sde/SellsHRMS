@@ -3,18 +3,22 @@
         <%@ taglib prefix="sec" uri="http://www.springframework.org/security/tags" %>
             <c:set var="pageScript" value="employee-list" />
 
+            <link rel="stylesheet" href="${pageContext.request.contextPath}/css/employee/employee-list.css">
+
             <!-- Filter Section -->
             <div class="card mb-3">
                 <div class="card-body">
                     <div class="row g-3">
                         <div class="col-md-3">
-                            <input type="text" id="searchEmployee" class="form-control" placeholder="Search by name...">
+                            <input type="text" id="searchEmployee" class="form-control"
+                                placeholder="Search name, code or email...">
                         </div>
                         <div class="col-md-2">
                             <select id="filterStatus" class="form-select">
                                 <option value="">All Status</option>
                                 <option value="ACTIVE">Active</option>
                                 <option value="INACTIVE">Inactive</option>
+                                <option value="SUSPENDED">Suspended</option>
                                 <option value="EXIT">Exit</option>
                                 <option value="TERMINATED">Terminated</option>
                             </select>
@@ -49,24 +53,26 @@
             <!-- Employee Table -->
             <div class="card">
                 <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div>
+                            <h5 class="mb-0">Employees</h5>
+                            <small class="text-muted" id="employeeCount">Loading employees...</small>
+                        </div>
+                    </div>
                     <div class="table-responsive">
-                        <table class="table table-hover" id="employeeTable">
+                        <table class="table table-hover align-middle" id="employeeTable">
                             <thead class="table-light">
                                 <tr>
-                                    <th>Code</th>
-                                    <th>Name</th>
-                                    <th>Email</th>
-                                    <th>Phone</th>
-                                    <th>Department</th>
-                                    <th>Designation</th>
-                                    <th>Type</th>
-                                    <th>Status</th>
-                                    <th>Actions</th>
+                                    <th scope="col">Employee</th>
+                                    <th scope="col">Contact</th>
+                                    <th scope="col">Role</th>
+                                    <th scope="col">Employment</th>
+                                    <th scope="col" class="text-end">Actions</th>
                                 </tr>
                             </thead>
                             <tbody id="employeeTableBody">
                                 <tr>
-                                    <td colspan="9" class="text-center">
+                                    <td colspan="5" class="text-center py-4">
                                         <div class="spinner-border text-primary" role="status">
                                             <span class="visually-hidden">Loading...</span>
                                         </div>

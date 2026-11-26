@@ -10,10 +10,27 @@
     const form = document.getElementById('smtpConfigForm');
     const testBtn = document.getElementById('testSmtpBtn');
     const resetBtn = document.getElementById('resetBtn');
+    const cancelEditBtn = document.getElementById('cancelEditBtn');
+    const editConfigBtn = document.getElementById('editConfigBtn');
     const togglePassword = document.getElementById('togglePassword');
     const testResult = document.getElementById('testResult');
     const loadingOverlay = document.getElementById('loadingOverlay');
     const configStatus = document.getElementById('configStatus');
+    const passwordField = document.getElementById('password');
+    const passwordRequiredMark = document.getElementById('passwordRequiredMark');
+
+    // View / Edit mode containers
+    const viewMode = document.getElementById('smtpViewMode');
+    const editMode = document.getElementById('smtpEditMode');
+
+    // Tracks whether an SMTP config already exists for this org (create vs update)
+    let configExists = false;
+
+    // Cached config data (used when user clicks "Edit")
+    let currentConfig = null;
+
+    // Masked sentinel values the backend returns for an existing password
+    const MASKED_SENTINELS = new Set(['********', '••••••••', '<unchanged>']);
 
     // API Endpoints
     const API = {
@@ -32,12 +49,25 @@
         form.addEventListener('submit', handleSave);
         testBtn.addEventListener('click', handleTest);
         resetBtn.addEventListener('click', handleReset);
+        cancelEditBtn.addEventListener('click', handleCancelEdit);
+        editConfigBtn.addEventListener('click', handleEditConfig);
         togglePassword.addEventListener('click', togglePasswordVisibility);
+        passwordField.addEventListener('input', () => updateTestButtonState());
 
         // Real-time validation
         form.querySelectorAll('input[required]').forEach(input => {
             input.addEventListener('blur', validateField);
         });
+    }
+
+    function updateTestButtonState() {
+        // On edit (existing config), the Test button needs a real password to work.
+        // Enable it only when the user has typed something; keep disabled otherwise.
+        if (configExists && !passwordField.value.trim()) {
+            testBtn.disabled = true;
+        } else {
+            testBtn.disabled = false;
+        }
     }
 
     function togglePasswordVisibility() {
@@ -61,6 +91,55 @@
         }
     }
 
+    /* ------------------------------------------------------------------ */
+    /* Mode switching                                                     */
+    /* ------------------------------------------------------------------ */
+
+    function showViewMode() {
+        editMode.classList.add('d-none');
+        viewMode.classList.remove('d-none');
+        form.classList.remove('was-validated');
+        testResult.classList.add('d-none');
+    }
+
+    function showEditMode() {
+        viewMode.classList.add('d-none');
+        editMode.classList.remove('d-none');
+        updateTestButtonState();
+    }
+
+    function handleEditConfig() {
+        if (!currentConfig) return;
+        cancelEditBtn.classList.remove('d-none');
+        populateForm(currentConfig);
+        showEditMode();
+    }
+
+    function handleCancelEdit() {
+        if (configExists) {
+            // Return to read-only view of the existing config
+            showViewMode();
+        } else {
+            // No config existed: just clear the form and stay in edit mode
+            form.reset();
+            form.classList.remove('was-validated');
+            document.getElementById('smtpPort').value = 587;
+            document.getElementById('useTls').checked = true;
+            document.getElementById('dailyLimit').value = 1000;
+            document.getElementById('hourlyLimit').value = 100;
+            passwordField.value = '';
+            passwordField.placeholder = '••••••••';
+            passwordField.required = true;
+            passwordRequiredMark.classList.remove('d-none');
+            testResult.classList.add('d-none');
+            updateTestButtonState();
+        }
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Data loading                                                       */
+    /* ------------------------------------------------------------------ */
+
     async function loadCurrentConfig() {
         try {
             showLoading(true);
@@ -69,15 +148,28 @@
             });
 
             if (response.data?.data) {
-                populateForm(response.data.data);
+                currentConfig = response.data.data;
+                configExists = true;
+                document.getElementById('configExists').value = 'true';
                 updateConfigStatus(true);
-                updateSummary(response.data.data);
+                updateSummary(currentConfig);
+                showViewMode();
             } else {
+                currentConfig = null;
+                configExists = false;
+                document.getElementById('configExists').value = 'false';
                 updateConfigStatus(false);
+                cancelEditBtn.classList.add('d-none');
+                showEditMode();
             }
         } catch (error) {
             console.log('No existing config or error:', error.message);
+            currentConfig = null;
+            configExists = false;
+            document.getElementById('configExists').value = 'false';
             updateConfigStatus(false);
+            cancelEditBtn.classList.add('d-none');
+            showEditMode();
         } finally {
             showLoading(false);
         }
@@ -93,11 +185,23 @@
         document.getElementById('dailyLimit').value = config.dailyLimit || 1000;
         document.getElementById('hourlyLimit').value = config.hourlyLimit || 100;
         document.getElementById('isActive').value = config.isActive ? 'true' : 'false';
-        // Never populate password field for security
+
+        // Mark that a config already exists so save uses PUT instead of POST
+        configExists = true;
+        document.getElementById('configExists').value = 'true';
+
+        // Password is intentionally never populated with the real value.
+        // Show a placeholder so the user knows leaving it blank keeps the existing password.
+        passwordField.placeholder = 'Leave blank to keep existing password';
+        passwordField.removeAttribute('required');
+        passwordField.value = '';
+        passwordRequiredMark.classList.add('d-none');
+
+        updateTestButtonState();
     }
 
-    function updateConfigStatus(isActive) {
-        if (isActive) {
+    function updateConfigStatus(isConfigured) {
+        if (isConfigured) {
             configStatus.innerHTML = '<i class="fa fa-circle fa-xs text-success me-1"></i>Configured';
             configStatus.className = 'badge bg-success-subtle text-success';
         } else {
@@ -109,11 +213,20 @@
     function updateSummary(config) {
         document.getElementById('summaryStatus').textContent = config.isActive ? 'Active' : 'Inactive';
         document.getElementById('summaryHost').textContent = config.smtpHost || '-';
-        document.getElementById('summaryFrom').textContent =
-            `${config.fromName || ''} <${config.fromEmail || '-'}>`;
+        document.getElementById('summaryPort').textContent = config.smtpPort || '-';
+        document.getElementById('summaryUsername').textContent = config.smtpUsername || '-';
+        document.getElementById('summaryFrom').textContent = config.fromEmail || '-';
+        document.getElementById('summaryFromName').textContent = config.fromName || '-';
+        document.getElementById('summaryUseTls').textContent = config.useTls ? 'Yes' : 'No';
+        document.getElementById('summaryDailyLimit').textContent = config.dailyLimit || '-';
+        document.getElementById('summaryHourlyLimit').textContent = config.hourlyLimit || '-';
         document.getElementById('summarySent').textContent =
             `${config.sentToday || 0}/${config.dailyLimit || 1000} today`;
     }
+
+    /* ------------------------------------------------------------------ */
+    /* Save / Test                                                        */
+    /* ------------------------------------------------------------------ */
 
     async function handleSave(e) {
         e.preventDefault();
@@ -131,7 +244,6 @@
             smtpPort: parseInt(document.getElementById('smtpPort').value),
             useTls: document.getElementById('useTls').checked,
             smtpUsername: document.getElementById('username').value.trim(),
-            smtpPassword: document.getElementById('password').value,
             fromEmail: document.getElementById('fromEmail').value.trim(),
             fromName: document.getElementById('fromName').value.trim(),
             isActive: document.getElementById('isActive').value === 'true',
@@ -139,17 +251,28 @@
             hourlyLimit: parseInt(document.getElementById('hourlyLimit').value)
         };
 
-        console.log("payload::", payload);
+        // Only send password when it was actually typed. On update, a blank password
+        // means "keep the existing password" and must be omitted from the payload.
+        const password = passwordField.value.trim();
+        if (password && !MASKED_SENTINELS.has(password)) {
+            payload.smtpPassword = password;
+        }
 
         try {
             showLoading(true);
-            const response = await axios.post(API.CONFIG, payload);
+            const response = configExists
+                ? await axios.put(API.CONFIG, payload)
+                : await axios.post(API.CONFIG, payload);
 
             if (response.data?.success) {
                 showToast('success', 'SMTP configuration saved successfully!');
                 form.classList.remove('was-validated');
                 document.getElementById('password').value = ''; // Clear password after save
-                loadCurrentConfig();
+
+                // Return to read-only view and refresh the displayed config
+                configExists = true;
+                document.getElementById('configExists').value = 'true';
+                await loadCurrentConfig();
             }
         } catch (error) {
             const message = error.response?.data?.message || 'Failed to save configuration';
@@ -162,7 +285,7 @@
 
     async function handleTest() {
         // Validate required fields first
-        const requiredFields = ['smtpHost', 'smtpPort', 'username', 'password', 'fromEmail'];
+        const requiredFields = ['smtpHost', 'smtpPort', 'username', 'fromEmail'];
         let isValid = true;
 
         requiredFields.forEach(fieldId => {
@@ -172,6 +295,13 @@
                 isValid = false;
             }
         });
+
+        // When editing an existing config without typing a new password, we cannot test
+        // because the real password is not available.
+        if (configExists && !passwordField.value.trim()) {
+            showToast('warning', 'Please enter a password to test the connection');
+            return;
+        }
 
         if (!isValid) {
             showToast('warning', 'Please fill all required fields before testing');
@@ -184,7 +314,7 @@
             smtpPort: parseInt(document.getElementById('smtpPort').value),
             useTls: document.getElementById('useTls').checked,
             smtpUsername: document.getElementById('username').value.trim(),
-            smtpPassword: document.getElementById('password').value,
+            smtpPassword: passwordField.value.trim(),
             fromEmail: document.getElementById('fromEmail').value.trim(),
             fromName: document.getElementById('fromName').value.trim(),
             isActive: document.getElementById('isActive').value === 'true',
@@ -192,7 +322,10 @@
             hourlyLimit: parseInt(document.getElementById('hourlyLimit').value)
         };
 
-        console.log("payload::", payload);
+        // Never send a masked sentinel as the real SMTP password
+        if (MASKED_SENTINELS.has(payload.smtpPassword)) {
+            payload.smtpPassword = '';
+        }
 
         try {
             showLoading(true);
@@ -254,8 +387,19 @@
                 document.getElementById('useTls').checked = true;
                 document.getElementById('dailyLimit').value = 1000;
                 document.getElementById('hourlyLimit').value = 100;
+                passwordField.value = '';
+                if (configExists) {
+                    passwordField.placeholder = 'Leave blank to keep existing password';
+                    passwordField.removeAttribute('required');
+                    passwordRequiredMark.classList.add('d-none');
+                } else {
+                    passwordField.placeholder = '••••••••';
+                    passwordField.required = true;
+                    passwordRequiredMark.classList.remove('d-none');
+                }
                 testResult.classList.add('d-none');
-                showToast('Form reset', 'info');
+                updateTestButtonState();
+                showToast('info', 'Form reset');
             }
         });
     }
@@ -270,9 +414,9 @@
         }
     }
 
-    function showToast(message, type = 'info') {
+    function showToast(type, message) {
         if (typeof window.showToast === 'function') {
-            window.showToast(message, type);
+            window.showToast(type, message);
         } else {
             // Fallback toast
             const toast = document.createElement('div');

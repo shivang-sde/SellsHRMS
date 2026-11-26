@@ -122,15 +122,12 @@ $(document).ready(async function () {
         method: "GET",
       });
 
-      populateForm(data);
-
-      // Load designations after we know departmentId
+      // Department must be set before designations load, so the option exists
+      $("#departmentSelect").val(data.departmentId);
       await loadDesignations(data.departmentId);
 
-      // Now safely set dropdowns
-      $("#departmentSelect").val(data.departmentId);
-      $("#designationSelect").val(data.designationId);
-      $("#reportingToSelect").val(data.reportingToId);
+      // Dropdown options are ready, now fill the whole form
+      populateForm(data);
     } catch (err) {
       console.error(err);
       showToast("error", err.message);
@@ -176,9 +173,9 @@ $(document).ready(async function () {
     $('select[name="status"]').val(data.status);
     $('input[name="workEmail"]').val(data.email);
 
-    $('input[name="departmentId"]').val(data.departmentId);
-    $('input[name="designationId"]').val(data.designationId);
-    $('input[name="reportingToId"]').val(data.reportingToId);
+    $("#departmentSelect").val(data.departmentId);
+    $("#designationSelect").val(data.designationId);
+    $("#reportingToSelect").val(data.reportingToId);
   }
 
   function fillAddress(prefix, addr) {

@@ -98,6 +98,7 @@ public class EmployeeViewController {
         model.addAttribute("pageTitle", "Salary Slips");
         model.addAttribute("contentPage", "employee/salary-slips");
         model.addAttribute("pageScript", "employee/salary-slips");
+        model.addAttribute("pageStyle", "employee/salary-slips");
         return "layout/main-layout";
     }
 

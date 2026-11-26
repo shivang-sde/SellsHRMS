@@ -1,0 +1,325 @@
+/* =========================================================
+   DESIGN TOKENS & BASE
+   ========================================================= */
+.salary-page {
+    --sl-primary: #334155;
+    --sl-primary-hover: #1e293b;
+    --sl-primary-soft: #f1f5f9;
+    --sl-navy: #0f172a;
+    
+    --sl-bg: #f8fafc;
+    --sl-surface: #ffffff;
+    --sl-border: #e5e7eb;
+    --sl-border-strong: #cbd5e1;
+    
+    --sl-text: #334155;
+    --sl-text-secondary: #64748b;
+    --sl-text-muted: #94a3b8;
+    
+    --sl-success: #16845b;
+    --sl-success-bg: #eaf7f0;
+    --sl-danger: #c2414b;
+    --sl-danger-bg: #fff0f0;
+    
+    --sl-radius-md: 10px;
+    --sl-radius-lg: 14px;
+    --sl-shadow-card: 0 1px 3px rgba(15, 23, 42, 0.045), 0 8px 24px rgba(15, 23, 42, 0.025);
+
+    color: var(--sl-text);
+    width: 100%;
+    font-family: inherit;
+}
+
+.salary-page *, .salary-page *::before, .salary-page *::after {
+    box-sizing: border-box;
+}
+
+/* =========================================================
+   PAGE HEADER
+   ========================================================= */
+.salary-page .salary-header {
+    display: flex !important;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px 20px;
+    margin-bottom: 26px;
+}
+
+.salary-page .salary-heading {
+    flex: 1 1 280px;
+    min-width: 0;
+}
+
+.salary-page .salary-eyebrow {
+    display: flex !important;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 9px;
+    color: var(--sl-text-secondary);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.105em;
+    text-transform: uppercase;
+}
+
+.salary-page .salary-eyebrow-dot {
+    width: 7px;
+    height: 7px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: #0f766e;
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.10);
+}
+
+.salary-page .salary-header h2 {
+    margin: 0;
+    color: #111827;
+    font-size: clamp(23px, 2vw, 28px);
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.035em;
+}
+
+.salary-page .salary-date {
+    display: flex !important;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 0 0;
+    color: var(--sl-text-secondary);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.salary-page .salary-date i {
+    color: var(--sl-primary);
+    font-size: 13px;
+}
+
+/* =========================================================
+   TABLE CARD
+   ========================================================= */
+.salary-page .salary-table-card {
+    background: var(--sl-surface);
+    border: 1px solid var(--sl-border);
+    border-radius: var(--sl-radius-lg);
+    box-shadow: var(--sl-shadow-card);
+    overflow: hidden;
+}
+
+.salary-page .salary-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.salary-page .salary-table {
+    width: 100%;
+    min-width: 800px;
+    margin: 0;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.salary-page .salary-table thead th {
+    padding: 13px 14px;
+    color: #64748b;
+    background: #f8fafc;
+    border-bottom: 1px solid var(--sl-border);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.055em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.salary-page .salary-table tbody td {
+    padding: 14px;
+    color: var(--sl-text);
+    border-bottom: 1px solid #edf1f5;
+    font-size: 13px;
+    font-weight: 500;
+    vertical-align: middle;
+    height: 64px;
+}
+
+.salary-page .salary-table tbody tr:hover td {
+    background: #f8fafc;
+}
+
+.salary-page .salary-table-state {
+    height: 220px;
+    text-align: center;
+}
+
+.salary-page .salary-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    color: var(--sl-text-secondary);
+    font-size: 12px;
+}
+
+/* =========================================================
+   BUTTONS (Icon + Label Alignment)
+   ========================================================= */
+.salary-page .btn-salary-primary,
+.salary-page .btn-salary-outline {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 0 12px;
+    border-radius: var(--sl-radius-md);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+}
+
+.salary-page .btn-salary-primary {
+    color: #fff;
+    background: var(--sl-primary);
+    border: 1px solid var(--sl-primary);
+}
+
+.salary-page .btn-salary-primary:hover {
+    background: var(--sl-primary-hover);
+    border-color: var(--sl-primary-hover);
+}
+
+.salary-page .btn-salary-outline {
+    color: var(--sl-text);
+    background: var(--sl-surface);
+    border: 1px solid var(--sl-border-strong);
+}
+
+.salary-page .btn-salary-outline:hover {
+    background: var(--sl-primary-soft);
+    border-color: #cbd5e1;
+}
+
+.salary-page .btn-salary-outline.success {
+    color: #16734b;
+    border-color: #ccebd8;
+    background: #f0faf4;
+}
+.salary-page .btn-salary-outline.success:hover {
+    background: #e3f5ea;
+    border-color: #a9dfbf;
+}
+
+.salary-page .btn-salary-outline > i,
+.salary-page .btn-salary-primary > i {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+}
+
+/* Status Badge */
+.salary-page .badge-status {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 9px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: 0.005em;
+}
+.salary-page .badge-status.success { background: var(--sl-success-bg); color: var(--sl-success); }
+
+/* =========================================================
+   MODAL
+   ========================================================= */
+.salary-page .salary-modal .modal-content {
+    border-radius: 14px;
+    border: none;
+    box-shadow: 0 18px 55px rgba(16, 42, 67, 0.18);
+}
+
+.salary-page .salary-modal .modal-header {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--sl-border);
+    align-items: flex-start;
+}
+
+.salary-page .salary-modal .modal-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #111827;
+    margin-bottom: 4px;
+}
+
+.salary-page .salary-modal-subtitle {
+    margin: 0;
+    font-size: 12px;
+    color: var(--sl-text-secondary);
+}
+
+.salary-page .salary-modal .modal-body {
+    padding: 24px;
+}
+
+/* Fix table styling inside the modal */
+.salary-page .salary-modal .table {
+    margin-bottom: 0;
+    font-size: 12px;
+}
+
+.salary-page .salary-modal .table th {
+    background: #f8fafc;
+    color: #64748b;
+    font-weight: 600;
+    border-bottom: 2px solid var(--sl-border);
+    padding: 8px;
+}
+
+.salary-page .salary-modal .table td {
+    padding: 8px;
+    border-bottom: 1px solid var(--sl-border);
+    vertical-align: middle;
+}
+
+.salary-page .salary-modal .table-bordered th,
+.salary-page .salary-modal .table-bordered td {
+    border: 1px solid var(--sl-border);
+}
+
+/* Summary Boxes inside modal */
+.salary-page .summary-box {
+    background: #f8fafc;
+    border: 1px solid var(--sl-border);
+    border-radius: var(--sl-radius-md);
+    padding: 12px;
+    text-align: center;
+}
+
+.salary-page .summary-box .label {
+    font-size: 11px;
+    color: var(--sl-text-secondary);
+    margin-bottom: 4px;
+}
+
+.salary-page .summary-box .value {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--sl-navy);
+}
+
+.salary-page .summary-box.success {
+    background: var(--sl-success-bg);
+    border-color: #d5eddf;
+}
+.salary-page .summary-box.success .value { color: var(--sl-success); }
+
+/* =========================================================
+   RESPONSIVE
+   ========================================================= */
+@media (max-width: 767.98px) {
+    .salary-page .salary-table tbody td {
+        padding: 12px 10px;
+    }
+}

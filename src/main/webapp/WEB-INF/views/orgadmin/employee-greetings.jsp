@@ -220,8 +220,23 @@
                         <input id="greetingSubject" class="form-control" maxlength="500">
                         <label for="greetingTitle" class="form-label mt-3">Greeting title</label>
                         <input id="greetingTitle" class="form-control" value="Warm wishes for you">
-                        <label for="greetingBody" class="form-label mt-3">Greeting body</label>
-                        <textarea id="greetingBody" class="form-control form-control-lg" rows="5">Wishing you happiness and success on this special occasion.</textarea>
+                        <label for="greetingBody" class="form-label mt-3">Email design</label>
+                        <div id="greetingVisualEditor" class="greetings-visual-editor">
+                            <div id="greetingRichTextToolbar" class="greetings-rich-toolbar" role="toolbar" aria-label="Email formatting">
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-rich-command="bold" aria-label="Bold"><strong>B</strong></button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-rich-command="italic" aria-label="Italic"><em>I</em></button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-rich-command="underline" aria-label="Underline"><u>U</u></button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-rich-command="insertUnorderedList" aria-label="Bulleted list">Bullets</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-rich-command="insertOrderedList" aria-label="Numbered list">Numbered</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-rich-command="justifyLeft" aria-label="Align left">Left</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-rich-command="justifyCenter" aria-label="Align centre">Centre</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-rich-command="createLink" aria-label="Insert link">Link</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-rich-command="insertImage" aria-label="Insert image">Image</button>
+                            </div>
+                            <div id="greetingBody" class="form-control form-control-lg greetings-rich-editor"
+                                 contenteditable="true" role="textbox" aria-multiline="true"
+                                 aria-label="Greeting email content"><p>Wishing you happiness and success on this special occasion.</p></div>
+                        </div>
                         <div class="row g-2 mt-1">
                             <div class="col-6">
                                 <label for="greetingFont" class="form-label">Typography</label>
@@ -257,13 +272,19 @@
                                 </select>
                             </div>
                         </div>
-                        <label class="form-label mt-3">Insert placeholder</label>
-                        <div id="greetingPlaceholderButtons" class="greetings-placeholder-buttons">
-                            <button type="button" class="btn btn-sm btn-outline-secondary" data-placeholder="{{employeeName}}">{{employeeName}}</button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" data-placeholder="{{organisationName}}">{{organisationName}}</button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" data-placeholder="{{occasionName}}">{{occasionName}}</button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" data-placeholder="{{currentYear}}">{{currentYear}}</button>
+                        <label for="greetingPlaceholderSearch" class="form-label mt-3">Personalisation variables</label>
+                        <div class="greetings-variable-controls">
+                            <input id="greetingPlaceholderSearch" class="form-control form-control-sm"
+                                   type="search" placeholder="Search variables" aria-label="Search personalisation variables">
+                            <select id="greetingPlaceholderTarget" class="form-select form-select-sm"
+                                    aria-label="Insert variable into">
+                                <option value="body">Email body</option>
+                                <option value="subject">Subject</option>
+                            </select>
                         </div>
+                        <p class="form-text">Choose the subject or body, then insert a variable at its current cursor.</p>
+                        <div id="greetingPlaceholderButtons" class="greetings-placeholder-buttons"
+                             aria-label="Available personalisation variables"></div>
                         <div class="form-check mt-3">
                             <input class="form-check-input" type="checkbox" id="greetingAdvancedSource">
                             <label class="form-check-label" for="greetingAdvancedSource">Show HTML source</label>
@@ -282,8 +303,8 @@
                                 <button type="button" class="btn btn-sm btn-outline-secondary" data-preview-width="mobile">Mobile</button>
                             </div>
                         </div>
-                        <p class="greetings-sample-label">Sample employee and organisation data</p>
-                        <label for="previewEmployeeName" class="form-label">Preview employee name</label>
+                        <p class="greetings-sample-label">Preview uses the first active employee in this organisation when available.</p>
+                        <label for="previewEmployeeName" class="form-label">Fallback name when no active employee exists</label>
                         <input id="previewEmployeeName" class="form-control" maxlength="160" value="Aarav Mehta">
                         <div id="greetingPreviewSubject" class="greetings-preview-subject">Preview subject will appear here.</div>
                         <div id="greetingPreviewShell" class="greetings-preview-shell desktop">

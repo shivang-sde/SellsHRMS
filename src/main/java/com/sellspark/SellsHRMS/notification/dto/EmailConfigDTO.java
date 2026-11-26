@@ -1,5 +1,6 @@
 package com.sellspark.SellsHRMS.notification.dto;
 
+import jakarta.persistence.Transient;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -26,7 +27,6 @@ public class EmailConfigDTO {
     @NotBlank(message = "Username is required")
     private String smtpUsername;
 
-    @NotBlank(message = "Password is required")
     private String smtpPassword;
 
     @NotNull(message = "Use TLS is required")
@@ -64,4 +64,7 @@ public class EmailConfigDTO {
     private java.time.LocalDateTime createdAt;
 
     private java.time.LocalDateTime updatedAt;
+
+    @Transient
+    private boolean hasExistingConfig = false;
 }

@@ -25,6 +25,8 @@
     let templateSelection = null;
     let selectedOccurrenceOccasion = null;
     let previewTimer = null;
+    let loadedTemplateHtml = false;
+    let bodySelectionRange = null;
 
     const galleryTemplates = [
         { id: 'diwali', category: 'Indian festivals', name: 'Festival of lights', className: 'gallery-diwali', motif: 'Lamps' },
@@ -37,12 +39,43 @@
         { id: 'organisation', category: 'Organisation', name: 'Organisation event', className: 'gallery-organisation', motif: 'Community' }
     ];
 
+    const placeholderGroups = [
+        {
+            name: 'Employee',
+            variables: [
+                ['employeeName', 'Full name'],
+                ['firstName', 'First name'],
+                ['lastName', 'Last name'],
+                ['employeeCode', 'Employee code'],
+                ['employeeEmail', 'Work email'],
+                ['departmentName', 'Department'],
+                ['designationName', 'Job title'],
+                ['managerName', 'Manager name'],
+                ['joiningDate', 'Date of joining'],
+                ['yearsOfService', 'Years of service']
+            ]
+        },
+        {
+            name: 'Organisation and occasion',
+            variables: [
+                ['organisationName', 'Organisation name'],
+                ['organisationEmail', 'Organisation contact email'],
+                ['occasionName', 'Occasion name']
+            ]
+        },
+        {
+            name: 'Date',
+            variables: [['currentYear', 'Current year']]
+        }
+    ];
+
     document.addEventListener('DOMContentLoaded', initialize);
 
     async function initialize() {
         bindEvents();
         await Promise.all([loadSmtpStatus(), loadOverview(), loadOccurrences()]);
         renderTemplateGallery();
+        renderPlaceholderCatalogue();
     }
 
     function bindEvents() {
@@ -60,10 +93,19 @@
         document.getElementById('templateGalleryCategory').addEventListener('change', renderTemplateGallery);
         document.getElementById('templateGalleryGrid').addEventListener('click', applyGalleryTemplate);
         document.getElementById('greetingAdvancedSource').addEventListener('change', toggleSourceEditor);
+        document.getElementById('greetingPlaceholderSearch').addEventListener('input', renderPlaceholderCatalogue);
+        document.getElementById('greetingRichTextToolbar').addEventListener('mousedown', event => {
+            if (event.target.closest('button')) event.preventDefault();
+        });
+        document.getElementById('greetingRichTextToolbar').addEventListener('click', applyRichTextCommand);
         document.querySelectorAll('input[name="templateMode"]').forEach(input =>
             input.addEventListener('change', handleTemplateModeChange));
         document.querySelectorAll('#greetingSubject, #greetingTitle, #greetingBody, #greetingFont, #greetingAlignment, #greetingTextColour, #greetingBackgroundColour, #greetingDecorativeStyle, #previewEmployeeName')
             .forEach(control => control.addEventListener('input', refreshDesignerPreview));
+        const greetingBody = document.getElementById('greetingBody');
+        ['focus', 'keyup', 'mouseup', 'input'].forEach(eventName =>
+            greetingBody.addEventListener(eventName, rememberBodySelection));
+        document.addEventListener('selectionchange', rememberBodySelection);
         document.getElementById('greetingPlaceholderButtons').addEventListener('click', insertPlaceholder);
         document.querySelectorAll('[data-preview-width]').forEach(button =>
             button.addEventListener('click', setPreviewWidth));
@@ -392,8 +434,17 @@
     function handleTemplateModeChange() {
         const custom = document.getElementById('templateModeCustom').checked;
         document.getElementById('greetingSubject').readOnly = !custom;
-        document.querySelectorAll('#greetingTitle, #greetingBody, #greetingFont, #greetingAlignment, #greetingTextColour, #greetingBackgroundColour, #greetingDecorativeStyle, #greetingHtmlBody')
+        const controls = document.querySelectorAll(
+            '#greetingTitle, #greetingFont, #greetingAlignment, #greetingTextColour, #greetingBackgroundColour, #greetingDecorativeStyle');
+        controls
+            .forEach(control => { control.disabled = !custom || loadedTemplateHtml; });
+        const body = document.getElementById('greetingBody');
+        body.setAttribute('contenteditable', custom ? 'true' : 'false');
+        body.setAttribute('aria-disabled', custom ? 'false' : 'true');
+        document.querySelectorAll(
+            '#greetingRichTextToolbar button, #greetingPlaceholderSearch, #greetingPlaceholderTarget, #greetingPlaceholderButtons button')
             .forEach(control => { control.disabled = !custom; });
+        document.getElementById('greetingHtmlBody').disabled = !custom;
         document.getElementById('saveGreetingTemplateButton').disabled = !custom;
         refreshDesignerPreview();
     }
@@ -408,19 +459,39 @@
     }
 
     function loadDesignerFromHtml(html) {
-        document.getElementById('greetingHtmlBody').value = html || '';
+        const value = html || '';
+        document.getElementById('greetingHtmlBody').value = value;
+        document.getElementById('greetingBody').innerHTML = sanitizeEditorMarkup(value);
+        loadedTemplateHtml = Boolean(value);
+        document.getElementById('greetingAdvancedSource').checked = false;
+        document.getElementById('greetingSourceWrap').classList.add('d-none');
         refreshDesignerPreview();
     }
 
     function toggleSourceEditor() {
-        document.getElementById('greetingSourceWrap').classList.toggle('d-none',
-            !document.getElementById('greetingAdvancedSource').checked);
+        const sourceMode = document.getElementById('greetingAdvancedSource').checked;
+        const sourceWrap = document.getElementById('greetingSourceWrap');
+        const visualEditor = document.getElementById('greetingVisualEditor');
+        const source = document.getElementById('greetingHtmlBody');
+        const body = document.getElementById('greetingBody');
+        if (sourceMode) {
+            source.value = buildDesignedHtml();
+            sourceWrap.classList.remove('d-none');
+            visualEditor.classList.add('d-none');
+        } else {
+            body.innerHTML = sanitizeEditorMarkup(source.value);
+            loadedTemplateHtml = true;
+            sourceWrap.classList.add('d-none');
+            visualEditor.classList.remove('d-none');
+        }
+        handleTemplateModeChange();
         refreshDesignerPreview();
     }
 
     function buildDesignedHtml() {
+        const body = document.getElementById('greetingBody');
+        if (loadedTemplateHtml) return body.innerHTML;
         const title = document.getElementById('greetingTitle').value.trim() || 'Warm wishes';
-        const body = document.getElementById('greetingBody').value.trim();
         const font = document.getElementById('greetingFont').value;
         const align = document.getElementById('greetingAlignment').value;
         const textColour = document.getElementById('greetingTextColour').value;
@@ -430,12 +501,14 @@
             : style === 'spark' ? '<div style="text-align:center">✦ &nbsp; ✦ &nbsp; ✦</div>'
             : style === 'botanical' ? '<div style="text-align:center">WARM WISHES</div>'
             : '';
-        return `<div style="font-family:${escapeAttribute(font)};color:${escapeAttribute(textColour)};background:${escapeAttribute(background)};padding:32px;text-align:${escapeAttribute(align)}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td>${decoration}<h2 style="font-family:${escapeAttribute(font)}">${escapeHtmlText(title)}</h2><p>${escapeHtmlText(body)}</p><p>Warm regards,<br><strong>{{organisationName}}</strong></p></td></tr></table></div>`;
+        return `<div style="font-family:${escapeAttribute(font)};color:${escapeAttribute(textColour)};background:${escapeAttribute(background)};padding:32px;text-align:${escapeAttribute(align)}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td>${decoration}<h2 style="font-family:${escapeAttribute(font)}">${escapeHtmlText(title)}</h2>${body.innerHTML}<p>Warm regards,<br><strong>{{organisationName}}</strong></p></td></tr></table></div>`;
     }
 
     function refreshDesignerPreview() {
         const custom = document.getElementById('templateModeCustom')?.checked;
-        if (custom) document.getElementById('greetingHtmlBody').value = buildDesignedHtml();
+        if (custom && !document.getElementById('greetingAdvancedSource').checked) {
+            document.getElementById('greetingHtmlBody').value = buildDesignedHtml();
+        }
         if (!selectedOccasion) return;
         window.clearTimeout(previewTimer);
         previewTimer = window.setTimeout(() => previewTemplate(), 350);
@@ -443,10 +516,184 @@
 
     function insertPlaceholder(event) {
         const button = event.target.closest('[data-placeholder]');
-        if (!button) return;
-        const body = document.getElementById('greetingBody');
-        body.setRangeText(button.dataset.placeholder, body.selectionStart, body.selectionEnd, 'end');
+        if (!button || !document.getElementById('templateModeCustom').checked) return;
+        const token = button.dataset.placeholder;
+        if (document.getElementById('greetingPlaceholderTarget').value === 'subject') {
+            const subject = document.getElementById('greetingSubject');
+            const start = subject.selectionStart == null ? subject.value.length : subject.selectionStart;
+            const end = subject.selectionEnd == null ? start : subject.selectionEnd;
+            subject.setRangeText(token, start, end, 'end');
+            subject.focus();
+        } else {
+            focusBodyAtSavedSelection();
+            document.execCommand('insertText', false, token);
+            rememberBodySelection();
+        }
         refreshDesignerPreview();
+    }
+
+    function renderPlaceholderCatalogue() {
+        const search = document.getElementById('greetingPlaceholderSearch').value.trim().toLowerCase();
+        const groups = placeholderGroups.map(group => ({
+            name: group.name,
+            variables: group.variables.filter(([key, label]) =>
+                !search || `${key} ${label} ${group.name}`.toLowerCase().includes(search))
+        })).filter(group => group.variables.length);
+        const container = document.getElementById('greetingPlaceholderButtons');
+        if (!groups.length) {
+            container.textContent = 'No matching variables.';
+            return;
+        }
+        container.innerHTML = groups.map(group => `
+            <section class="greetings-variable-group">
+                <h4>${escapeHtml(group.name)}</h4>
+                <div class="greetings-variable-list">
+                    ${group.variables.map(([key, label]) => `
+                        <button type="button" class="greetings-variable-button"
+                                data-placeholder="{{${escapeHtml(key)}}}"
+                                aria-label="Insert ${escapeHtml(label)}">
+                            <span>${escapeHtml(label)}</span>
+                            <code>{{${escapeHtml(key)}}}</code>
+                        </button>`).join('')}
+                </div>
+            </section>`).join('');
+    }
+
+    function applyRichTextCommand(event) {
+        const button = event.target.closest('[data-rich-command]');
+        if (!button || button.disabled) return;
+        const command = button.dataset.richCommand;
+        focusBodyAtSavedSelection();
+
+        if (command === 'createLink') {
+            const href = window.prompt('Enter an absolute HTTP(S), mailto, or tel link.');
+            if (!href) return;
+            if (!isAllowedLink(href)) {
+                showFormError('greetingTemplateFormError', 'Links must use an absolute HTTP(S), mailto, or tel URL.');
+                return;
+            }
+            document.execCommand('createLink', false, href.trim());
+        } else if (command === 'insertImage') {
+            const src = window.prompt('Enter an HTTPS image URL.');
+            if (!src) return;
+            if (!isHttpsUrl(src)) {
+                showFormError('greetingTemplateFormError', 'Images must use an absolute HTTPS URL.');
+                return;
+            }
+            const image = document.createElement('img');
+            image.src = src.trim();
+            image.alt = window.prompt('Enter alternative text for this image.') || '';
+            insertNodeAtBodySelection(image);
+        } else {
+            document.execCommand(command, false, null);
+        }
+        rememberBodySelection();
+        refreshDesignerPreview();
+    }
+
+    function rememberBodySelection() {
+        const body = document.getElementById('greetingBody');
+        const selection = window.getSelection();
+        if (selection && selection.rangeCount && body.contains(selection.anchorNode)) {
+            bodySelectionRange = selection.getRangeAt(0).cloneRange();
+        }
+    }
+
+    function focusBodyAtSavedSelection() {
+        const body = document.getElementById('greetingBody');
+        body.focus();
+        const selection = window.getSelection();
+        if (!selection) return;
+        selection.removeAllRanges();
+        if (bodySelectionRange && body.contains(bodySelectionRange.commonAncestorContainer)) {
+            selection.addRange(bodySelectionRange);
+            return;
+        }
+        const range = document.createRange();
+        range.selectNodeContents(body);
+        range.collapse(false);
+        selection.addRange(range);
+    }
+
+    function insertNodeAtBodySelection(node) {
+        const selection = window.getSelection();
+        if (!selection || !selection.rangeCount) return;
+        const range = selection.getRangeAt(0);
+        range.deleteContents();
+        range.insertNode(node);
+        range.setStartAfter(node);
+        range.collapse(true);
+        selection.removeAllRanges();
+        selection.addRange(range);
+    }
+
+    function isAllowedLink(value) {
+        try {
+            const protocol = new URL(value.trim()).protocol.toLowerCase();
+            return ['http:', 'https:', 'mailto:', 'tel:'].includes(protocol);
+        } catch (error) {
+            return false;
+        }
+    }
+
+    function isHttpsUrl(value) {
+        try {
+            return new URL(value.trim()).protocol.toLowerCase() === 'https:';
+        } catch (error) {
+            return false;
+        }
+    }
+
+    function sanitizeEditorMarkup(html) {
+        const template = document.createElement('template');
+        template.innerHTML = String(html == null ? '' : html);
+        const allowedTags = new Set([
+            'a', 'p', 'br', 'strong', 'b', 'em', 'i', 'u', 'ul', 'ol', 'li', 'blockquote',
+            'h1', 'h2', 'h3', 'h4', 'hr', 'div', 'span', 'table', 'thead', 'tbody', 'tfoot',
+            'tr', 'td', 'th', 'img'
+        ]);
+        const unsafeTags = new Set([
+            'script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'form', 'input',
+            'button', 'textarea', 'select', 'option', 'video', 'audio', 'source', 'track',
+            'link', 'meta', 'base', 'canvas', 'applet', 'frame', 'frameset', 'portal'
+        ]);
+        Array.from(template.content.querySelectorAll('*')).forEach(element => {
+            const tag = element.localName.toLowerCase();
+            if (unsafeTags.has(tag)) {
+                element.remove();
+                return;
+            }
+            if (!allowedTags.has(tag)) {
+                element.replaceWith(...Array.from(element.childNodes));
+                return;
+            }
+            Array.from(element.attributes).forEach(attribute => {
+                const name = attribute.name.toLowerCase();
+                const value = attribute.value;
+                let allowed = name === 'title' || name === 'style';
+                if (name === 'style') {
+                    allowed = !/url\s*\(|expression\s*\(|@import|-moz-binding|behavior\s*:/i.test(value);
+                } else if (name === 'href') {
+                    allowed = tag === 'a' && isAllowedLink(value);
+                } else if (name === 'src') {
+                    allowed = tag === 'img' && isHttpsUrl(value);
+                } else if (name === 'alt') {
+                    allowed = tag === 'img';
+                } else if (['width', 'height', 'align'].includes(name)) {
+                    allowed = ['img', 'table', 'td', 'th', 'p', 'div', 'h1', 'h2', 'h3', 'h4'].includes(tag);
+                } else if (['border', 'cellpadding', 'cellspacing', 'role'].includes(name)) {
+                    allowed = tag === 'table';
+                } else if (name === 'bgcolor') {
+                    allowed = ['table', 'td', 'th'].includes(tag);
+                } else if (['colspan', 'rowspan', 'valign'].includes(name)) {
+                    allowed = tag === 'td' || tag === 'th';
+                }
+                if (!allowed || value.includes('{') || value.includes('}')) {
+                    element.removeAttribute(attribute.name);
+                }
+            });
+        });
+        return template.innerHTML;
     }
 
     function setPreviewWidth(event) {
@@ -473,10 +720,15 @@
         document.querySelectorAll('[data-template-id]').forEach(item => item.classList.remove('is-selected'));
         card.classList.add('is-selected');
         document.getElementById('templateModeCustom').checked = true;
-        handleTemplateModeChange();
         const template = galleryTemplates.find(item => item.id === card.dataset.templateId);
         if (!template) return;
+        loadedTemplateHtml = false;
+        document.getElementById('greetingAdvancedSource').checked = false;
+        document.getElementById('greetingSourceWrap').classList.add('d-none');
+        document.getElementById('greetingVisualEditor').classList.remove('d-none');
         document.getElementById('greetingTitle').value = template.name;
+        document.getElementById('greetingBody').innerHTML =
+            '<p>Wishing you happiness and success on this special occasion.</p>';
         const palette = {
             'gallery-diwali': ['#7b2d12', '#fff4df'],
             'gallery-holi': ['#263b75', '#fff7fb'],
@@ -489,27 +741,35 @@
         }[template.className] || ['#24324a', '#f4f7fb'];
         document.getElementById('greetingTextColour').value = palette[0];
         document.getElementById('greetingBackgroundColour').value = palette[1];
+        handleTemplateModeChange();
         refreshDesignerPreview();
     }
 
     async function saveCustomTemplate() {
-        if (!selectedOccasion || busy) return;
-        if (!document.getElementById('templateModeCustom').checked) {
-            showFormError('greetingTemplateFormError', 'Choose custom template mode before saving.');
-            return;
-        }
-        const htmlBody = document.getElementById('greetingAdvancedSource').checked
-            ? document.getElementById('greetingHtmlBody').value
-            : buildDesignedHtml();
-        await perform(async () => {
-            await axios.put(`${API}/occasions/${selectedOccasion.id}/templates/custom`, {
-                subject: document.getElementById('greetingSubject').value,
-                htmlBody
-            }).then(requireResponse);
-            await loadOverview();
-            showFormError('greetingTemplateFormError', 'Custom template saved.', 'success');
-        }, error => showFormError('greetingTemplateFormError', errorMessage(error, 'Could not save template.')));
+    if (!selectedOccasion || busy) return;
+    if (!document.getElementById('templateModeCustom').checked) {
+        showFormError('greetingTemplateFormError', 'Choose custom template mode before saving.');
+        window.showToast('warning', 'Choose custom template mode before saving.');
+        return;
     }
+    const htmlBody = document.getElementById('greetingAdvancedSource').checked
+        ? document.getElementById('greetingHtmlBody').value
+        : buildDesignedHtml();
+    await perform(async () => {
+        await axios.put(`${API}/occasions/${selectedOccasion.id}/templates/custom`, {
+            subject: document.getElementById('greetingSubject').value,
+            htmlBody
+        }).then(requireResponse);
+        await loadOverview();
+        showFormError('greetingTemplateFormError', 'Custom template saved.', 'success');
+        window.showToast('success', 'Custom template saved.');
+    }, error => {
+        const message = errorMessage(error, 'Could not save template.');
+        showFormError('greetingTemplateFormError', message);
+        window.showToast('error', message);
+    });
+}
+    
 
     async function selectDefaultTemplate() {
         if (!selectedOccasion) return;
@@ -528,6 +788,7 @@
             handleTemplateModeChange();
             await loadOverview();
             showFormError('greetingTemplateFormError', 'System default restored. Saved custom content was preserved.', 'success');
+            window.showToast('success', 'System default restored. Saved custom content was preserved.');
         }, error => showFormError('greetingTemplateFormError', errorMessage(error, 'Could not restore default.')));
     }
 
@@ -559,18 +820,23 @@
     }
 
     async function perform(action, onError) {
-        if (busy) return;
-        setBusy(true);
-        clearPageError();
-        try {
-            await action();
-        } catch (error) {
-            if (onError) onError(error);
-            else showPageError(errorMessage(error, 'The request could not be completed.'));
-        } finally {
-            setBusy(false);
+    if (busy) return;
+    setBusy(true);
+    clearPageError();
+    try {
+        await action();
+    } catch (error) {
+        if (onError) {
+            onError(error);
+        } else {
+            const message = errorMessage(error, 'The request could not be completed.');
+            showPageError(message);
+            window.showToast('error', message);
         }
+    } finally {
+        setBusy(false);
     }
+}
 
     function setBusy(value) {
         busy = value;

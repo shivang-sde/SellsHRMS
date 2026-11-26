@@ -41,9 +41,15 @@ function renderProjects(projects) {
   if (!projects || projects.length === 0) {
     tbody.html(`
       <tr>
-        <td colspan="8" class="text-center text-muted py-5">
-          <i class="fas fa-folder-open fa-2x mb-2 opacity-50 d-block"></i>
-          <span class="small">No projects found</span>
+        <td colspan="8" class="is-flush">
+          <div class="wk-empty">
+            <span class="wk-empty-icon"><i class="fas fa-folder-open" aria-hidden="true"></i></span>
+            <div class="wk-empty-title">No projects yet</div>
+            <p class="wk-empty-text">Projects you own or collaborate on will appear here once they are created.</p>
+            <button type="button" class="wk-btn wk-btn-secondary" onclick="openProjectModal()">
+              <i class="fas fa-plus"></i> Create a project
+            </button>
+          </div>
         </td>
       </tr>
     `);
@@ -54,31 +60,30 @@ function renderProjects(projects) {
     .map(
       (p) => `
       <tr>
-        <td class="ps-4">
-          <a href="${window.APP.CONTEXT_PATH}/work/projects/${p.id}"
-             class="fw-semibold text-slate-900 text-decoration-none">
-            ${escapeHtml(p.name)}
-          </a>
-        </td>
         <td>
-          <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25">
-            ${escapeHtml(p.projectType || "-")}
-          </span>
+          <div class="wk-identity">
+            <span class="wk-identity-icon"><i class="fas fa-diagram-project" aria-hidden="true"></i></span>
+            <div class="wk-identity-main">
+              <a href="${window.APP.CONTEXT_PATH}/work/projects/${p.id}" class="wk-identity-title">${escapeHtml(p.name)}</a>
+              ${p.description ? `<div class="wk-identity-sub">${escapeHtml(p.description)}</div>` : ""}
+            </div>
+          </div>
         </td>
+        <td>${escapeHtml(String(p.projectType || "-").replace(/_/g, " ").toLowerCase())}</td>
         <td>${getStatusBadge(p.status)}</td>
         <td>${getPriorityBadge(p.priority)}</td>
-        <td class="text-muted small tabular-nums">${formatDate(p.startDate)}</td>
-        <td class="text-muted small tabular-nums">${formatDate(p.endDate)}</td>
-        <td class="text-slate-700 small">${escapeHtml(p.createdByName || "-")}</td>
-        <td class="text-end pe-4">
-          <div class="btn-group btn-group-sm">
-            <button type="button" class="btn btn-light text-primary" onclick="viewProject(${p.id})" title="View Details">
+        <td class="is-num">${formatDate(p.startDate)}</td>
+        <td class="is-num">${formatDate(p.endDate)}</td>
+        <td>${escapeHtml(p.createdByName || "-")}</td>
+        <td class="is-actions">
+          <div class="wk-table-actions">
+            <button type="button" class="wk-icon-btn is-primary" onclick="viewProject(${p.id})" title="View project" aria-label="View ${escapeHtml(p.name)}">
               <i class="fas fa-eye"></i>
             </button>
-            <button type="button" class="btn btn-light text-warning" onclick="editProject(${p.id})" title="Edit">
-              <i class="fas fa-edit"></i>
+            <button type="button" class="wk-icon-btn" onclick="editProject(${p.id})" title="Edit project" aria-label="Edit ${escapeHtml(p.name)}">
+              <i class="fas fa-pen"></i>
             </button>
-            <button type="button" class="btn btn-light text-danger" onclick="deleteProject(${p.id})" title="Delete">
+            <button type="button" class="wk-icon-btn is-danger" onclick="deleteProject(${p.id})" title="Delete project" aria-label="Delete ${escapeHtml(p.name)}">
               <i class="fas fa-trash"></i>
             </button>
           </div>

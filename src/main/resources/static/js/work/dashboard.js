@@ -63,9 +63,10 @@ function renderActiveProjects(projects) {
 
   if (!projects.length) {
     container.html(`
-      <div class="text-center text-muted py-5 px-3">
-        <i class="fas fa-folder-open fa-2x mb-2 opacity-50"></i>
-        <p class="small mb-0">No active projects</p>
+      <div class="wk-empty">
+        <span class="wk-empty-icon"><i class="fas fa-folder-open" aria-hidden="true"></i></span>
+        <div class="wk-empty-title">No active projects</div>
+        <p class="wk-empty-text">Projects you own will show up here as soon as they start.</p>
       </div>
     `);
     return;
@@ -75,21 +76,18 @@ function renderActiveProjects(projects) {
     .slice(0, 5)
     .map(
       (project) => `
-      <a href="${window.APP.CONTEXT_PATH}/work/projects/${project.id}"
-         class="list-group-item list-group-item-action">
-        <div class="d-flex justify-content-between align-items-center gap-3">
-          <div class="min-w-0 flex-grow-1">
-            <h6 class="fw-semibold text-slate-900 text-truncate mb-1">${escapeHtml(project.name)}</h6>
-            <p class="text-muted text-truncate mb-2 small">${escapeHtml(project.description || "No description")}</p>
-            <div class="d-flex gap-2 align-items-center flex-wrap">
-              ${getStatusBadge(project.status)}
-              <small class="text-muted">
-                <i class="fas fa-calendar-alt me-1"></i>${formatDate(project.startDate)}
-              </small>
-            </div>
+      <a href="${window.APP.CONTEXT_PATH}/work/projects/${project.id}" class="wk-row">
+        <div class="wk-row-main">
+          <div class="wk-row-head">
+            <span class="wk-row-title">${escapeHtml(project.name)}</span>
           </div>
-          <i class="fas fa-chevron-right text-muted small flex-shrink-0"></i>
+          ${project.description ? `<p class="wk-row-desc">${escapeHtml(project.description)}</p>` : ""}
+          <div class="wk-row-meta">
+            ${getStatusBadge(project.status)}
+            <span class="wk-meta-item"><i class="fas fa-calendar" aria-hidden="true"></i>${formatDate(project.startDate)}</span>
+          </div>
         </div>
+        <i class="fas fa-chevron-right wk-text-muted" aria-hidden="true"></i>
       </a>
     `
     )
@@ -103,9 +101,10 @@ function renderAssignedTasks(tasks) {
 
   if (!tasks.length) {
     container.html(`
-      <div class="text-center text-muted py-5 px-3">
-        <i class="fas fa-tasks fa-2x mb-2 opacity-50"></i>
-        <p class="small mb-0">No assigned tasks</p>
+      <div class="wk-empty">
+        <span class="wk-empty-icon"><i class="fas fa-list-check" aria-hidden="true"></i></span>
+        <div class="wk-empty-title">No assigned tasks</div>
+        <p class="wk-empty-text">Tasks assigned to you will appear here.</p>
       </div>
     `);
     return;
@@ -115,22 +114,21 @@ function renderAssignedTasks(tasks) {
     .slice(0, 5)
     .map(
       (task) => `
-      <a href="${window.APP.CONTEXT_PATH}/work/tasks/${task.id}"
-         class="list-group-item list-group-item-action">
-        <div class="d-flex justify-content-between align-items-center gap-3">
-          <div class="min-w-0 flex-grow-1">
-            <h6 class="fw-semibold text-slate-900 text-truncate mb-2">${escapeHtml(task.title)}</h6>
-            <div class="d-flex gap-2 align-items-center flex-wrap">
-              ${getStatusBadge(task.status)}
-              ${
-                task.dueDate
-                  ? `<small class="text-muted"><i class="fas fa-clock me-1"></i>${formatDate(task.dueDate)}</small>`
-                  : ""
-              }
-            </div>
+      <a href="${window.APP.CONTEXT_PATH}/work/tasks/${task.id}" class="wk-row">
+        <div class="wk-row-main">
+          <div class="wk-row-head">
+            <span class="wk-row-title">${escapeHtml(task.title)}</span>
           </div>
-          <i class="fas fa-chevron-right text-muted small flex-shrink-0"></i>
+          <div class="wk-row-meta">
+            ${getStatusBadge(task.status)}
+            ${
+              task.dueDate
+                ? `<span class="wk-meta-item"><i class="fas fa-clock" aria-hidden="true"></i>${formatDate(task.dueDate)}</span>`
+                : ""
+            }
+          </div>
         </div>
+        <i class="fas fa-chevron-right wk-text-muted" aria-hidden="true"></i>
       </a>
     `
     )
@@ -145,9 +143,12 @@ function renderMyTickets(tickets) {
   if (!tickets.length) {
     tbody.html(`
       <tr>
-        <td colspan="5" class="text-center text-muted py-5">
-          <i class="fas fa-ticket-alt fa-2x mb-2 opacity-50 d-block"></i>
-          <span class="small">No assigned tickets</span>
+        <td colspan="5" class="is-flush">
+          <div class="wk-empty">
+            <span class="wk-empty-icon"><i class="fas fa-ticket" aria-hidden="true"></i></span>
+            <div class="wk-empty-title">No assigned tickets</div>
+            <p class="wk-empty-text">Tickets routed to you will show up here.</p>
+          </div>
         </td>
       </tr>
     `);
@@ -159,20 +160,15 @@ function renderMyTickets(tickets) {
     .map(
       (ticket) => `
       <tr>
-        <td class="ps-4"><span class="fw-bold text-slate-900 tabular-nums">#${escapeHtml(ticket.id)}</span></td>
+        <td class="is-num wk-mono">#${escapeHtml(ticket.id)}</td>
         <td>
-          <a href="${window.APP.CONTEXT_PATH}/work/tickets/${ticket.id}"
-             class="fw-semibold text-slate-900 text-decoration-none">
-            ${escapeHtml(ticket.title)}
-          </a>
+          <a href="${window.APP.CONTEXT_PATH}/work/tickets/${ticket.id}" class="wk-identity-title">${escapeHtml(ticket.title)}</a>
         </td>
         <td>${getStatusBadge(ticket.status)}</td>
-        <td class="text-muted small">${formatDate(ticket.startDate)}</td>
-        <td class="text-end pe-4">
-          <a href="${window.APP.CONTEXT_PATH}/work/tickets/${ticket.id}"
-             class="btn btn-sm btn-light rounded-pill px-3 fw-semibold text-slate-700"
-             title="View Ticket">
-            <i class="fas fa-eye me-1"></i> View
+        <td class="is-num">${formatDate(ticket.startDate)}</td>
+        <td class="is-actions">
+          <a href="${window.APP.CONTEXT_PATH}/work/tickets/${ticket.id}" class="wk-btn wk-btn-secondary" title="Open ticket">
+            Open <i class="fas fa-arrow-right"></i>
           </a>
         </td>
       </tr>
@@ -188,9 +184,10 @@ function renderUpcomingReminders(reminders) {
 
   if (!reminders || !reminders.length) {
     container.html(`
-      <div class="text-center text-muted py-5 px-3">
-        <i class="fas fa-bell-slash fa-2x mb-2 opacity-50"></i>
-        <p class="small mb-0">No upcoming deadlines</p>
+      <div class="wk-empty">
+        <span class="wk-empty-icon"><i class="fas fa-bell-slash" aria-hidden="true"></i></span>
+        <div class="wk-empty-title">Nothing due soon</div>
+        <p class="wk-empty-text">Deadlines and reminders for the coming days will appear here.</p>
       </div>
     `);
     return;
@@ -209,20 +206,17 @@ function renderUpcomingReminders(reminders) {
         : "No due date";
 
       return `
-        <a href="${window.APP.CONTEXT_PATH}/work/${resourceSegment}/${r.id}"
-           class="list-group-item list-group-item-action">
-          <div class="d-flex justify-content-between align-items-center gap-3">
-            <div class="min-w-0 flex-grow-1">
-              <h6 class="fw-semibold text-slate-900 text-truncate mb-2">${escapeHtml(r.title)}</h6>
-              <div class="d-flex gap-2 align-items-center flex-wrap">
-                ${getStatusBadge(r.status)}
-                <small class="text-muted">
-                  <i class="fas fa-clock me-1"></i>Due: ${dueLabel}
-                </small>
-              </div>
+        <a href="${window.APP.CONTEXT_PATH}/work/${resourceSegment}/${r.id}" class="wk-row">
+          <div class="wk-row-main">
+            <div class="wk-row-head">
+              <span class="wk-row-title">${escapeHtml(r.title)}</span>
             </div>
-            <i class="fas fa-chevron-right text-muted small flex-shrink-0"></i>
+            <div class="wk-row-meta">
+              ${getStatusBadge(r.status)}
+              <span class="wk-meta-item"><i class="fas fa-clock" aria-hidden="true"></i>${dueLabel}</span>
+            </div>
           </div>
+          <i class="fas fa-chevron-right wk-text-muted" aria-hidden="true"></i>
         </a>
       `;
     })

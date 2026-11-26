@@ -1,6 +1,7 @@
 package com.sellspark.SellsHRMS.greetings;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -132,6 +133,13 @@ class GreetingTemplateRendererTest {
                 () -> renderer.sanitizeAndValidate("<p>{{unknownName}}</p>"));
         assertThrows(IllegalArgumentException.class,
                 () -> renderer.sanitizeAndValidate("<p title=\"{{employeeName}}\">Hello</p>"));
+    }
+
+    @Test
+    void detectsUnresolvedTokensInEitherSubjectOrRenderedHtml() {
+        assertTrue(renderer.hasUnresolvedPlaceholders("Hello {{firstName}}", "<p>Hello</p>"));
+        assertTrue(renderer.hasUnresolvedPlaceholders("Hello", "<p>{{employeeName}}</p>"));
+        assertFalse(renderer.hasUnresolvedPlaceholders("Hello Aarav", "<p>Hello Aarav</p>"));
     }
 
     @Test

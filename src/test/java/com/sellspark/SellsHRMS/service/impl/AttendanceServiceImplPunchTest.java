@@ -139,7 +139,7 @@ class AttendanceServiceImplPunchTest {
         PunchRecordResponse response = service.punchIn(10L, request);
 
         assertEquals(55L, response.getPunchId());
-        assertEquals(NOW, response.getPunchIn().atZone(ZONE).toInstant());
+        assertEquals(NOW, response.getPunchIn().toInstant());
         assertTrue(response.getIsLate());
         verify(attendancePolicyService).validatePunchIn(employee, NOW);
         verify(summaryRepo).save(any(AttendanceSummary.class));
@@ -232,7 +232,7 @@ class AttendanceServiceImplPunchTest {
 
         PunchRecordResponse response = service.punchOut(10L, new PunchOutRequest());
 
-        assertEquals(punchOut, response.getPunchOut().atZone(ZONE).toInstant());
+        assertEquals(punchOut, response.getPunchOut().toInstant());
         assertEquals(LocalDate.of(2026, 11, 17), summary.getAttendanceDate());
         assertEquals(7.0, response.getWorkHours());
         assertEquals(AttendanceSummary.AttendanceStatus.HALF_DAY, summary.getStatus());

@@ -38,8 +38,6 @@
                     <link rel="stylesheet" href="${pageContext.request.contextPath}/css/${pageStyle}.css">
                 </c:if>
 
-
-
             </head>
 
             <body class="hrms-app">
@@ -166,10 +164,14 @@
                 <c:if test="${not empty pageScript}">
                     <script src="${pageContext.request.contextPath}/js/${pageScript}.js"></script>
                 </c:if>
+                 <c:if test="${not empty pageStyle}">
+                    <link rel="stylesheet" href="${pageContext.request.contextPath}/css/${pageStyle}.css">
+                </c:if>
+
 
 
                 <!-- for overriding the already existing styles -->
-                <!-- <link rel="stylesheet" href="${pageContext.request.contextPath}/css/design-system.css"> -->
+                // <!-- <link rel="stylesheet" href="${pageContext.request.contextPath}/css/design-system.css"> -->
                 <link rel="stylesheet" href="${pageContext.request.contextPath}/css/forms.css">
 
             </body>

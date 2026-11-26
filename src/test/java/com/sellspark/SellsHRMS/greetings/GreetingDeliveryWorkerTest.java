@@ -27,6 +27,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Pageable;
 
 import com.sellspark.SellsHRMS.entity.Employee;
+import com.sellspark.SellsHRMS.entity.Organisation;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateDefault;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateMode;
 import com.sellspark.SellsHRMS.repository.EmployeeRepository;
@@ -146,6 +147,19 @@ class GreetingDeliveryWorkerTest {
     }
 
     @Test
+    void recipientOutsideTheOccurrenceOrganisationIsFailedWithoutSending() {
+        stubEligibleDelivery();
+        when(deliveryService.claimForProcessing(ORG_ID, DELIVERY_ID, Duration.ofMinutes(5)))
+                .thenReturn(defaultClaim(1));
+
+        assertEquals(1, worker.processDeliveries());
+
+        verify(deliveryService).complete(ORG_ID, DELIVERY_ID, CLAIM_TOKEN,
+                DeliveryOutcome.DEFINITELY_NOT_SENT, "RECIPIENT_NOT_AVAILABLE");
+        verifyNoInteractions(templateDefaultRepository, templateRenderer, smtpSender);
+    }
+
+    @Test
     void definitelyNotSentResultSchedulesABoundedRetryWithBackoff() {
         stubEligibleDelivery();
         when(deliveryService.claimForProcessing(ORG_ID, DELIVERY_ID, Duration.ofMinutes(5)))
@@ -254,12 +268,26 @@ class GreetingDeliveryWorkerTest {
     }
 
     @Test
+    void missingSnapshottedDefaultIsFailedWithoutSending() {
+        stubEligibleDelivery();
+        when(deliveryService.claimForProcessing(ORG_ID, DELIVERY_ID, Duration.ofMinutes(5)))
+                .thenReturn(defaultClaim(1));
+        stubEmployee("aarav@example.com");
+
+        assertEquals(1, worker.processDeliveries());
+
+        verify(deliveryService).complete(ORG_ID, DELIVERY_ID, CLAIM_TOKEN,
+                DeliveryOutcome.DEFINITELY_NOT_SENT, "TEMPLATE_DEFAULT_MISSING");
+        verifyNoInteractions(templateRenderer, smtpSender);
+    }
+
+    @Test
     void customTemplateUsesOnlyTheSavedSnapshots() {
         stubEligibleDelivery();
         when(deliveryService.claimForProcessing(ORG_ID, DELIVERY_ID, Duration.ofMinutes(5)))
                 .thenReturn(new GreetingDeliveryClaimData(DELIVERY_ID, CLAIM_TOKEN, EMPLOYEE_ID,
                         GreetingTemplateMode.CUSTOM, "Saved {{employeeName}}", "<p>Saved {{organisationName}}</p>",
-                        null, null, "CHRISTMAS", "Sellspark", "Christmas", 1));
+                        null, null, "CHRISTMAS", "Sellspark", "Christmas", "hr@sellspark.test", "UTC", 1));
         stubEmployee("aarav@example.com");
         when(templateRenderer.render(anyString(), anyString(), anyMap()))
                 .thenReturn(new GreetingTemplateRenderer.RenderedGreeting("Rendered", "<p>Rendered</p>"));
@@ -294,6 +322,46 @@ class GreetingDeliveryWorkerTest {
         assertEquals("Sellspark", values.getValue().get("organisationName"));
         assertEquals("Christmas", values.getValue().get("occasionName"));
         assertEquals(String.valueOf(java.time.Year.now().getValue()), values.getValue().get("currentYear"));
+        assertEquals("aarav@example.com", values.getValue().get("employeeEmail"));
+        assertEquals("E-100", values.getValue().get("employeeCode"));
+    }
+
+    @Test
+    void renderingFailureIsPersistedAndNeverSentOrRetried() {
+        stubEligibleDelivery();
+        when(deliveryService.claimForProcessing(ORG_ID, DELIVERY_ID, Duration.ofMinutes(5)))
+                .thenReturn(defaultClaim(1));
+        stubEmployee("aarav@example.com");
+        stubDefaultTemplate(2);
+        when(templateRenderer.render(anyString(), anyString(), anyMap()))
+                .thenThrow(new IllegalArgumentException("Invalid template"));
+
+        assertEquals(1, worker.processDeliveries());
+
+        verify(deliveryService).complete(ORG_ID, DELIVERY_ID, CLAIM_TOKEN,
+                DeliveryOutcome.DEFINITELY_NOT_SENT, "TEMPLATE_RENDER_FAILED");
+        verify(deliveryService, never()).scheduleRetry(any(), any(), any(), any(), any());
+        verifyNoInteractions(smtpSender);
+    }
+
+    @Test
+    void unresolvedRenderedTokensArePersistedAndNeverSent() {
+        stubEligibleDelivery();
+        when(deliveryService.claimForProcessing(ORG_ID, DELIVERY_ID, Duration.ofMinutes(5)))
+                .thenReturn(defaultClaim(1));
+        stubEmployee("aarav@example.com");
+        stubDefaultTemplate(2);
+        when(templateRenderer.render(anyString(), anyString(), anyMap()))
+                .thenReturn(new GreetingTemplateRenderer.RenderedGreeting(
+                        "Hello {{employeeName}}", "<p>Hello</p>"));
+        when(templateRenderer.hasUnresolvedPlaceholders("Hello {{employeeName}}", "<p>Hello</p>"))
+                .thenReturn(true);
+
+        assertEquals(1, worker.processDeliveries());
+
+        verify(deliveryService).complete(ORG_ID, DELIVERY_ID, CLAIM_TOKEN,
+                DeliveryOutcome.DEFINITELY_NOT_SENT, "TEMPLATE_RENDER_FAILED");
+        verifyNoInteractions(smtpSender);
     }
 
     @Test
@@ -326,8 +394,15 @@ class GreetingDeliveryWorkerTest {
     }
 
     private void stubEmployee(String email) {
-        when(employeeRepository.findById(EMPLOYEE_ID)).thenReturn(Optional.of(Employee.builder()
+        when(employeeRepository.findWithGreetingDetailsByIdAndOrganisationId(EMPLOYEE_ID, ORG_ID))
+                .thenReturn(Optional.of(Employee.builder()
                 .id(EMPLOYEE_ID)
+                .organisation(Organisation.builder()
+                        .id(ORG_ID)
+                        .name("Sellspark")
+                        .contactEmail("hr@sellspark.test")
+                        .timeZone("UTC")
+                        .build())
                 .employeeCode("E-100")
                 .firstName("Aarav")
                 .lastName("Mehta")
@@ -349,6 +424,6 @@ class GreetingDeliveryWorkerTest {
     private GreetingDeliveryClaimData defaultClaim(int attemptCount) {
         return new GreetingDeliveryClaimData(DELIVERY_ID, CLAIM_TOKEN, EMPLOYEE_ID,
                 GreetingTemplateMode.DEFAULT, null, null, TEMPLATE_ID, 2,
-                "CHRISTMAS", "Sellspark", "Christmas", attemptCount);
+                "CHRISTMAS", "Sellspark", "Christmas", "hr@sellspark.test", "UTC", attemptCount);
     }
 }

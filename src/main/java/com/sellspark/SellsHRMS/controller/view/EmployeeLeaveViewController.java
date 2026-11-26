@@ -17,6 +17,7 @@ public class EmployeeLeaveViewController {
         model.addAttribute("pageTitle", "My Leaves");
         model.addAttribute("contentPage", "employee/leave");
         model.addAttribute("pageScript", "employee/leave");
+        model.addAttribute("pageStyle", "leave");
         return "layout/main-layout";
     }
 

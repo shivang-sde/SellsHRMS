@@ -37,6 +37,7 @@ import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -242,7 +243,7 @@ public class EmployeeServiceImpl implements EmployeeService {
     public EmployeeResponse updateStatus(Long id, String status) {
 
         Employee emp = employeeRepo.findByIdAndDeletedFalse(id)
-                .orElseThrow(() -> new RuntimeException("Employee not found"));
+                .orElseThrow(() -> new EmployeeNotFoundException(id));
 
         User user = userService.findByEmail(emp.getEmail());
 
@@ -250,6 +251,14 @@ public class EmployeeServiceImpl implements EmployeeService {
                 .filter(s -> s.name().equalsIgnoreCase(status))
                 .findFirst()
                 .orElseThrow(() -> new InvalidOperationException("Invalid employee status: " + status));
+
+        if (user != null) {
+            if (newStatus == EmployeeStatus.ACTIVE) {
+                userService.activateUser(user.getId());
+            } else {
+                userService.deactivateUser(user.getId());
+            }
+        }
 
         emp.setStatus(newStatus);
         employeeRepo.save(emp);
@@ -346,17 +355,34 @@ public class EmployeeServiceImpl implements EmployeeService {
     }
 
     private EmployeeResponse mapToResponse(Employee emp) {
-        User user = userService.findByEmail(emp.getEmail());
+        Optional<User> userOpt = userRepo.findByEmail(emp.getEmail());
+        User user = userOpt.orElseThrow(() -> new RuntimeException("User not found for employee " + emp.getEmail()));
         EmployeeResponse res = new EmployeeResponse();
 
         res.setId(emp.getId());
         res.setUserId(user.getId());
         res.setEmployeeCode(emp.getEmployeeCode());
         res.setFullName(emp.getFirstName() + " " + emp.getLastName());
+        res.setFirstName(emp.getFirstName());
+        res.setLastName(emp.getLastName());
         res.setEmail(emp.getEmail());
+        res.setPersonalEmail(emp.getPersonalEmail());
         res.setPhone(emp.getPhone());
+        res.setAlternatePhone(emp.getAlternatePhone());
         res.setPhotoUrl(emp.getPhotoUrl());
+        res.setFatherName(emp.getFatherName());
+        res.setNationality(emp.getNationality());
+        res.setMaritalStatus(emp.getMaritalStatus());
+        res.setReferenceName(emp.getReferenceName());
+        res.setReferencePhone(emp.getReferencePhone());
 
+        res.setAadharNumber(emp.getAadharNumber());
+        res.setPanNumber(emp.getPanNumber());
+        res.setUanNumber(emp.getUanNumber());
+
+        if (emp.getGender() != null) {
+            res.setGender(emp.getGender().name());
+        }
         if (emp.getStatus() != null) {
             res.setStatus(emp.getStatus().name());
         }
@@ -365,6 +391,10 @@ public class EmployeeServiceImpl implements EmployeeService {
         }
         if (emp.getDateOfJoining() != null) {
             res.setDoj(emp.getDateOfJoining());
+            res.setDateOfJoining(emp.getDateOfJoining());
+        }
+        if (emp.getDateOfExit() != null) {
+            res.setDateOfExit(emp.getDateOfExit());
         }
         if (emp.getEmploymentType() != null) {
             res.setEmploymentType(emp.getEmploymentType().name());
@@ -374,14 +404,32 @@ public class EmployeeServiceImpl implements EmployeeService {
             res.setOrganisation(emp.getOrganisation().getName());
         }
 
-        if (emp.getDepartment() != null)
+        if (emp.getDepartment() != null) {
             res.setDepartment(emp.getDepartment().getName());
+            res.setDepartmentId(emp.getDepartment().getId());
+        }
 
-        if (emp.getDesignation() != null)
+        if (emp.getDesignation() != null) {
             res.setDesignation(emp.getDesignation().getTitle());
+            res.setDesignationId(emp.getDesignation().getId());
 
-        if (emp.getDesignation().getRole() != null) {
-            res.setRole(emp.getDesignation().getRole().getName());
+            if (emp.getDesignation().getRole() != null) {
+                res.setRole(emp.getDesignation().getRole().getName());
+            }
+        }
+
+        if (emp.getReportingTo() != null) {
+            res.setReportingToId(emp.getReportingTo().getId());
+            res.setReportingToName(emp.getReportingTo().getFirstName() + " "
+                    + emp.getReportingTo().getLastName() + " ( " + emp.getReportingTo().getEmployeeCode() + " )");
+        }
+
+        if (emp.getLocalAddress() != null) {
+            res.setLocalAddress(mapAddressToDTO(emp.getLocalAddress()));
+        }
+
+        if (emp.getPermanentAddress() != null) {
+            res.setPermanentAddress(mapAddressToDTO(emp.getPermanentAddress()));
         }
 
         return res;
@@ -442,10 +490,10 @@ public class EmployeeServiceImpl implements EmployeeService {
         if (emp.getDesignation() != null) {
             res.setDesignation(emp.getDesignation().getTitle());
             res.setDesignationId(emp.getDesignation().getId());
-        }
 
-        if (emp.getDesignation().getRole() != null)
-            res.setRole(emp.getDesignation().getRole().getName());
+            if (emp.getDesignation().getRole() != null)
+                res.setRole(emp.getDesignation().getRole().getName());
+        }
 
         res.setOrganisation(emp.getOrganisation().getName());
 

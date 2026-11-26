@@ -6,7 +6,6 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -78,30 +77,34 @@ public class GreetingDeliveryService {
             throw new IllegalStateException("No greeting template is configured for this occasion");
         }
 
-        String organisationName = occurrence.getOrganisation().getName() == null
-                ? ""
-                : occurrence.getOrganisation().getName();
+        Long organisationId = occurrence.getOrganisation().getId();
         String occasionName = occurrence.getOccasion().getOccasionName();
-        String currentYear = String.valueOf(occurrence.getOccurrenceYear());
 
         List<GreetingDeliveryPreparation.RenderedGreeting> renderedGreetings = new ArrayList<>();
+        List<PreparedRecipient> preparedRecipients = new ArrayList<>();
         for (GreetingRecipientResolution.Recipient recipient : resolution.recipients()) {
+            Employee employee = requireEmployee(recipient.employeeId(), organisationId);
             GreetingTemplateRenderer.RenderedGreeting greeting = templateRenderer.render(
                     template.subject(),
                     template.htmlBody(),
-                    Map.of(
-                            "employeeName", recipient.employeeName(),
-                            "organisationName", organisationName,
-                            "occasionName", occasionName,
-                            "currentYear", currentYear));
+                    GreetingTemplateContext.forEmployee(
+                            employee,
+                            organisationId,
+                            occurrence.getOrganisation().getName(),
+                            occurrence.getOrganisation().getContactEmail(),
+                            occurrence.getOrganisation().getTimeZone(),
+                            occasionName,
+                            null));
             renderedGreetings.add(new GreetingDeliveryPreparation.RenderedGreeting(
                     recipient.employeeId(), greeting.subject(), greeting.htmlBody()));
+            preparedRecipients.add(new PreparedRecipient(recipient, employee));
         }
 
         int createdCount = 0;
         int existingCount = 0;
-        for (GreetingRecipientResolution.Recipient recipient : resolution.recipients()) {
-            Employee employee = requireEmployee(recipient.employeeId());
+        for (PreparedRecipient prepared : preparedRecipients) {
+            GreetingRecipientResolution.Recipient recipient = prepared.recipient();
+            Employee employee = prepared.employee();
             GreetingDelivery delivery = newDelivery(occurrence, employee, GreetingDeliveryStatus.PENDING, null);
             applyTemplateSnapshot(delivery, template);
             if (createIfAbsent(delivery)) {
@@ -114,7 +117,7 @@ public class GreetingDeliveryService {
         int skippedCreatedCount = 0;
         int skippedExistingCount = 0;
         for (GreetingRecipientResolution.SkippedRecipient skipped : resolution.skipped()) {
-            Employee employee = requireEmployee(skipped.employeeId());
+            Employee employee = requireEmployee(skipped.employeeId(), organisationId);
             String failureCode = skipped.reason() == GreetingRecipientResolution.SkipReason.MISSING_EMAIL
                     ? MISSING_EMAIL_FAILURE_CODE
                     : INVALID_EMAIL_FAILURE_CODE;
@@ -221,6 +224,8 @@ public class GreetingDeliveryService {
                 delivery.getOccurrence().getOccasion().getOccasionKey(),
                 delivery.getOrganisation().getName(),
                 delivery.getOccurrence().getOccasion().getOccasionName(),
+                delivery.getOrganisation().getContactEmail(),
+                delivery.getOrganisation().getTimeZone(),
                 delivery.getAttemptCount());
     }
 
@@ -356,9 +361,10 @@ public class GreetingDeliveryService {
         }
     }
 
-    private Employee requireEmployee(Long employeeId) {
-        return employeeRepository.findById(employeeId)
-                .orElseThrow(() -> new IllegalStateException("Resolved greeting recipient no longer exists"));
+    private Employee requireEmployee(Long employeeId, Long organisationId) {
+        return employeeRepository.findWithGreetingDetailsByIdAndOrganisationId(employeeId, organisationId)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Resolved greeting recipient no longer belongs to the occurrence organisation"));
     }
 
     private static GreetingDelivery newDelivery(GreetingOccurrence occurrence, Employee employee,
@@ -408,7 +414,11 @@ public class GreetingDeliveryService {
     public record GreetingDeliveryClaimData(Long deliveryId, String claimToken, Long employeeId,
             GreetingTemplateMode templateMode, String customSubjectSnapshot, String customHtmlSnapshot,
             Long templateDefaultId, Integer templateDefaultVersion, String occasionKey,
-            String organisationName, String occasionName, Integer attemptCount) {
+            String organisationName, String occasionName, String organisationEmail, String organisationTimeZone,
+            Integer attemptCount) {
+    }
+
+    private record PreparedRecipient(GreetingRecipientResolution.Recipient recipient, Employee employee) {
     }
 
     public enum DeliveryOutcome {

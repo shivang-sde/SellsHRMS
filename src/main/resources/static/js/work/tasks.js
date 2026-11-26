@@ -97,9 +97,15 @@ function renderSelfTasks(tasks) {
   if (!tasks || !tasks.length) {
     tbody.html(`
       <tr>
-        <td colspan="5" class="text-center text-muted py-5">
-          <i class="fas fa-tasks fa-2x mb-2 opacity-50 d-block"></i>
-          <span class="small">No personal tasks found</span>
+        <td colspan="5" class="is-flush">
+          <div class="wk-empty">
+            <span class="wk-empty-icon"><i class="fas fa-list-check" aria-hidden="true"></i></span>
+            <div class="wk-empty-title">Nothing on your list</div>
+            <p class="wk-empty-text">Add a task or a dated reminder and it will show up here.</p>
+            <button type="button" class="wk-btn wk-btn-secondary" onclick="openSelfTaskModal()">
+              <i class="fas fa-plus"></i> Add your first task
+            </button>
+          </div>
         </td>
       </tr>
     `);
@@ -107,41 +113,39 @@ function renderSelfTasks(tasks) {
   }
 
   const html = tasks
-    .map(
-      (task) => `
+    .map((task) => {
+      const isReminder = task.status === "REMINDER";
+      return `
       <tr>
-        <td class="ps-4">
-          <div class="fw-semibold text-slate-900">${escapeHtml(task.title)}</div>
-          ${
-            task.description
-              ? `<div class="small text-muted text-truncate" style="max-width: 360px;">${escapeHtml(
-                  task.description
-                )}</div>`
-              : ""
-          }
+        <td>
+          <div class="wk-identity">
+            <span class="wk-identity-icon"><i class="fas ${isReminder ? "fa-bell" : "fa-list-check"}" aria-hidden="true"></i></span>
+            <div class="wk-identity-main">
+              <span class="wk-identity-title">${escapeHtml(task.title)}</span>
+              ${task.description ? `<div class="wk-identity-sub">${escapeHtml(task.description)}</div>` : ""}
+            </div>
+          </div>
         </td>
         <td>${getStatusBadge(task.status)}</td>
-        <td class="text-muted small tabular-nums">
-          ${
-            task.reminderAt
-              ? `<i class="fas fa-bell text-warning me-1"></i>${formatDateTime(task.reminderAt)}`
-              : '<span class="text-muted">-</span>'
-          }
-        </td>
-        <td class="text-muted small tabular-nums">${formatDate(task.createdAt)}</td>
-        <td class="pe-4 text-end">
-          <div class="btn-group btn-group-sm">
-            <button type="button" class="btn btn-light text-warning" onclick="editSelfTask(${task.id})" title="Edit Task">
-              <i class="fas fa-edit"></i>
+        <td class="is-num">${
+          task.reminderAt
+            ? `<span class="wk-meta-item"><i class="fas fa-bell" aria-hidden="true"></i>${formatDateTime(task.reminderAt)}</span>`
+            : '<span class="wk-text-muted">—</span>'
+        }</td>
+        <td class="is-num">${formatDate(task.createdAt)}</td>
+        <td class="is-actions">
+          <div class="wk-table-actions">
+            <button type="button" class="wk-icon-btn is-primary" onclick="editSelfTask(${task.id})" title="Edit task" aria-label="Edit ${escapeHtml(task.title)}">
+              <i class="fas fa-pen"></i>
             </button>
-            <button type="button" class="btn btn-light text-danger" onclick="deleteSelfTask(${task.id})" title="Delete Task">
+            <button type="button" class="wk-icon-btn is-danger" onclick="deleteSelfTask(${task.id})" title="Delete task" aria-label="Delete ${escapeHtml(task.title)}">
               <i class="fas fa-trash"></i>
             </button>
           </div>
         </td>
       </tr>
-    `
-    )
+    `;
+    })
     .join("");
 
   tbody.html(html);
@@ -323,19 +327,20 @@ function renderExistingAttachments(attachments) {
   container.empty();
 
   if (!attachments.length) {
-    container.html('<p class="text-muted small mb-0">No attachments yet.</p>');
+    container.html('<p class="form-text mb-0">No attachments yet.</p>');
     return;
   }
 
   const html = attachments
     .map(
       (a) => `
-      <div class="attachment-item d-flex justify-content-between align-items-center border rounded-3 p-2 mb-2 bg-slate-50">
-        <a href="${resolveAttachmentHref(a.fileUrl)}" target="_blank" rel="noopener noreferrer" class="small fw-semibold text-decoration-none text-truncate">
-          <i class="fas fa-paperclip me-2 text-primary"></i>${escapeHtml(a.fileName)}
-        </a>
-        <button type="button" class="btn btn-sm btn-light text-danger" onclick="removeAttachment(${a.id})" title="Remove Attachment">
-          <i class="fas fa-times"></i>
+      <div class="attachment-item wk-file">
+        <span class="wk-file-icon"><i class="fas fa-paperclip" aria-hidden="true"></i></span>
+        <div class="wk-file-main">
+          <a href="${resolveAttachmentHref(a.fileUrl)}" target="_blank" rel="noopener noreferrer" class="wk-file-name">${escapeHtml(a.fileName)}</a>
+        </div>
+        <button type="button" class="wk-icon-btn is-danger" onclick="removeAttachment(${a.id})" title="Remove attachment" aria-label="Remove ${escapeHtml(a.fileName)}">
+          <i class="fas fa-xmark"></i>
         </button>
       </div>
     `
@@ -381,9 +386,9 @@ function addAttachmentRow() {
       <input type="file" class="form-control" name="attachments">
       <input type="text" class="form-control" name="attachmentDescriptions"
              placeholder="Add note or description (optional)">
-      <button type="button" class="btn btn-sm btn-light text-danger"
-              onclick="$(this).closest('.attachment-row').remove()" title="Remove Row">
-        <i class="fas fa-times"></i>
+      <button type="button" class="wk-icon-btn is-danger flex-shrink-0"
+              onclick="$(this).closest('.attachment-row').remove()" title="Remove row" aria-label="Remove attachment row">
+        <i class="fas fa-xmark"></i>
       </button>
     </div>
   `);
@@ -490,9 +495,12 @@ function renderSubordinateTasks(tasks) {
   if (!tasks || !tasks.length) {
     tbody.html(`
       <tr>
-        <td colspan="7" class="text-center text-muted py-5">
-          <i class="fas fa-clipboard-list fa-2x mb-2 opacity-50 d-block"></i>
-          <span class="small">No subordinate tasks found</span>
+        <td colspan="7" class="is-flush">
+          <div class="wk-empty">
+            <span class="wk-empty-icon"><i class="fas fa-users" aria-hidden="true"></i></span>
+            <div class="wk-empty-title">No team tasks in this window</div>
+            <p class="wk-empty-text">Try widening the date range, or clear the status and employee filters.</p>
+          </div>
         </td>
       </tr>
     `);
@@ -503,51 +511,51 @@ function renderSubordinateTasks(tasks) {
     .map((task) => {
       const employeeName =
         task.createdByName || task.assigneeName || task.reporterName || "Unknown";
+      const initials = String(employeeName)
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part.charAt(0))
+        .join("")
+        .toUpperCase();
 
-      const typeLabel = task.isSelfTask
-        ? '<span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25">Self Task</span>'
+      const typeChip = task.isSelfTask
+        ? '<span class="wk-chip wk-chip--muted">Self task</span>'
         : task.projectName
-        ? `<span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25">${escapeHtml(
-            task.projectName
-          )}</span>`
-        : '<span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25">General</span>';
-
-      const desc = task.description || "";
-      const shortDesc = `${desc.substring(0, 80)}${desc.length > 80 ? "..." : ""}`;
+        ? `<span class="wk-chip wk-chip--open" title="${escapeHtml(task.projectName)}">${escapeHtml(task.projectName)}</span>`
+        : '<span class="wk-chip wk-chip--muted">General</span>';
 
       return `
         <tr>
-          <td class="ps-4">
-            <div class="fw-semibold text-slate-900">${escapeHtml(task.title)}</div>
-            ${
-              shortDesc
-                ? `<small class="text-muted text-truncate d-block" style="max-width:300px;">${escapeHtml(
-                    shortDesc
-                  )}</small>`
-                : ""
-            }
-          </td>
-          <td class="text-slate-700 small">
-            <div class="d-flex align-items-center">
-              <i class="fas fa-user-circle text-muted me-2"></i>
-              <span>${escapeHtml(employeeName)}</span>
+          <td>
+            <div class="wk-identity">
+              <span class="wk-identity-icon"><i class="fas fa-list-check" aria-hidden="true"></i></span>
+              <div class="wk-identity-main">
+                <span class="wk-identity-title">${escapeHtml(task.title)}</span>
+                ${task.description ? `<div class="wk-identity-sub">${escapeHtml(task.description)}</div>` : ""}
+              </div>
             </div>
           </td>
-          <td>${getStatusBadge(task.status)}</td>
-          <td>${typeLabel}</td>
-          <td class="text-muted small tabular-nums">
-            ${
-              task.reminderAt
-                ? formatDateTime(task.reminderAt)
-                : '<span class="text-muted">-</span>'
-            }
+          <td>
+            <span class="wk-person">
+              <span class="wk-avatar">${escapeHtml(initials || "?")}</span>
+              <span class="wk-person-name">${escapeHtml(employeeName)}</span>
+            </span>
           </td>
-          <td class="text-muted small tabular-nums">${formatDate(task.createdAt)}</td>
-          <td class="pe-4 text-end">
-            <button type="button" class="btn btn-sm btn-light text-primary" onclick="viewSubordinateTaskDetail(${task.id})"
-                    title="View Details">
-              <i class="fas fa-eye"></i>
-            </button>
+          <td>${getStatusBadge(task.status)}</td>
+          <td>${typeChip}</td>
+          <td class="is-num">${
+            task.reminderAt
+              ? `<span class="wk-meta-item"><i class="fas fa-bell" aria-hidden="true"></i>${formatDateTime(task.reminderAt)}</span>`
+              : '<span class="wk-text-muted">—</span>'
+          }</td>
+          <td class="is-num">${formatDate(task.createdAt)}</td>
+          <td class="is-actions">
+            <div class="wk-table-actions">
+              <button type="button" class="wk-icon-btn is-primary" onclick="viewSubordinateTaskDetail(${task.id})" title="View details" aria-label="View ${escapeHtml(task.title)}">
+                <i class="fas fa-eye"></i>
+              </button>
+            </div>
           </td>
         </tr>
       `;
@@ -611,110 +619,95 @@ async function viewSubordinateTaskDetail(taskId) {
 }
 
 function buildSubTaskDetailHtml(task) {
+  const people = [
+    ["Created by", task.createdByName],
+    ["Reporter", task.reporterName],
+    ["Assignee", task.assigneeName],
+  ];
+
   return `
-    <div class="row g-4">
-      <div class="col-md-6">
-        <div class="border rounded-3 p-3 bg-white h-100">
-          <h6 class="text-muted small text-uppercase fw-bold mb-2">
-            <i class="fas fa-info-circle me-1"></i> Status &amp; Type
-          </h6>
-          <div class="mb-2">${getStatusBadge(task.status)}</div>
-          <div class="d-flex flex-wrap gap-1">
-            ${
-              task.isSelfTask
-                ? '<span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25">Self Task</span>'
-                : ""
-            }
-            ${
-              task.projectName
-                ? `<span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25">${escapeHtml(
-                    task.projectName
-                  )}</span>`
-                : ""
-            }
-            ${
-              task.ticketTitle
-                ? `<span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25">Ticket: ${escapeHtml(
-                    task.ticketTitle
-                  )}</span>`
-                : ""
-            }
-          </div>
-        </div>
+    <div class="wk-detail-summary">
+      <div class="wk-summary-box">
+        <span class="wk-summary-label">Status</span>
+        ${getStatusBadge(task.status)}
       </div>
-
-      <div class="col-md-6">
-        <div class="border rounded-3 p-3 bg-white h-100">
-          <h6 class="text-muted small text-uppercase fw-bold mb-2">
-            <i class="fas fa-users me-1"></i> People
-          </h6>
-          <div class="d-flex flex-column gap-1 small">
-            <div><strong>Created By:</strong> ${escapeHtml(task.createdByName || "N/A")}</div>
-            <div><strong>Reporter:</strong> ${escapeHtml(task.reporterName || "N/A")}</div>
-            <div><strong>Assignee:</strong> ${escapeHtml(task.assigneeName || "Unassigned")}</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="col-12">
-        <h6 class="text-muted small text-uppercase fw-bold mb-2">
-          <i class="fas fa-align-left me-1"></i> Description
-        </h6>
-        <div class="border rounded-3 p-3 bg-white small" style="min-height: 60px;">
+      <div class="wk-summary-box">
+        <span class="wk-summary-label">Context</span>
+        <div class="wk-chip-row">
+          ${task.isSelfTask ? '<span class="wk-chip wk-chip--muted">Self task</span>' : ""}
           ${
-            task.description
-              ? escapeHtml(task.description)
-              : '<em class="text-muted">No description provided</em>'
+            task.projectName
+              ? `<span class="wk-chip wk-chip--open">${escapeHtml(task.projectName)}</span>`
+              : ""
+          }
+          ${
+            task.ticketTitle
+              ? `<span class="wk-chip wk-chip--warning">Ticket: ${escapeHtml(task.ticketTitle)}</span>`
+              : ""
+          }
+          ${
+            !task.isSelfTask && !task.projectName && !task.ticketTitle
+              ? '<span class="wk-chip wk-chip--muted">General</span>'
+              : ""
           }
         </div>
       </div>
+    </div>
 
-      <div class="col-md-4">
-        <div class="small">
-          <strong><i class="fas fa-calendar-plus me-1"></i> Created:</strong><br>
-          <span class="tabular-nums">${formatDateTime(task.createdAt)}</span>
+    <div class="wk-form-section">
+      <div class="wk-form-section-title"><i class="fas fa-align-left" aria-hidden="true"></i> Description</div>
+      <div class="wk-prose">${
+        task.description ? escapeHtml(task.description) : '<span class="wk-text-muted">No description provided.</span>'
+      }</div>
+    </div>
+
+    <div class="wk-form-section">
+      <div class="wk-form-section-title"><i class="fas fa-users" aria-hidden="true"></i> People</div>
+      <dl class="wk-facts wk-facts--3">
+        ${people
+          .map(
+            ([label, value]) => `
+          <div class="wk-fact">
+            <dt>${label}</dt>
+            <dd>${escapeHtml(value || "—")}</dd>
+          </div>`,
+          )
+          .join("")}
+      </dl>
+    </div>
+
+    <div class="wk-form-section">
+      <div class="wk-form-section-title"><i class="fas fa-clock" aria-hidden="true"></i> Timeline</div>
+      <dl class="wk-facts wk-facts--3">
+        <div class="wk-fact">
+          <dt>Created</dt>
+          <dd>${formatDateTime(task.createdAt)}</dd>
+        </div>
+        <div class="wk-fact">
+          <dt>Updated</dt>
+          <dd>${task.updatedAt ? formatDateTime(task.updatedAt) : "—"}</dd>
+        </div>
+        <div class="wk-fact">
+          <dt>Reminder</dt>
+          <dd>${task.reminderAt ? formatDateTime(task.reminderAt) : "—"}</dd>
+        </div>
+      </dl>
+    </div>
+
+    <div class="wk-form-section">
+      <div class="wk-form-section-title"><i class="fas fa-paperclip" aria-hidden="true"></i> Attachments</div>
+      <div id="subTaskAttachmentsList">
+        <div class="text-center py-2">
+          <div class="spinner-border spinner-border-sm" role="status"></div>
         </div>
       </div>
-      <div class="col-md-4">
-        <div class="small">
-          <strong><i class="fas fa-calendar-check me-1"></i> Updated:</strong><br>
-          <span class="tabular-nums">${
-            task.updatedAt ? formatDateTime(task.updatedAt) : '<span class="text-muted">—</span>'
-          }</span>
-        </div>
-      </div>
-      ${
-        task.reminderAt
-          ? `
-        <div class="col-md-4">
-          <div class="small">
-            <strong><i class="fas fa-bell me-1"></i> Reminder:</strong><br>
-            <span class="tabular-nums">${formatDateTime(task.reminderAt)}</span>
-          </div>
-        </div>
-      `
-          : ""
-      }
+    </div>
 
-      <div class="col-12">
-        <h6 class="text-muted small text-uppercase fw-bold mb-2">
-          <i class="fas fa-paperclip me-1"></i> Attachments
-        </h6>
-        <div id="subTaskAttachmentsList">
-          <div class="text-center py-2">
-            <div class="spinner-border spinner-border-sm text-primary"></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="col-12">
-        <h6 class="text-muted small text-uppercase fw-bold mb-2">
-          <i class="fas fa-history me-1"></i> Activity Log
-        </h6>
-        <div id="subTaskActivityLog" class="border rounded-3 p-3 bg-white" style="max-height: 200px; overflow-y: auto;">
-          <div class="text-center py-2">
-            <div class="spinner-border spinner-border-sm text-primary"></div>
-          </div>
+    <div class="wk-form-section">
+      <div class="wk-form-section-title"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i> Activity log</div>
+      <div id="subTaskActivityLog" style="max-height: 220px; overflow-y: auto;">
+        <div class="text-center py-2">
+          <div class="spinner-border spinner-border-sm" role="status"></div>
         </div>
       </div>
     </div>
@@ -732,23 +725,13 @@ function renderSubTaskAttachments(attachments) {
   const html = attachments
     .map(
       (a) => `
-      <div class="d-flex align-items-center gap-2 mb-2 p-2 border rounded-3 bg-white">
-        <i class="fas fa-file text-muted"></i>
-        <div class="flex-grow-1 small min-w-0">
-          <a href="${resolveAttachmentHref(a.fileUrl)}" target="_blank" rel="noopener noreferrer" class="fw-semibold text-decoration-none">
-            ${escapeHtml(a.fileName)}
-          </a>
-          ${
-            a.description
-              ? `<div class="text-muted">${escapeHtml(a.description)}</div>`
-              : ""
-          }
+      <div class="wk-file">
+        <span class="wk-file-icon"><i class="fas fa-file" aria-hidden="true"></i></span>
+        <div class="wk-file-main">
+          <a href="${resolveAttachmentHref(a.fileUrl)}" target="_blank" rel="noopener noreferrer" class="wk-file-name">${escapeHtml(a.fileName)}</a>
+          ${a.description ? `<div class="wk-file-desc">${escapeHtml(a.description)}</div>` : ""}
+          <div class="wk-file-meta">${a.fileSizeKB ? `${Math.round(a.fileSizeKB)} KB` : "Attachment"}</div>
         </div>
-        ${
-          a.fileSizeKB
-            ? `<span class="text-muted small tabular-nums">${Math.round(a.fileSizeKB)} KB</span>`
-            : ""
-        }
       </div>
     `
     )
@@ -779,30 +762,22 @@ function renderSubTaskActivities(activities) {
   const html = activities
     .map(
       (a) => `
-      <div class="d-flex gap-2 mb-2 small">
-        <div class="flex-shrink-0">
-          <i class="fas fa-${icons[a.activityType] || "circle"} text-primary mt-1"></i>
-        </div>
-        <div class="flex-grow-1">
-          <strong class="text-slate-900">${escapeHtml(a.employeeName || "System")}</strong>
-          <span class="text-muted ms-1">${escapeHtml(
-            (a.activityType || "").replace(/_/g, " ")
-          )}</span>
-          ${
-            a.oldValue && a.newValue
-              ? `<span class="text-muted">: ${escapeHtml(a.oldValue)} → ${escapeHtml(
-                  a.newValue
-                )}</span>`
-              : !a.oldValue && a.newValue
-              ? `<span class="text-muted">: ${escapeHtml(a.newValue)}</span>`
-              : ""
-          }
-          <div class="text-muted" style="font-size: 0.75rem;">${formatDateTime(a.createdAt)}</div>
-        </div>
+      <div class="wk-timeline-item">
+        <div class="wk-timeline-title">${escapeHtml(a.employeeName || "System")} · ${escapeHtml(
+          (a.activityType || "").replace(/_/g, " ").toLowerCase()
+        )}</div>
+        ${
+          a.oldValue && a.newValue
+            ? `<div class="wk-timeline-text">${escapeHtml(a.oldValue)} → ${escapeHtml(a.newValue)}</div>`
+            : a.newValue
+            ? `<div class="wk-timeline-text">${escapeHtml(a.newValue)}</div>`
+            : ""
+        }
+        <div class="wk-timeline-time">${formatDateTime(a.createdAt)}</div>
       </div>
     `
     )
     .join("");
 
-  container.html(html);
+  container.html(`<ul class="wk-timeline">${html}</ul>`);
 }

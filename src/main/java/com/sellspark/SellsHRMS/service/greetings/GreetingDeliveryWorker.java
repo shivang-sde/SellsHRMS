@@ -1,10 +1,8 @@
 package com.sellspark.SellsHRMS.service.greetings;
 
 import java.time.LocalDateTime;
-import java.time.Year;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Map;
 
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -18,6 +16,7 @@ import com.sellspark.SellsHRMS.repository.EmployeeRepository;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingDeliveryRepository;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingOccurrenceRepository;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingTemplateDefaultRepository;
+import com.sellspark.SellsHRMS.service.greetings.GreetingSmtpSender.SmtpSendResult;
 
 import jakarta.mail.internet.AddressException;
 import jakarta.mail.internet.InternetAddress;
@@ -137,8 +136,12 @@ public class GreetingDeliveryWorker {
         Integer attemptCount = claim.attemptCount();
 
         // Step 2: Revalidate current employee email outside any DB transaction
-        Employee employee = employeeRepository.findById(employeeId)
-                .orElseThrow(() -> new IllegalStateException("Employee no longer exists: " + employeeId));
+        Employee employee = employeeRepository.findWithGreetingDetailsByIdAndOrganisationId(employeeId, organisationId)
+                .orElse(null);
+        if (employee == null) {
+            failPermanently(organisationId, deliveryId, claimToken, "RECIPIENT_NOT_AVAILABLE");
+            return true;
+        }
         String email = normalizeEmail(employee.getEmail());
         if (email == null || !isValidEmail(email)) {
             String code = email == null ? "MISSING_EMAIL" : "INVALID_EMAIL";
@@ -154,10 +157,12 @@ public class GreetingDeliveryWorker {
             htmlBody = claim.customHtmlSnapshot();
         } else {
             var template = templateDefaultRepository.findByIdAndOccasionKey(
-                    claim.templateDefaultId(), claim.occasionKey())
-                    .orElseThrow(() -> new IllegalStateException(
-                            "Default template not found: " + claim.templateDefaultId()));
-            if (!template.getVersion().equals(claim.templateDefaultVersion())) {
+                    claim.templateDefaultId(), claim.occasionKey()).orElse(null);
+            if (template == null) {
+                failPermanently(organisationId, deliveryId, claimToken, "TEMPLATE_DEFAULT_MISSING");
+                return true;
+            }
+            if (!java.util.Objects.equals(template.getVersion(), claim.templateDefaultVersion())) {
                 completeDefinitelyNotSent(organisationId, deliveryId, claimToken, attemptCount,
                         "TEMPLATE_VERSION_MISMATCH");
                 return true;
@@ -167,18 +172,14 @@ public class GreetingDeliveryWorker {
         }
 
         String employeeName = employeeName(employee);
-        String organisationName = claim.organisationName() == null ? "" : claim.organisationName();
-        String occasionName = claim.occasionName();
-        String currentYear = String.valueOf(Year.now().getValue());
-
-        var rendered = templateRenderer.render(subject, htmlBody, Map.of(
-                "employeeName", employeeName,
-                "organisationName", organisationName,
-                "occasionName", occasionName,
-                "currentYear", currentYear));
+        var rendered = renderForDelivery(claim, employee, organisationId, deliveryId, claimToken, subject, htmlBody);
+        if (rendered == null) {
+            return true;
+        }
+    
 
         // Step 4: Send via tenant SMTP only (no platform fallback)
-        var result = smtpSender.send(organisationId, email, employeeName,
+        SmtpSendResult result = smtpSender.send(organisationId, email, employeeName,
                 rendered.subject(), rendered.htmlBody());
 
         // Step 5: Complete based on classified outcome (separate transaction)
@@ -201,6 +202,41 @@ public class GreetingDeliveryWorker {
             }
         }
         return true;
+    }
+
+    private GreetingTemplateRenderer.RenderedGreeting renderForDelivery(
+            GreetingDeliveryService.GreetingDeliveryClaimData claim,
+            Employee employee,
+            Long organisationId,
+            Long deliveryId,
+            String claimToken,
+            String subject,
+            String htmlBody) {
+        try {
+            var rendered = templateRenderer.render(
+                    subject,
+                    htmlBody,
+                    GreetingTemplateContext.forEmployee(
+                            employee,
+                            organisationId,
+                            claim.organisationName(),
+                            claim.organisationEmail(),
+                            claim.organisationTimeZone(),
+                            claim.occasionName(),
+                            null));
+            if (templateRenderer.hasUnresolvedPlaceholders(rendered.subject(), rendered.htmlBody())) {
+                throw new IllegalStateException("Rendered greeting still contains unresolved placeholders");
+            }
+            return rendered;
+        } catch (RuntimeException exception) {
+            log.error("Greeting delivery {} could not be rendered", deliveryId, exception);
+            if (!deliveryService.complete(organisationId, deliveryId, claimToken,
+                    GreetingDeliveryService.DeliveryOutcome.DEFINITELY_NOT_SENT, "TEMPLATE_RENDER_FAILED")) {
+                log.warn("Greeting delivery {} render failure was not persisted because its claim token no longer owns the row",
+                        deliveryId);
+            }
+            return null;
+        }
     }
 
     private void completeDefinitelyNotSent(Long organisationId, Long deliveryId, String claimToken,
@@ -265,6 +301,14 @@ public class GreetingDeliveryWorker {
 
     private java.util.Set<GreetingOccurrenceStatus> sendableOccurrenceStatuses() {
         return java.util.EnumSet.of(GreetingOccurrenceStatus.PENDING, GreetingOccurrenceStatus.PROCESSING);
+    }
+    
+     private void  failPermanently(Long organisationId, Long deliveryId, String claimToken, String failureCode) {
+            if (!deliveryService.complete(organisationId, deliveryId, claimToken,
+                    GreetingDeliveryService.DeliveryOutcome.DEFINITELY_NOT_SENT, failureCode)) {
+                log.warn("Greeting delivery {} failure was not persisted because its claim token no longer owns the row",
+                        deliveryId);
+            }
     }
 
     /**

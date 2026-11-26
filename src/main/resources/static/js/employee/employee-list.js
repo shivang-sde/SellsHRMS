@@ -98,11 +98,15 @@ $(document).ready(function () {
             },
             error: function (xhr) {
                 showToast('error', 'Failed to load employees');
+                $('#employeeCount').text('Unable to load employees');
                 $('#employeeTableBody').html(`
                     <tr>
-                        <td colspan="9" class="text-center text-danger">
-                            <i class="fas fa-exclamation-triangle me-2"></i>
-                            Failed to load employees
+                        <td colspan="5">
+                            <div class="emp-empty">
+                                <i class="fas fa-exclamation-triangle text-danger"></i>
+                                <div class="fw-semibold text-danger">Failed to load employees</div>
+                                <div class="emp-empty-sub">Please refresh the page and try again.</div>
+                            </div>
                         </td>
                     </tr>
                 `);
@@ -133,12 +137,18 @@ $(document).ready(function () {
 
     // Render employees table
     function renderEmployees(data) {
-        if (!data || data.length === 0) {
+        data = data || [];
+        updateEmployeeCount(data.length);
+
+        if (data.length === 0) {
             $('#employeeTableBody').html(`
                 <tr>
-                    <td colspan="9" class="text-center text-muted">
-                        <i class="fas fa-inbox me-2"></i>
-                        No employees found
+                    <td colspan="5">
+                        <div class="emp-empty">
+                            <i class="fas fa-inbox"></i>
+                            <div class="fw-semibold">No employees found</div>
+                            <div class="emp-empty-sub">Try adjusting your search or filters.</div>
+                        </div>
                     </td>
                 </tr>
             `);
@@ -148,36 +158,82 @@ $(document).ready(function () {
         let html = '';
         data.forEach(emp => {
             const statusClass = getStatusClass(emp.status);
-            const typeClass = getTypeClass(emp.employmentType);
 
             html += `
                 <tr>
-                    <td><strong>${escapeHtml(emp.employeeCode)}</strong></td>
-                    <td>${escapeHtml(emp.fullName)}</td>
-                    <td>${escapeHtml(emp.email || 'N/A')}</td>
-                    <td>${escapeHtml(emp.phone || 'N/A')}</td>
-                    <td>${escapeHtml(emp.department || 'N/A')}</td>
-                    <td>${escapeHtml(emp.designation || 'N/A')}</td>
-                    <td><span class="badge ${typeClass}">${formatText(emp.employmentType)}</span></td>
-                    <td><span class="badge ${statusClass}">${formatText(emp.status)}</span></td>
                     <td>
-                        <div class="btn-group btn-group-sm">
-                            <a href="/org/employee/${emp.id}" class="btn btn-outline-primary" title="View">
+                        <div class="emp-identity">
+                            <div class="emp-avatar">
+                                <span>${escapeHtml(getInitials(emp.fullName))}</span>
+                                ${emp.photoUrl ? `<img src="${escapeHtml(emp.photoUrl)}" alt="${escapeHtml(emp.fullName)}">` : ''}
+                            </div>
+                            <div class="emp-identity-text">
+                                <a href="/org/employee/${emp.id}" class="emp-name">${escapeHtml(emp.fullName)}</a>
+                                <span class="emp-code">${escapeHtml(emp.employeeCode || 'N/A')}</span>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="emp-stack">
+                            ${emp.email ? `
+                            <a href="mailto:${escapeHtml(emp.email)}" class="emp-contact" title="${escapeHtml(emp.email)}">
+                                <i class="fas fa-envelope"></i><span>${escapeHtml(emp.email)}</span>
+                            </a>` : '<span class="emp-meta">No email</span>'}
+                            ${emp.phone ? `
+                            <a href="tel:${escapeHtml(emp.phone)}" class="emp-meta" title="${escapeHtml(emp.phone)}">
+                                <i class="fas fa-phone-alt"></i><span>${escapeHtml(emp.phone)}</span>
+                            </a>` : ''}
+                        </div>
+                    </td>
+                    <td>
+                        <div class="emp-stack">
+                            <span class="emp-role">${escapeHtml(emp.designation || 'No designation')}</span>
+                            <span class="emp-meta">
+                                <i class="fas fa-building"></i><span>${escapeHtml(emp.department || 'No department')}</span>
+                            </span>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="emp-employment">
+                            <div class="emp-badges">
+                                <span class="badge ${statusClass} emp-status">${formatText(emp.status)}</span>
+                                <span class="emp-type">${formatText(emp.employmentType)}</span>
+                            </div>
+                            ${emp.dateOfJoining ? `
+                            <span class="emp-meta">
+                                <i class="far fa-calendar-alt"></i><span>Joined ${formatDate(emp.dateOfJoining)}</span>
+                            </span>` : ''}
+                        </div>
+                    </td>
+                    <td class="text-end">
+                        <div class="emp-actions">
+                            <a href="/org/employee/${emp.id}" class="emp-action-btn" title="View employee"
+                                aria-label="View employee">
                                 <i class="fas fa-eye"></i>
                             </a>
                             ${canEdit ? `
-                            <a href="/org/employee/edit/${emp.id}" class="btn btn-outline-warning" title="Edit">
-                                <i class="fas fa-edit"></i>
+                            <a href="/org/employee/edit/${emp.id}" class="emp-action-btn" title="Edit employee"
+                                aria-label="Edit employee">
+                                <i class="fas fa-pen"></i>
                             </a>` : ''}
-                            
+
                             ${canResetPass ? `
-                            <button class="btn btn-outline-secondary btn-reset" data-id="${emp.userId}"
-                                title="Reset Password">
+                            <button type="button" class="emp-action-btn btn-reset" data-id="${emp.userId}"
+                                title="Reset password" aria-label="Reset password">
                                 <i class="fas fa-key"></i>
                             </button>` : ''}
 
+                            ${canEdit && (emp.status === 'ACTIVE' || emp.status === 'INACTIVE') ? `
+                            <button type="button" class="emp-action-btn ${emp.status === 'ACTIVE' ? 'is-danger' : 'is-success'} btn-toggle-status"
+                                data-id="${emp.id}" data-status="${emp.status}"
+                                title="${emp.status === 'ACTIVE' ? 'Deactivate employee' : 'Activate employee'}"
+                                aria-label="${emp.status === 'ACTIVE' ? 'Deactivate employee' : 'Activate employee'}">
+                                <i class="fas ${emp.status === 'ACTIVE' ? 'fa-user-slash' : 'fa-user-check'}"></i>
+                            </button>` : ''}
+
                             ${canDelete ? `
-                            <button class="btn btn-outline-danger btn-delete" data-id="${emp.id}" title="Delete">
+                            <button type="button" class="emp-action-btn is-danger btn-delete" data-id="${emp.id}"
+                                title="Delete employee" aria-label="Delete employee">
                                 <i class="fas fa-trash"></i>
                             </button>` : ''}
                         </div>
@@ -188,11 +244,50 @@ $(document).ready(function () {
 
         $('#employeeTableBody').html(html);
 
+        // Fall back to initials when a photo fails to load
+        $('#employeeTableBody .emp-avatar img').on('error', function () {
+            $(this).remove();
+        });
+
         // Attach delete event handlers
         $('.btn-delete').on('click', function () {
             deleteEmployeeId = $(this).data('id');
             const modal = new bootstrap.Modal(document.getElementById('deleteModal'));
             modal.show();
+        });
+
+        // Attach status toggle handlers
+        $('.btn-toggle-status').on('click', function () {
+            toggleEmployeeStatus($(this).data('id'), $(this).data('status'));
+        });
+    }
+
+    // Toggle employee active/inactive
+    async function toggleEmployeeStatus(employeeId, currentStatus) {
+        const activating = currentStatus === 'INACTIVE';
+        const newStatus = activating ? 'ACTIVE' : 'INACTIVE';
+
+        const confirmed = await window.showConfirmation({
+            title: activating ? 'Activate Employee' : 'Deactivate Employee',
+            message: activating
+                ? 'Are you sure you want to activate this employee? They will regain access to the system.'
+                : 'Are you sure you want to deactivate this employee? They will lose access to the system immediately.',
+            confirmText: activating ? 'Activate' : 'Deactivate',
+            confirmClass: activating ? 'btn-success' : 'btn-danger'
+        });
+
+        if (!confirmed) return;
+
+        $.ajax({
+            url: `/api/employees/${employeeId}/status?status=${newStatus}`,
+            method: 'PATCH',
+            success: function () {
+                showToast('success', activating ? 'Employee activated successfully' : 'Employee deactivated successfully');
+                loadEmployees();
+            },
+            error: function (xhr) {
+                showToast('error', xhr.responseJSON?.message || 'Failed to update employee status');
+            }
         });
     }
 
@@ -214,24 +309,41 @@ $(document).ready(function () {
     }
 
     // Utility functions
+    function updateEmployeeCount(visibleCount) {
+        const total = employees.length;
+        const label = visibleCount === total
+            ? `${total} ${total === 1 ? 'employee' : 'employees'}`
+            : `Showing ${visibleCount} of ${total} employees`;
+        $('#employeeCount').text(label);
+    }
+
     function getStatusClass(status) {
         const classes = {
             'ACTIVE': 'bg-success',
             'INACTIVE': 'bg-secondary',
             'ON_LEAVE': 'bg-warning text-dark',
-            'TERMINATED': 'bg-danger'
+            'SUSPENDED': 'bg-warning text-dark',
+            'TERMINATED': 'bg-danger',
+            'EXIT': 'bg-dark'
         };
         return classes[status] || 'bg-secondary';
     }
 
-    function getTypeClass(type) {
-        const classes = {
-            'FULL_TIME': 'bg-primary',
-            'PART_TIME': 'bg-info',
-            'CONTRACT': 'bg-warning text-dark',
-            'INTERN': 'bg-secondary'
-        };
-        return classes[type] || 'bg-secondary';
+    function getInitials(name) {
+        if (!name) return '?';
+        return name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
+    }
+
+    function formatDate(value) {
+        if (!value) return '';
+        const parts = String(value).slice(0, 10).split('-');
+        if (parts.length !== 3) return value;
+        const date = new Date(+parts[0], +parts[1] - 1, +parts[2]);
+        return isNaN(date.getTime()) ? value : date.toLocaleDateString('en-GB', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric'
+        });
     }
 
     function formatText(text) {

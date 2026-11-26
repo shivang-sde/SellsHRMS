@@ -126,6 +126,10 @@ public class GreetingTemplateRenderer {
         return new RenderedGreeting(renderedSubject, document.body().html());
     }
 
+    public boolean hasUnresolvedPlaceholders(String subject, String htmlBody) {
+        return containsPlaceholderBraces(subject) || containsPlaceholderBraces(htmlBody);
+    }
+
     private static void validateTextNodes(Element body) {
         NodeTraversor.traverse(new NodeVisitor() {
             @Override
@@ -162,6 +166,10 @@ public class GreetingTemplateRenderer {
         if (UNSAFE_TEMPLATE_SYNTAX.matcher(value).find()) {
             throw new IllegalArgumentException("Executable template expressions are not supported");
         }
+    }
+
+    private static boolean containsPlaceholderBraces(String value) {
+        return value != null && (value.contains("{{") || value.contains("}}"));
     }
 
     private static void validateUrl(String tag, String attributeName, String value) {

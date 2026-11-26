@@ -88,39 +88,45 @@ public class MonitorUrlServiceImpl implements MonitorUrlService {
     }
 
     @Override
-    public MonitorUrlDTO updateUrl(String id, UpdateUrlRequest request, Long organisationId, Long userId) {
-        MonitorUrl url = getUrlEntity(id, organisationId);
+public MonitorUrlDTO updateUrl(String id, UpdateUrlRequest request, Long organisationId, Long userId) {
+    MonitorUrl url = getUrlEntity(id, organisationId);
 
-        if (request.getName() != null && !request.getUrl().equals(url.getUrl()) )
-            validateDuplicateUrl(organisationId, request.getUrl(), id); 
-            url.setName(request.getName());
-        if (request.getUrl() != null)
-            url.setUrl(request.getUrl());
-        if (request.getMethod() != null)
-            url.setMethod(MonitorUrl.RequestMethod.valueOf(request.getMethod()));
-        if (request.getCheckInterval() != null)
-            url.setCheckInterval(request.getCheckInterval());
-        if (request.getTimeout() != null)
-            url.setTimeout(request.getTimeout());
-        if (request.getFailureThreshold() != null)
-            url.setFailureThreshold(request.getFailureThreshold());
-        if (request.getIsActive() != null)
-            url.setIsActive(request.getIsActive());
-
-        if (request.getGroupId() != null && !request.getGroupId().isEmpty()) {
-            try {
-                monitorGroupService.addUrlToGroup(request.getGroupId(), url.getId(), organisationId, userId);
-            } catch (Exception e) {
-                log.warn("Failed to update URL in group: {}", e.getMessage());
-            }
-        }
-
-        url.setUpdatedAt(LocalDateTime.now());
-
-        MonitorUrl updated = urlRepository.save(url);
-        log.info("URL updated: {} by {}", updated.getName(), userId);
-        return convertToMonitorUrlDTO(updated);
+    if (request.getName() != null && !request.getName().equals(url.getName())) {
+        url.setName(request.getName());
     }
+    if (request.getUrl() != null && !request.getUrl().equals(url.getUrl())) {
+        validateDuplicateUrl(organisationId, request.getUrl(), id);
+        url.setUrl(request.getUrl());
+    }
+    if (request.getMethod() != null)
+        url.setMethod(MonitorUrl.RequestMethod.valueOf(request.getMethod()));
+    if (request.getCheckInterval() != null)
+        url.setCheckInterval(request.getCheckInterval());
+    if (request.getTimeout() != null)
+        url.setTimeout(request.getTimeout());
+    if (request.getFailureThreshold() != null)
+        url.setFailureThreshold(request.getFailureThreshold());
+    if (request.getIsActive() != null)
+        url.setIsActive(request.getIsActive());
+
+    url.setUpdatedAt(LocalDateTime.now());
+    MonitorUrl updated = urlRepository.save(url);
+
+    // Add to group AFTER saving, using a pre-check to avoid the 409 entirely
+    // when the URL is already in the target group.
+    if (request.getGroupId() != null && !request.getGroupId().isBlank()) {
+        if (!groupUrlRepository.existsByGroupIdAndUrlId(request.getGroupId(), url.getId())) {
+            monitorGroupService.addUrlToGroup(
+                    request.getGroupId(), url.getId(), organisationId, userId);
+        } else {
+            log.debug("URL {} already in group {}, skipping add",
+                    url.getId(), request.getGroupId());
+        }
+    }
+
+    log.info("URL updated: {} by {}", updated.getName(), userId);
+    return convertToMonitorUrlDTO(updated);
+}
 
     @Override
     public void deleteUrl(String id, Long organisationId, Long userId) {
@@ -310,40 +316,57 @@ public UrlListDTO getUrls(
 
     // ==================== Converter Methods ====================
 
-    private MonitorUrlDTO convertToMonitorUrlDTO(MonitorUrl url) {
-        return MonitorUrlDTO.builder()
-                .id(url.getId())
-                .name(url.getName())
-                .url(url.getUrl())
-                .method(url.getMethod().name())
-                .checkInterval(url.getCheckInterval())
-                .timeout(url.getTimeout())
-                .failureThreshold(url.getFailureThreshold())
-                .currentStatus(url.getCurrentStatus().name())
-                .uptimePercentage(url.getUptimePercentage().doubleValue())
-                .lastResponseTime(url.getLastResponseTime())
-                .lastStatusCode(url.getLastStatusCode())
-                .lastError(url.getLastError())
-                .lastCheckedAt(url.getLastCheckedAt())
-                .isActive(url.getIsActive())
-                .createdAt(url.getCreatedAt())
-                .createdByName(url.getCreatedBy() != null ? url.getCreatedBy().getEmail() : null)
-                .build();
+   private MonitorUrlDTO convertToMonitorUrlDTO(MonitorUrl url) {
+    // Look up group membership for this URL (a URL can only be in one group per your model)
+    List<MonitorGroup> groups = groupUrlRepository.findGroupsByUrlId(url.getId());
+    String groupId = null;
+    String groupName = null;
+    if (groups != null && !groups.isEmpty()) {
+        groupId = groups.get(0).getId();
+        groupName = groups.get(0).getName();
     }
 
+    return MonitorUrlDTO.builder()
+            .id(url.getId())
+            .name(url.getName())
+            .url(url.getUrl())
+            .method(url.getMethod().name())
+            .checkInterval(url.getCheckInterval())
+            .timeout(url.getTimeout())
+            .failureThreshold(url.getFailureThreshold())
+            .currentStatus(url.getCurrentStatus().name())
+            .uptimePercentage(url.getUptimePercentage().doubleValue())
+            .lastResponseTime(url.getLastResponseTime())
+            .lastStatusCode(url.getLastStatusCode())
+            .lastError(url.getLastError())
+            .lastCheckedAt(url.getLastCheckedAt())
+            .isActive(url.getIsActive())
+            .createdAt(url.getCreatedAt())
+            .createdByName(url.getCreatedBy() != null ? url.getCreatedBy().getEmail() : null)
+            .groupId(groupId)
+            .groupName(groupName)
+            .build();
+}
+
     private UrlListItemDTO convertToUrlListItemDTO(MonitorUrl url) {
-        return UrlListItemDTO.builder()
-                .id(url.getId())
-                .name(url.getName())
-                .url(url.getUrl())
-                .currentStatus(url.getCurrentStatus().name())
-                .uptimePercentage(url.getUptimePercentage().doubleValue())
-                .lastResponseTime(url.getLastResponseTime())
-                .lastCheckedAt(url.getLastCheckedAt())
-                .isActive(url.getIsActive())
-                .checkInterval(url.getCheckInterval())
-                .build();
-    }
+    List<MonitorGroup> groups = groupUrlRepository.findGroupsByUrlId(url.getId());
+    String groupId = groups.isEmpty() ? null : groups.get(0).getId();
+    String groupName = groups.isEmpty() ? null : groups.get(0).getName();
+
+    return UrlListItemDTO.builder()
+            .id(url.getId())
+            .name(url.getName())
+            .url(url.getUrl())
+            .currentStatus(url.getCurrentStatus().name())
+            .uptimePercentage(url.getUptimePercentage().doubleValue())
+            .lastResponseTime(url.getLastResponseTime())
+            .lastCheckedAt(url.getLastCheckedAt())
+            .isActive(url.getIsActive())
+            .checkInterval(url.getCheckInterval())
+            .groupId(groupId)
+            .groupName(groupName)
+            .build();
+}
 
     private CheckDTO convertToCheckDTO(MonitorCheck check) {
         return CheckDTO.builder()

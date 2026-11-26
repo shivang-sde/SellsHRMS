@@ -76,12 +76,19 @@
     }
 
     function formatTime(value) {
-      if (!value) return "--:--";
-      const hasOffset = /(Z|[+-]\d{2}:\d{2})$/.test(String(value));
-      const options = { hour: "2-digit", minute: "2-digit", hour12: true };
-      if (hasOffset && state && state.timeZone) options.timeZone = state.timeZone;
-      return new Date(value).toLocaleTimeString("en-IN", options);
-    }
+  if (!value) return "--:--";
+  
+  // Server always sends offset now, so Date() is absolute
+  // Force the display timezone to be the employee's zone
+  const tz = (state && state.timeZone) ? state.timeZone : "Asia/Kolkata";
+  
+  return new Date(value).toLocaleTimeString("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: tz
+  });
+}
 
     function formatHours(hours) {
       return `${Number(hours || 0).toFixed(2)}h`;
@@ -339,9 +346,10 @@
       submitPunch("/api/attendance/punch-out", {});
     }
 
-    function updateTick() {
-      const now = new Date();
-      const zone = state && state.timeZone ? state.timeZone : undefined;
+        function updateTick() {
+      // Use the current local time
+      const now = new Date(); 
+      const zone = (state && state.timeZone) ? state.timeZone : "Asia/Kolkata";
 
       $("#currentTime").text(
         now.toLocaleTimeString("en-IN", {

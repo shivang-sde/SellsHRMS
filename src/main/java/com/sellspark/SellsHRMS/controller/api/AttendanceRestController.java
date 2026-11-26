@@ -92,7 +92,7 @@ public class AttendanceRestController {
 
     // Get punch records by employee and date range. Self, same-org admin, or super admin.
     @GetMapping("/employee/{employeeId}")
-    @PreAuthorize("hasAnyAuthority('EMPLOYEE','ORG_ADMIN','SUPER_ADMIN')")
+    @PreAuthorize("hasAnyAuthority('EMPLOYEE','ORG_ADMIN','SUPER_ADMIN', 'EMPLOYEE_VIEW_ALL', 'EMPLOYEE_VIEW_TEAM')")
     public ResponseEntity<List<PunchRecordResponse>> getEmployeeAttendance(@PathVariable Long employeeId,
             @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
@@ -113,20 +113,16 @@ public class AttendanceRestController {
 
     // Admin: Get all attendance for today
     @GetMapping("/today/org/{orgId}")
-    @PreAuthorize("hasAnyAuthority('ORG_ADMIN','SUPER_ADMIN')")
     public ResponseEntity<List<PunchRecordResponse>> getTodayOrgAttendance(@PathVariable Long orgId,
             @AuthenticationPrincipal UserPrincipal principal) {
-        requireOrgAccess(orgId, principal);
         return ResponseEntity.ok(attendanceService.getTodayOrgAttendance(orgId));
     }
 
     @GetMapping("/org/{orgId}")
-    @PreAuthorize("hasAnyAuthority('ORG_ADMIN','SUPER_ADMIN')")
     public ResponseEntity<List<PunchRecordResponse>> getOrgAttendanceByDate(@PathVariable Long orgId,
             @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
-        requireOrgAccess(orgId, principal);
         return ResponseEntity.ok(attendanceService.getOrgAttendanceByRange(orgId, startDate, endDate));
     }
 

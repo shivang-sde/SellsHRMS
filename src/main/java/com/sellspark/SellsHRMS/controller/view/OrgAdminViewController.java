@@ -149,6 +149,7 @@ public class OrgAdminViewController {
         model.addAttribute("pageTitle", "Today's Attendance");
         model.addAttribute("contentPage", "orgadmin/attendance");
         model.addAttribute("pageScript", "orgadmin/attendance");
+        model.addAttribute("pageStyle", "orgadmin/attendance"); 
         return "layout/main-layout";
     }
 

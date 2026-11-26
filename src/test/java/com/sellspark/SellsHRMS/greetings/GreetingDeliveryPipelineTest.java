@@ -220,7 +220,7 @@ class GreetingDeliveryPipelineTest {
                 .templateMode(GreetingTemplateMode.CUSTOM)
                 .customSubject("Merry {{occasionName}}, {{employeeName}}!")
                 .customHtmlBody(
-                        "<p>Hello {{employeeName}} from {{organisationName}} in {{currentYear}}.</p>")
+                        "<p>Hello {{employeeName}} ({{employeeCode}}; {{employeeEmail}}) from {{organisationName}} in {{currentYear}}.</p>")
                 .build());
         GreetingOccurrence occurrence = saveOccurrence(organisation, occasion);
 
@@ -237,6 +237,9 @@ class GreetingDeliveryPipelineTest {
         assertEquals(java.util.Set.of(aarav.getId(), diya.getId()), rendered.keySet());
         assertTrue(rendered.get(aarav.getId()).subject().contains("G-1"));
         assertTrue(rendered.get(aarav.getId()).htmlBody().contains("Sellspark"));
+        assertTrue(rendered.get(aarav.getId()).htmlBody().contains("aarav@example.com"));
+        assertTrue(rendered.get(diya.getId()).htmlBody().contains("diya@example.com"));
+        assertFalse(rendered.get(aarav.getId()).htmlBody().contains("diya@example.com"));
         assertTrue(rendered.get(aarav.getId()).htmlBody()
                 .contains(String.valueOf(Year.now(ZoneOffset.UTC).getValue())));
         assertTrue(rendered.get(diya.getId()).subject().contains("G-2"));
@@ -289,7 +292,7 @@ class GreetingDeliveryPipelineTest {
                 .occasion(dueOccasion)
                 .templateMode(GreetingTemplateMode.CUSTOM)
                 .customSubject("{{occasionName}} wishes for {{employeeName}}")
-                .customHtmlBody("<p>Hello {{employeeName}} from {{organisationName}}</p>")
+                .customHtmlBody("<p>Hello {{employeeName}} ({{employeeEmail}}) from {{organisationName}}</p>")
                 .build());
         GreetingOccurrence dueOccurrence = saveOccurrence(organisation, dueOccasion);
 
@@ -333,6 +336,7 @@ class GreetingDeliveryPipelineTest {
         assertEquals("SCHEDULED_DAY wishes for " + recipient.getFirstName() + " Employee", subject.getValue());
         assertTrue(htmlBody.getValue().contains("Scheduled tenant"));
         assertTrue(htmlBody.getValue().contains(recipient.getFirstName()));
+        assertTrue(htmlBody.getValue().contains("scheduled@example.com"));
     }
 
     @Test

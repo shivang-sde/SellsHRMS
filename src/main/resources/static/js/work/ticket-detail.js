@@ -64,7 +64,7 @@ function renderTasks(tasks) {
   const tbody = $("#tasksTable tbody");
   if (!tasks.length) {
     tbody.html(
-      '<tr><td colspan="6" class="text-center text-muted">No tasks yet</td></tr>',
+      '<tr><td colspan="7" class="is-flush"><div class="wk-empty" style="padding: 12px 8px;"><span class="wk-empty-icon"><i class="fas fa-tasks" aria-hidden="true"></i></span><div class="wk-empty-title">No tasks yet</div><p class="wk-empty-text">Work updates for this ticket will appear here.</p></div></td></tr>',
     );
     return;
   }
@@ -73,15 +73,21 @@ function renderTasks(tasks) {
     .map(
       (t) => `
     <tr>
-      <td>${t.title}</td>
-      <td>${getTaskStatusBadge(t.status)}</td>
-      <td>${t.priority}</td>
-      <td>${t.assigneeName || "-"}</td>
-      <td>${t.reminderEnabled ? formatDateTime(t.reminderAt) : "-"}</td>
       <td>
-        <div class="btn-group btn-group-sm">
-          <button class="btn btn-outline-primary" onclick="editTask(${t.id})"><i class="fas fa-edit"></i></button>
-          <button class="btn btn-outline-danger" onclick="deleteTask(${t.id})"><i class="fas fa-trash"></i></button>
+        <a href="${window.APP.CONTEXT_PATH}/work/tasks/${t.id}" class="wk-identity-title">${t.title}</a>
+      </td>
+      <td>${getTaskStatusBadge(t.status)}</td>
+      <td>${getPriorityBadge(t.priority)}</td>
+      <td class="wk-text-muted small">${t.assigneeName || "-"}</td>
+      <td class="is-num">${t.reminderEnabled ? formatDateTime(t.reminderAt) : "-"}</td>
+      <td class="is-actions">
+        <div class="wk-table-actions">
+          <button class="wk-icon-btn is-primary" onclick="editTask(${t.id})" title="Edit task" aria-label="Edit ${t.title}">
+            <i class="fas fa-pen"></i>
+          </button>
+          <button class="wk-icon-btn is-danger" onclick="deleteTask(${t.id})" title="Delete task" aria-label="Delete ${t.title}">
+            <i class="fas fa-trash"></i>
+          </button>
         </div>
       </td>
     </tr>
@@ -242,15 +248,15 @@ async function loadExistingAttachments(attachments) {
 
   attachments.forEach((att) => {
     container.append(`
-      <div class="attachment-row border p-2 rounded mb-2 d-flex justify-content-between align-items-center bg-light">
-        <div>
-          <i class="fas fa-paperclip text-primary me-2"></i>
-          <a href="${att.fileUrl}" target="_blank">${att.fileName}</a>
-          <small class="text-muted">(${att.fileSizeKB?.toFixed(1)} KB)</small>
-          ${att.description ? `<div class="text-muted small">${att.description}</div>` : ""}
+      <div class="wk-file">
+        <span class="wk-file-icon"><i class="fas fa-paperclip" aria-hidden="true"></i></span>
+        <div class="wk-file-main">
+          <a href="${att.fileUrl}" target="_blank" rel="noopener noreferrer" class="wk-file-name" style="text-decoration: none;">${att.fileName}</a>
+          ${att.fileSizeKB?.toFixed(1) ? `<div class="wk-file-meta">${att.fileSizeKB.toFixed(1)} KB</div>` : ""}
+          ${att.description ? `<div class="wk-file-desc">${att.description}</div>` : ""}
         </div>
-        <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeExistingAttachment(${att.id}, this)">
-          <i class="fas fa-times"></i>
+        <button type="button" class="wk-icon-btn is-danger" onclick="removeExistingAttachment(${att.id}, this)" title="Remove attachment" aria-label="Remove ${att.fileName}">
+          <i class="fas fa-xmark"></i>
         </button>
       </div>
     `);
@@ -271,7 +277,7 @@ async function loadExistingAttachments(attachments) {
 // ============================================================
 function removeExistingAttachment(id, btn) {
   removedAttachmentIds.push(id);
-  $(btn).closest(".attachment-row").remove();
+  $(btn).closest(".wk-file").remove();
 }
 
 // ============================================================
@@ -279,10 +285,12 @@ function removeExistingAttachment(id, btn) {
 // ============================================================
 function addAttachmentRow() {
   $("#attachmentRows").append(`
-    <div class="attachment-row d-flex align-items-center mb-2">
+    <div class="attachment-row d-flex align-items-center gap-2 mb-2">
       <input type="file" class="form-control me-2" name="attachments">
       <input type="text" class="form-control" name="attachmentDescriptions" placeholder="Add note or description (optional)">
-      <button type="button" class="btn btn-sm btn-outline-danger ms-2" onclick="$(this).parent().remove()">×</button>
+      <button type="button" class="wk-icon-btn is-danger flex-shrink-0" onclick="$(this).parent().remove()" title="Remove row" aria-label="Remove attachment row">
+        <i class="fas fa-xmark"></i>
+      </button>
     </div>
   `);
 }
@@ -291,7 +299,7 @@ function renderTasks(tasks) {
   const tbody = $("#tasksTable tbody");
   if (!tasks.length) {
     tbody.html(
-      '<tr><td colspan="6" class="text-center text-muted py-3">No work updates yet</td></tr>',
+      '<tr><td colspan="6" class="is-flush"><div class="wk-empty" style="padding: 12px 8px;"><span class="wk-empty-icon"><i class="fas fa-tasks" aria-hidden="true"></i></span><div class="wk-empty-title">No work updates yet</div><p class="wk-empty-text">Add a work update to record progress on this ticket.</p></div></td></tr>',
     );
     return;
   }
@@ -300,17 +308,21 @@ function renderTasks(tasks) {
     .map(
       (t) => `
     <tr>
-      <td>${t.title}</td>
-      <td>${t.description || "-"}</td>
-      <td>${t.createdByName || "-"}</td>
-      <td>${formatDateTime(t.createdAt)}</td>
-      <td>${t.attachments?.length ? `${t.attachments.length} file(s)` : "-"}</td>
       <td>
-        <div class="btn-group btn-group-sm">
-          <button class="btn btn-outline-warning" onclick="editTicketWorkUpdate(${t.id})">
-            <i class="fas fa-edit"></i>
+        <span class="wk-identity-title">${t.title}</span>
+      </td>
+      <td class="wk-text-muted small">
+        <div class="wk-identity-sub" style="font-size: 11px;">${t.description || "-"}</div>
+      </td>
+      <td class="wk-text-muted small">${t.createdByName || "-"}</td>
+      <td class="is-num">${formatDateTime(t.createdAt)}</td>
+      <td class="is-num wk-mono">${t.attachments?.length ? `${t.attachments.length} file(s)` : "-"}</td>
+      <td class="is-actions">
+        <div class="wk-table-actions">
+          <button class="wk-icon-btn is-warning" onclick="editTicketWorkUpdate(${t.id})" title="Edit work update" aria-label="Edit ${t.title}">
+            <i class="fas fa-pen"></i>
           </button>
-          <button class="btn btn-outline-danger" onclick="deleteTask(${t.id})">
+          <button class="wk-icon-btn is-danger" onclick="deleteTask(${t.id})" title="Delete work update" aria-label="Delete ${t.title}">
             <i class="fas fa-trash"></i>
           </button>
         </div>
@@ -346,20 +358,19 @@ async function loadTicketAttachments(ticketId) {
 
     console.log("attachment ", attachments);
     if (!attachments.length) {
-      list.html('<p class="text-muted">No attachments yet.</p>');
+      list.html('<div class="wk-empty" style="padding: 10px 8px;"><span class="wk-empty-icon"><i class="fas fa-paperclip" aria-hidden="true"></i></span><div class="wk-empty-title">No attachments yet</div><p class="wk-empty-text">Files attached to this ticket appear here.</p></div>');
       return;
     }
 
     const html = attachments
       .map(
         (a) => `
-        <div class="border rounded p-2 mb-2 d-flex justify-content-between align-items-center">
-          <div>
-            <i class="fas fa-paperclip me-2 text-primary"></i>
-            <a href="${a.fileUrl}" target="_blank">${a.fileName}</a>
-            <small class="text-muted">(${a.fileSizeKB?.toFixed(1)} KB)</small>
+        <div class="wk-file">
+          <span class="wk-file-icon"><i class="fas fa-paperclip" aria-hidden="true"></i></span>
+          <div class="wk-file-main">
+            <a href="${a.fileUrl}" target="_blank" rel="noopener noreferrer" class="wk-file-name" style="text-decoration: none;">${a.fileName}</a>
+            <div class="wk-file-meta">${a.fileSizeKB?.toFixed(1) ? `${a.fileSizeKB.toFixed(1)} KB · ` : ""}by ${a.uploadedByName || "N/A"} on ${formatDateTime(a.uploadedAt)}</div>
           </div>
-          <span class="text-muted small">by ${a.uploadedByName || "N/A"} on ${formatDateTime(a.uploadedAt)}</span>
         </div>
       `,
       )
@@ -367,7 +378,7 @@ async function loadTicketAttachments(ticketId) {
     list.html(html);
   } catch (err) {
     $("#ticketAttachmentsList").html(
-      '<p class="text-danger">Failed to load attachments</p>',
+      '<div class="wk-empty" style="padding: 10px 8px;"><div class="wk-empty-title wk-text-danger">Failed to load attachments</div></div>',
     );
   }
 }
@@ -379,7 +390,7 @@ async function loadTicketActivity(ticketId) {
 
     if (!activities.length) {
       list.html(
-        '<li class="list-group-item text-muted text-center">No activity yet</li>',
+        '<li class="wk-empty"><div class="wk-empty-title">No activity yet</div><p class="wk-empty-text">Changes to this ticket will be recorded here.</p></li>',
       );
       return;
     }
@@ -387,10 +398,10 @@ async function loadTicketActivity(ticketId) {
     const html = activities
       .map(
         (a) => `
-        <li class="list-group-item">
-          <strong>${a.employeeName}</strong> 
-          <span class="text-muted small">(${formatDateTime(a.createdAt)})</span><br>
-          <span>${a.activityType}: ${a.description || ""}</span>
+        <li class="wk-timeline-item">
+          <div class="wk-timeline-title">${a.employeeName}</div>
+          <div class="wk-timeline-text">${a.activityType}: ${a.description || ""}</div>
+          <div class="wk-timeline-time">${formatDateTime(a.createdAt)}</div>
         </li>
       `,
       )
@@ -398,7 +409,7 @@ async function loadTicketActivity(ticketId) {
     list.html(html);
   } catch (err) {
     $("#ticketActivityList").html(
-      '<li class="list-group-item text-danger text-center">Failed to load activities</li>',
+      '<li class="small wk-text-danger py-3">Failed to load activities</li>',
     );
   }
 }

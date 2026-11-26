@@ -28,4 +28,8 @@ public class MonitorUrlDTO {
     private Boolean isActive;
     private LocalDateTime createdAt;
     private String createdByName;
+
+    // NEW: current group membership (for edit modal pre-select)
+    private String groupId;      // null if not in any group
+    private String groupName;    // display name
 }

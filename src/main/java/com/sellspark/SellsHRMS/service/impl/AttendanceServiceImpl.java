@@ -28,7 +28,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -300,8 +302,8 @@ public class AttendanceServiceImpl implements AttendanceService {
         }
 
         ZoneId zoneId = ZoneId.of(summary.getOrganisation().getTimeZone());
-        Instant punchIn = request.getPunchIn() != null ? request.getPunchIn().atZone(zoneId).toInstant() : null;
-        Instant punchOut = request.getPunchOut() != null ? request.getPunchOut().atZone(zoneId).toInstant() : null;
+        Instant punchIn = request.getPunchIn() != null ? request.getPunchIn().toInstant() : null;
+        Instant punchOut = request.getPunchOut() != null ? request.getPunchOut().toInstant(): null;
 
         if (punchIn != null && punchOut != null && punchIn.isAfter(punchOut)) {
             throw new InvalidOperationException("Punch In time cannot be after Punch Out time");
@@ -690,10 +692,9 @@ public class AttendanceServiceImpl implements AttendanceService {
         }
     }
 
-    private LocalDateTime safeConvert(Instant instant, ZoneId zoneId) {
-        return instant != null ? LocalDateTime.ofInstant(instant, zoneId) : null;
-
-    }
+private OffsetDateTime safeConvert(Instant instant, ZoneId zoneId) {
+    return instant != null ? instant.atZone(zoneId).toOffsetDateTime() : null;
+}
 
     private PunchInOut.Source parsePunchSource(String value) {
         if (value == null || value.isBlank()) {

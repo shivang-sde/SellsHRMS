@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -20,12 +21,14 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.sellspark.SellsHRMS.config.UserPrincipal;
 import com.sellspark.SellsHRMS.entity.Organisation;
+import com.sellspark.SellsHRMS.entity.Employee;
 import com.sellspark.SellsHRMS.entity.User;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingOccasion;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateDefault;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateMode;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateOverride;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingOccasionRepository;
+import com.sellspark.SellsHRMS.repository.EmployeeRepository;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingTemplateDefaultRepository;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingTemplateOverrideRepository;
 import com.sellspark.SellsHRMS.service.greetings.GreetingAdministratorContext;
@@ -45,6 +48,8 @@ class GreetingTemplateServiceTest {
     private GreetingTemplateDefaultRepository defaultRepository;
     @Mock
     private GreetingTemplateOverrideRepository overrideRepository;
+    @Mock
+    private EmployeeRepository employeeRepository;
     @Mock
     private GreetingTemplateRenderer renderer;
     @InjectMocks
@@ -97,7 +102,12 @@ class GreetingTemplateServiceTest {
 
     @Test
     void previewRendersTheUnsavedDraftWithoutPersistingIt() {
-        Organisation organisation = Organisation.builder().id(20L).name("Northwind").build();
+        Organisation organisation = Organisation.builder()
+                .id(20L)
+                .name("Northwind")
+                .contactEmail("hr@northwind.test")
+                .timeZone("UTC")
+                .build();
         User user = User.builder().id(10L).build();
         GreetingOccasion occasion = GreetingOccasion.builder()
                 .id(30L)
@@ -122,6 +132,17 @@ class GreetingTemplateServiceTest {
                 .thenReturn(Optional.empty());
         when(defaultRepository.findTopByOccasionKeyAndActiveTrueOrderByVersionDesc(occasion.getOccasionKey()))
                 .thenReturn(Optional.of(defaultTemplate));
+        when(employeeRepository.findFirstByOrganisationIdAndDeletedFalseAndStatusOrderByIdAsc(
+                organisation.getId(), Employee.EmployeeStatus.ACTIVE))
+                .thenReturn(Optional.of(Employee.builder()
+                        .id(21L)
+                        .organisation(organisation)
+                        .employeeCode("N-21")
+                        .firstName("Aarav")
+                        .lastName("Mehta")
+                        .email("aarav@northwind.test")
+                        .status(Employee.EmployeeStatus.ACTIVE)
+                        .build()));
         when(renderer.render(eq("Draft for {{employeeName}}"), eq("<p>Draft content</p>"), anyMap()))
                 .thenReturn(new RenderedGreeting("Draft for Aarav", "<p>Draft content</p>"));
 
@@ -133,7 +154,13 @@ class GreetingTemplateServiceTest {
                 "<p>Draft content</p>");
 
         assertEquals("Draft for Aarav", preview.subject());
-        verify(renderer).render(eq("Draft for {{employeeName}}"), eq("<p>Draft content</p>"), anyMap());
+        @SuppressWarnings("unchecked")
+        org.mockito.ArgumentCaptor<Map<String, String>> values = org.mockito.ArgumentCaptor.forClass(Map.class);
+        verify(renderer).render(eq("Draft for {{employeeName}}"), eq("<p>Draft content</p>"), values.capture());
+        assertEquals("Aarav", values.getValue().get("firstName"));
+        assertEquals("N-21", values.getValue().get("employeeCode"));
+        assertEquals("aarav@northwind.test", values.getValue().get("employeeEmail"));
+        assertEquals("hr@northwind.test", values.getValue().get("organisationEmail"));
         verify(overrideRepository, org.mockito.Mockito.never()).save(any(GreetingTemplateOverride.class));
     }
 

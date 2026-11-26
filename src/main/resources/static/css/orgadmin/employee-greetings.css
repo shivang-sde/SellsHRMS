@@ -299,9 +299,86 @@
 }
 
 .greetings-placeholder-buttons {
+    display: grid;
+    gap: 0.65rem;
+    max-height: 18rem;
+    overflow: auto;
+    padding: 0.25rem;
+}
+
+.greetings-variable-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 9rem;
+    gap: 0.5rem;
+}
+
+.greetings-variable-group h4 {
+    margin: 0 0 0.35rem;
+    color: #647084;
+    font-size: 0.72rem;
+    font-weight: 750;
+    letter-spacing: 0.045em;
+    text-transform: uppercase;
+}
+
+.greetings-variable-list {
     display: flex;
     flex-wrap: wrap;
     gap: 0.35rem;
+}
+
+.greetings-variable-button {
+    display: grid;
+    gap: 0.1rem;
+    padding: 0.38rem 0.5rem;
+    border: 1px solid #dfe5ec;
+    border-radius: 0.4rem;
+    background: #fff;
+    color: #253047;
+    text-align: left;
+}
+
+.greetings-variable-button:hover,
+.greetings-variable-button:focus-visible {
+    border-color: #4b72b8;
+    background: #f5f8fd;
+}
+
+.greetings-variable-button span {
+    font-size: 0.72rem;
+    font-weight: 650;
+}
+
+.greetings-variable-button code {
+    color: #596a84;
+    font-size: 0.68rem;
+}
+
+.greetings-rich-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin-bottom: 0.4rem;
+}
+
+.greetings-rich-editor {
+    min-height: 12rem;
+    overflow: auto;
+    background: #fff;
+}
+
+.greetings-rich-editor[contenteditable="false"] {
+    background: #f4f6f8;
+}
+
+.greetings-rich-editor:focus {
+    outline: 0;
+    border-color: #4b72b8;
+    box-shadow: 0 0 0 0.2rem rgb(75 114 184 / 18%);
+}
+
+.greetings-rich-editor img {
+    max-width: 100%;
 }
 
 .greetings-html-editor {
@@ -443,6 +520,10 @@
 
     .greetings-gallery-heading .form-select {
         max-width: none;
+    }
+
+    .greetings-variable-controls {
+        grid-template-columns: 1fr;
     }
 
     .greetings-preview-shell.mobile,

@@ -1,8 +1,6 @@
-
 /* =========================================================
-   SELLS HRMS — TOAST & MODAL
-   Corporate Blue / Cyan / Turquoise / Navy
-   Uses shared design tokens from layout.css
+   SELLS HRMS — TOAST & MODAL (REFACTORED)
+   Better spacing, alignment, and visual hierarchy
    ========================================================= */
 
 
@@ -12,20 +10,17 @@
 
 .toast-container {
     position: fixed;
-
     top: 24px;
     right: 24px;
-
-    z-index: var(--z-toast);
+    z-index: var(--z-toast, 9999);
 
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-
-    gap: 10px;
+    gap: 12px;
 
     width: max-content;
-    max-width: calc(100vw - 32px);
+    max-width: min(440px, calc(100vw - 32px));
 
     pointer-events: none;
 }
@@ -37,143 +32,158 @@
 
 .hrms-toast {
     position: relative;
-
     display: flex;
-    align-items: center;
-
+    align-items: flex-start;
     gap: 12px;
 
     width: max-content;
     min-width: min(320px, calc(100vw - 32px));
-    max-width: min(450px, calc(100vw - 32px));
+    max-width: min(440px, calc(100vw - 32px));
 
-    min-height: 58px;
+    padding: 14px 44px 14px 16px;
 
-    padding: 13px 42px 13px 16px;
+    color: var(--text-primary);
+    background-color: var(--surface, #fff);
 
-    color: var(--text-secondary) !important;
-    background-color: var(--surface) !important;
+    border: 1px solid var(--border, #e5e7eb);
+    border-left: 4px solid var(--brand-blue, #3b82f6);
+    border-radius: var(--radius-md, 8px);
 
-    border: 1px solid var(--border);
-    border-left: 3px solid var(--brand-blue);
-
-    border-radius: var(--radius);
-
-    box-shadow: var(--shadow-lg);
+    box-shadow:
+        0 4px 6px -1px rgba(15, 23, 42, 0.08),
+        0 10px 20px -5px rgba(15, 23, 42, 0.12);
 
     pointer-events: auto;
-
-    animation: toastSlideIn 0.25s ease-out forwards;
-
-    transition:
-        opacity var(--transition-normal),
-        transform var(--transition-normal),
-        box-shadow var(--transition-normal);
+    animation: toastSlideIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    transition: transform 0.2s ease, opacity 0.2s ease;
 }
 
-
-/* =========================================================
-   TOAST CONTENT
-   ========================================================= */
-
-.hrms-toast span {
-    color: var(--text-primary) !important;
-
-    font-size: var(--font-size-sm) !important;
-    font-weight: var(--font-weight-medium) !important;
-
-    line-height: var(--line-height-normal);
-
-    overflow-wrap: anywhere;
-}
-
+/* Icon wrapper — fixed size, never shifts */
 .hrms-toast i {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 20px;
+    height: 20px;
     flex-shrink: 0;
 
-    font-size: 1.1rem;
+    margin-top: 1px;
+    font-size: 1.05rem;
+    line-height: 1;
+}
+
+/* Message */
+.hrms-toast span,
+.hrms-toast .toast-message {
+    flex: 1;
+    color: var(--text-primary);
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.5;
+    letter-spacing: -0.005em;
+
+    word-break: break-word;
+    overflow-wrap: break-word;
 }
 
 
 /* =========================================================
    TOAST STATUS VARIANTS
-   Apply these classes to .hrms-toast
    ========================================================= */
 
 .hrms-toast.toast-success {
-    border-left-color: var(--success);
+    border-left-color: var(--success, #10b981);
+    background: linear-gradient(to right, rgba(16, 185, 129, 0.04), transparent 40%);
 }
-
-.hrms-toast.toast-success i {
-    color: var(--success);
-}
+.hrms-toast.toast-success i { color: var(--success, #10b981); }
 
 .hrms-toast.toast-error,
 .hrms-toast.toast-danger {
-    border-left-color: var(--danger);
+    border-left-color: var(--danger, #ef4444);
+    background: linear-gradient(to right, rgba(239, 68, 68, 0.05), transparent 40%);
 }
-
 .hrms-toast.toast-error i,
-.hrms-toast.toast-danger i {
-    color: var(--danger);
-}
+.hrms-toast.toast-danger i { color: var(--danger, #ef4444); }
 
 .hrms-toast.toast-warning {
-    border-left-color: var(--warning);
+    border-left-color: var(--warning, #f59e0b);
+    background: linear-gradient(to right, rgba(245, 158, 11, 0.05), transparent 40%);
 }
-
-.hrms-toast.toast-warning i {
-    color: var(--warning);
-}
+.hrms-toast.toast-warning i { color: var(--warning, #f59e0b); }
 
 .hrms-toast.toast-info {
-    border-left-color: var(--info);
+    border-left-color: var(--info, #0ea5e9);
+    background: linear-gradient(to right, rgba(14, 165, 233, 0.05), transparent 40%);
 }
-
-.hrms-toast.toast-info i {
-    color: var(--info);
-}
+.hrms-toast.toast-info i { color: var(--info, #0ea5e9); }
 
 
 /* =========================================================
-   TOAST DISMISS BUTTON
+   TOAST CLOSE BUTTON
    ========================================================= */
 
 .hrms-toast .toast-close,
 .hrms-toast .btn-close {
     position: absolute;
-
-    top: 50%;
-    right: 12px;
-
-    transform: translateY(-50%);
-
-    width: 24px;
-    height: 24px;
+    top: 12px;
+    right: 10px;
 
     display: inline-flex;
     align-items: center;
     justify-content: center;
 
+    width: 24px;
+    height: 24px;
     padding: 0;
 
-    color: var(--text-subtle);
-
-    background-color: transparent;
-
+    color: var(--text-subtle, #94a3b8);
+    background: transparent;
     border: none;
-    border-radius: var(--radius-sm);
+    border-radius: 6px;
 
+    font-size: 1.1rem;
+    line-height: 1;
     cursor: pointer;
 
-    transition:
-        color var(--transition-timing),
-        background-color var(--transition-timing);
+    transition: color 0.15s, background-color 0.15s;
 }
 
 .hrms-toast .toast-close:hover,
 .hrms-toast .btn-close:hover {
-    color: var(--brand-blue-dark);
-    background-color: var(--surface-blue);
+    color: var(--text-primary);
+    background: rgba(15, 23, 42, 0.06);
+}
+
+
+/* =========================================================
+   TOAST PROGRESS BAR
+   ========================================================= */
+
+.hrms-toast .toast-progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+
+    height: 2px;
+    background: var(--brand-blue, #3b82f6);
+    border-bottom-left-radius: inherit;
+    border-bottom-right-radius: inherit;
+
+    transform-origin: left;
+    animation: toastProgress 5s linear forwards;
+}
+
+.hrms-toast.toast-success .toast-progress { background: var(--success, #10b981); }
+.hrms-toast.toast-error   .toast-progress,
+.hrms-toast.toast-danger  .toast-progress { background: var(--danger, #ef4444); }
+.hrms-toast.toast-warning .toast-progress { background: var(--warning, #f59e0b); }
+.hrms-toast.toast-info    .toast-progress { background: var(--info, #0ea5e9); }
+
+@keyframes toastProgress {
+    from { transform: scaleX(1); }
+    to   { transform: scaleX(0); }
 }
 
 
@@ -183,12 +193,11 @@
 
 @keyframes toastSlideIn {
     from {
-        transform: translateX(30px);
+        transform: translateX(40px) scale(0.97);
         opacity: 0;
     }
-
     to {
-        transform: translateX(0);
+        transform: translateX(0) scale(1);
         opacity: 1;
     }
 }
@@ -198,35 +207,26 @@
         transform: translateX(0);
         opacity: 1;
     }
-
     to {
-        transform: translateX(30px);
+        transform: translateX(40px);
         opacity: 0;
     }
 }
 
-
-/* =========================================================
-   TOAST EXIT STATE
-   Optional class for existing dismiss logic
-   ========================================================= */
-
 .hrms-toast.toast-exit {
-    animation: toastSlideOut 0.2s ease-in forwards;
+    animation: toastSlideOut 0.22s ease-in forwards;
     pointer-events: none;
 }
 
 
 /* =========================================================
-   GLOBAL MODAL OVERLAY
+   MODAL OVERLAY
    ========================================================= */
 
 .modal-overlay {
     position: fixed;
-
     inset: 0;
-
-    z-index: var(--z-modal);
+    z-index: var(--z-modal, 1000);
 
     display: none;
     align-items: center;
@@ -236,43 +236,39 @@
     height: 100vh;
     height: 100dvh;
 
-    padding: var(--spacing-4);
-
-    background-color: rgba(7, 31, 61, 0.58);
-
-    backdrop-filter: blur(3px);
-    -webkit-backdrop-filter: blur(3px);
+    padding: 24px;
+    background-color: rgba(7, 31, 61, 0.55);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
 }
 
 
 /* =========================================================
-   MODAL BOX
+   MODAL BOX — better vertical rhythm
    ========================================================= */
 
 .modal-box {
     position: relative;
 
     width: 100%;
-    max-width: 400px;
-
-    max-height: calc(100dvh - 32px);
-
+    max-width: 420px;
+    max-height: calc(100dvh - 48px);
     overflow-y: auto;
 
-    padding: 26px 28px;
+    padding: 32px 28px 24px;
 
     color: var(--text-primary);
+    background-color: var(--surface, #fff);
 
-    background-color: var(--surface);
+    border: 1px solid var(--border, #e5e7eb);
+    border-radius: 14px;
 
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-
-    box-shadow: var(--shadow-xl);
+    box-shadow:
+        0 10px 15px -3px rgba(15, 23, 42, 0.1),
+        0 25px 50px -12px rgba(15, 23, 42, 0.25);
 
     text-align: center;
-
-    animation: modalFadeIn 0.22s ease-out;
+    animation: modalFadeIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 
@@ -285,19 +281,17 @@
     align-items: center;
     justify-content: center;
 
-    width: 52px;
-    height: 52px;
+    width: 56px;
+    height: 56px;
+    margin: 0 auto 18px;
 
-    margin: 0 auto 16px;
+    color: var(--brand-blue, #3b82f6);
+    background: rgba(59, 130, 246, 0.1);
+    border: 1px solid rgba(59, 130, 246, 0.2);
+    border-radius: 50%;
 
-    color: var(--brand-blue);
-
-    background: var(--surface-blue);
-
-    border: 1px solid var(--blue-200);
-    border-radius: var(--radius-full);
-
-    font-size: 1.45rem;
+    font-size: 1.5rem;
+    line-height: 1;
 }
 
 
@@ -309,21 +303,19 @@
 .modal-box h2,
 .modal-box h3,
 .modal-box h4 {
-    margin-bottom: 0.5rem;
-
+    margin: 0 0 8px;
     color: var(--text-primary);
-
-    font-weight: var(--font-weight-semibold);
-    letter-spacing: -0.025em;
+    font-size: 1.125rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.35;
 }
 
 .modal-box p {
-    margin-bottom: 0;
-
-    color: var(--text-muted);
-
-    font-size: var(--font-size-sm);
-    line-height: var(--line-height-relaxed);
+    margin: 0;
+    color: var(--text-muted, #64748b);
+    font-size: 0.875rem;
+    line-height: 1.55;
 }
 
 
@@ -335,131 +327,90 @@
     display: flex;
     align-items: center;
     justify-content: center;
-
     flex-wrap: wrap;
 
     gap: 10px;
-
-    margin-top: 22px;
+    margin-top: 24px;
 }
 
 
 /* =========================================================
-   MODAL PRIMARY BUTTON
+   BUTTONS
    ========================================================= */
 
-.btn-primary-hrms {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-
-    min-height: 38px;
-
-    padding: 0.55rem 1.125rem;
-
-    color: var(--primary-foreground);
-
-    background: var(--gradient-blue);
-
-    border: 1px solid var(--primary);
-    border-radius: var(--radius-sm);
-
-    font-size: var(--font-size-sm);
-    font-weight: var(--font-weight-semibold);
-
-    cursor: pointer;
-
-    transition:
-        background var(--transition-timing),
-        border-color var(--transition-timing),
-        box-shadow var(--transition-timing),
-        transform var(--transition-timing);
-}
-
-.btn-primary-hrms:hover {
-    color: var(--primary-foreground);
-
-    background: var(--primary-hover);
-    border-color: var(--primary-hover);
-
-    box-shadow: var(--shadow-brand);
-}
-
-.btn-primary-hrms:focus-visible {
-    outline: none;
-    box-shadow: var(--shadow-focus);
-}
-
-
-/* Danger confirmation */
-
-.btn-primary-hrms.btn-danger {
-    color: #ffffff;
-
-    background-color: var(--danger);
-
-    border-color: var(--danger);
-}
-
-.btn-primary-hrms.btn-danger:hover {
-    background-color: var(--danger-hover);
-    border-color: var(--danger-hover);
-}
-
-
-/* =========================================================
-   MODAL SECONDARY BUTTON
-   ========================================================= */
-
+.btn-primary-hrms,
 .btn-secondary-hrms {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 8px;
 
-    min-height: 38px;
+    min-height: 40px;
+    padding: 0.55rem 1.25rem;
 
-    padding: 0.55rem 1.125rem;
+    border-radius: 8px;
 
-    color: var(--text-secondary);
-
-    background-color: var(--surface);
-
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius-sm);
-
-    font-size: var(--font-size-sm);
-    font-weight: var(--font-weight-semibold);
-
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1;
     cursor: pointer;
 
     transition:
-        color var(--transition-timing),
-        background-color var(--transition-timing),
-        border-color var(--transition-timing),
-        box-shadow var(--transition-timing);
+        background 0.15s ease,
+        border-color 0.15s ease,
+        box-shadow 0.15s ease,
+        transform 0.1s ease;
+}
+
+.btn-primary-hrms {
+    color: #fff;
+    background: var(--brand-blue, #3b82f6);
+    border: 1px solid var(--brand-blue, #3b82f6);
+}
+
+.btn-primary-hrms:hover {
+    background: var(--primary-hover, #2563eb);
+    border-color: var(--primary-hover, #2563eb);
+    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+}
+
+.btn-primary-hrms:active {
+    transform: translateY(1px);
+}
+
+.btn-primary-hrms.btn-danger {
+    color: #fff;
+    background: var(--danger, #ef4444);
+    border-color: var(--danger, #ef4444);
+}
+
+.btn-primary-hrms.btn-danger:hover {
+    background: var(--danger-hover, #dc2626);
+    border-color: var(--danger-hover, #dc2626);
+    box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+}
+
+.btn-secondary-hrms {
+    color: var(--text-secondary, #475569);
+    background-color: var(--surface, #fff);
+    border: 1px solid var(--border-strong, #cbd5e1);
 }
 
 .btn-secondary-hrms:hover {
-    color: var(--brand-blue-dark);
-
-    background-color: var(--surface-blue);
-
-    border-color: var(--blue-200);
+    color: var(--text-primary, #0f172a);
+    background-color: var(--surface-blue, #f1f5f9);
+    border-color: var(--blue-200, #bfdbfe);
 }
 
+.btn-primary-hrms:focus-visible,
 .btn-secondary-hrms:focus-visible {
     outline: none;
-    box-shadow: var(--shadow-focus);
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.35);
 }
-
-
-/* =========================================================
-   BUTTON DISABLED STATE
-   ========================================================= */
 
 .btn-primary-hrms:disabled,
 .btn-secondary-hrms:disabled {
-    opacity: 0.5;
+    opacity: 0.55;
     cursor: not-allowed;
 }
 
@@ -471,9 +422,8 @@
 @keyframes modalFadeIn {
     from {
         opacity: 0;
-        transform: translateY(8px) scale(0.985);
+        transform: translateY(10px) scale(0.97);
     }
-
     to {
         opacity: 1;
         transform: translateY(0) scale(1);
@@ -486,15 +436,15 @@
    ========================================================= */
 
 @media (max-width: 768px) {
-
     .toast-container {
         top: 16px;
         right: 16px;
-        max-width: calc(100vw - 32px);
+        max-width: calc(100vw - 24px);
     }
 
     .hrms-toast {
-        min-width: min(300px, calc(100vw - 32px));
+        min-width: min(300px, calc(100vw - 24px));
+        padding: 13px 42px 13px 14px;
     }
 }
 
@@ -504,17 +454,13 @@
    ========================================================= */
 
 @media (max-width: 576px) {
-
     .toast-container {
         top: 12px;
         right: 12px;
         left: 12px;
-
         align-items: stretch;
-
         width: auto;
         max-width: none;
-
         gap: 8px;
     }
 
@@ -523,43 +469,43 @@
         min-width: 0;
         max-width: none;
 
-        min-height: 54px;
-
-        padding: 12px 40px 12px 14px;
-
-        border-radius: var(--radius-sm);
+        padding: 12px 38px 12px 14px;
+        border-radius: 10px;
     }
 
-    .hrms-toast span {
-        font-size: 0.8125rem !important;
+    .hrms-toast span,
+    .hrms-toast .toast-message {
+        font-size: 0.8125rem;
     }
 
     .modal-overlay {
-        padding: 0.875rem;
+        padding: 16px;
+        align-items: flex-end;
     }
 
     .modal-box {
         max-width: 100%;
-
-        padding: 22px 18px;
-
-        border-radius: var(--radius);
+        padding: 26px 20px 20px;
+        border-radius: 16px;
+        max-height: calc(100dvh - 32px);
     }
 
     .modal-icon {
-        width: 46px;
-        height: 46px;
-
-        font-size: 1.25rem;
+        width: 50px;
+        height: 50px;
+        font-size: 1.35rem;
+        margin-bottom: 16px;
     }
 
     .modal-actions {
         gap: 8px;
+        margin-top: 20px;
     }
 
     .btn-primary-hrms,
     .btn-secondary-hrms {
-        flex: 1 1 auto;
+        flex: 1 1 0;
+        min-width: 0;
     }
 }
 
@@ -569,18 +515,18 @@
    ========================================================= */
 
 @media (max-width: 360px) {
-
     .modal-box {
-        padding: 20px 14px;
+        padding: 22px 16px 18px;
     }
 
     .modal-actions {
         flex-direction: column-reverse;
-        align-items: stretch;
+        gap: 8px;
     }
 
     .btn-primary-hrms,
     .btn-secondary-hrms {
+        flex: 1 1 auto;
         width: 100%;
     }
 }
@@ -591,15 +537,16 @@
    ========================================================= */
 
 @media (prefers-reduced-motion: reduce) {
-
     .hrms-toast,
     .modal-box {
         animation: none !important;
     }
 
     .hrms-toast,
+    .hrms-toast .toast-progress,
     .btn-primary-hrms,
     .btn-secondary-hrms {
         transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
     }
 }

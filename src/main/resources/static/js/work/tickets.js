@@ -1,6 +1,7 @@
 let allTickets = [];
 let allProjects = [];
 let allSubordinates = [];
+
 let editingTicketId = null;
 let showingOnlyMyTickets = false;
 
@@ -50,7 +51,9 @@ function resolveAttachmentHref(fileUrl) {
 // ============================================================
 async function loadProjects() {
   try {
-    allProjects = (await projectAPI.getByEmployee(window.APP.EMPLOYEE_ID)) || [];
+    const res = await projectAPI.getByEmployee(window.APP.EMPLOYEE_ID);
+    allProjects = Array.isArray(res) ? res : (res?.data || []);
+    
     const options = allProjects
       .map((p) => `<option value="${p.id}">${escapeHtml(p.name)}</option>`)
       .join("");
@@ -70,8 +73,9 @@ async function loadProjects() {
 // ============================================================
 async function loadSubordinates() {
   try {
-    const subs = await employeeAPI.getSubordinates(window.APP.EMPLOYEE_ID);
-    allSubordinates = subs || [];
+    const subsRes = await employeeAPI.getSubordinates(window.APP.EMPLOYEE_ID);
+    allSubordinates = Array.isArray(subsRes) ? subsRes : (subsRes?.data || []);
+    
     const options = allSubordinates
       .map(
         (e) =>
@@ -92,55 +96,80 @@ async function loadSubordinates() {
 }
 
 // ============================================================
-// LOAD & RENDER TICKETS
+// LOAD & RENDER TICKETS (FIXED)
+// ============================================================
+// ============================================================
+// LOAD & RENDER TICKETS (BULLETPROOF FIX)
 // ============================================================
 async function loadTickets() {
   try {
     showingOnlyMyTickets = false;
-    loadingUtils.show("#ticketsTable tbody");
-    allTickets = (await ticketAPI.getIndependent()) || [];
+    if ($("#ticketsTable tbody").length) loadingUtils.show("#ticketsTable tbody");
+    
+    const res = await ticketAPI.getById(window.APP.EMPLOYEE_ID);
+    
+    // --- DEBUG LOG ---
+    console.log("RAW API RESPONSE:", res);
+    // -----------------
+
+    // Bulletproof extraction: find the array no matter how it's wrapped
+    let ticketArray = null;
+
+    if (Array.isArray(res)) {
+      ticketArray = res;
+    } else if (res && typeof res === "object") {
+      // Try common keys first
+      if (Array.isArray(res.data)) ticketArray = res.data;
+      else if (Array.isArray(res.content)) ticketArray = res.content;
+      else if (Array.isArray(res.items)) ticketArray = res.items;
+      else if (Array.isArray(res.results)) ticketArray = res.results;
+      else {
+        // Deep search: find the first array of objects in the response
+        const findArray = (obj) => {
+          for (let key in obj) {
+            if (Array.isArray(obj[key])) return obj[key];
+            if (obj[key] && typeof obj[key] === "object") {
+              const found = findArray(obj[key]);
+              if (found) return found;
+            }
+          }
+          return null;
+        };
+        ticketArray = findArray(res);
+      }
+    }
+
+    // Final fail-safe
+    allTickets = Array.isArray(ticketArray) ? ticketArray : [];
+    
     renderTickets(allTickets);
   } catch (error) {
     console.error("Failed to load tickets:", error);
     if (typeof showToast === "function") {
       showToast("error", "Failed to load tickets");
     }
+    renderTickets([]); // Ensure UI still shows empty state, not a crash
   } finally {
-    loadingUtils.hide();
-  }
-}
-
-async function loadMyTickets() {
-  try {
-    showingOnlyMyTickets = true;
-    loadingUtils.show("#ticketsTable tbody");
-    const myId = String(window.APP.EMPLOYEE_ID);
-    const source = allTickets.length ? allTickets : (await ticketAPI.getIndependent()) || [];
-    const mine = source.filter(
-      (t) =>
-        String(t.createdById) === myId ||
-        (Array.isArray(t.assigneeIds) && t.assigneeIds.map(String).includes(myId))
-    );
-    renderTickets(mine);
-  } catch (error) {
-    console.error("Failed to load my tickets:", error);
-    if (typeof showToast === "function") {
-      showToast("error", "Failed to filter my tickets");
-    }
-  } finally {
-    loadingUtils.hide();
+    if (typeof loadingUtils !== 'undefined') loadingUtils.hide();
   }
 }
 
 function renderTickets(tickets) {
   const tbody = $("#ticketsTable tbody");
 
-  if (!tickets || tickets.length === 0) {
+  // Hard fail-safe: If it's STILL not an array, force empty state
+  if (!tickets || !Array.isArray(tickets) || tickets.length === 0) {
     tbody.html(`
       <tr>
-        <td colspan="6" class="text-center text-muted py-5">
-          <i class="fas fa-ticket-alt fa-2x mb-2 opacity-50 d-block"></i>
-          <span class="small">No tickets found</span>
+        <td colspan="6" class="is-flush">
+          <div class="wk-empty">
+            <span class="wk-empty-icon"><i class="fas fa-ticket" aria-hidden="true"></i></span>
+            <div class="wk-empty-title">No tickets found</div>
+            <p class="wk-empty-text">Create a ticket to track an issue, or clear the filters to see everything again.</p>
+            <button type="button" class="wk-btn wk-btn-secondary" onclick="openTicketModal()">
+              <i class="fas fa-plus"></i> New ticket
+            </button>
+          </div>
         </td>
       </tr>
     `);
@@ -149,44 +178,40 @@ function renderTickets(tickets) {
 
   const html = tickets
     .map((t) => {
-      const desc = t.description || "";
-      const shortDesc = `${desc.substring(0, 60)}${desc.length > 60 ? "..." : ""}`;
       return `
         <tr class="ticket-row">
-          <td class="ps-4">
-            <a href="${window.APP.CONTEXT_PATH}/work/tickets/${t.id}"
-               class="fw-semibold text-slate-900 text-decoration-none">
-              ${escapeHtml(t.title)}
-            </a>
-            ${
-              shortDesc
-                ? `<div class="small text-muted mt-1">${escapeHtml(shortDesc)}</div>`
-                : ""
-            }
+          <td>
+            <div class="wk-identity">
+              <span class="wk-identity-icon"><i class="fas fa-ticket" aria-hidden="true"></i></span>
+              <div class="wk-identity-main">
+                <a href="${window.APP.CONTEXT_PATH}/work/tickets/${t.id}" class="wk-identity-title">${escapeHtml(t.title)}</a>
+                ${t.description ? `<div class="wk-identity-sub">${escapeHtml(t.description)}</div>` : ""}
+              </div>
+            </div>
           </td>
           <td>${getStatusBadge(t.status)}</td>
-          <td class="text-slate-700 small">${escapeHtml(t.createdByName || "-")}</td>
-          <td class="text-muted small tabular-nums">${formatDate(t.startDate)}</td>
-          <td class="text-muted small tabular-nums">${formatDate(t.endDate)}</td>
-          <td class="pe-4 text-end">
-            <div class="btn-group btn-group-sm">
+          <td>${escapeHtml(t.createdByName || "-")}</td>
+          <td class="is-num">${formatDate(t.startDate)}</td>
+          <td class="is-num">${formatDate(t.endDate)}</td>
+          <td class="is-actions">
+            <div class="wk-table-actions">
               ${
                 t.status === "OPEN"
-                  ? `<button type="button" class="btn btn-outline-success rounded-pill px-2 fw-semibold me-1" onclick="startTicket(${t.id})">Start</button>`
+                  ? `<button type="button" class="wk-btn wk-btn-secondary" onclick="startTicket(${t.id})">Start</button>`
                   : ""
               }
               ${
                 t.status === "IN_PROGRESS"
-                  ? `<button type="button" class="btn btn-outline-primary rounded-pill px-2 fw-semibold me-1" onclick="completeTicket(${t.id})">Complete</button>`
+                  ? `<button type="button" class="wk-btn wk-btn-secondary" onclick="completeTicket(${t.id})">Complete</button>`
                   : ""
               }
-              <button type="button" class="btn btn-light text-primary" onclick="viewTicket(${t.id})" title="View Details">
+              <button type="button" class="wk-icon-btn is-primary" onclick="viewTicket(${t.id})" title="View ticket" aria-label="View ${escapeHtml(t.title)}">
                 <i class="fas fa-eye"></i>
               </button>
-              <button type="button" class="btn btn-light text-warning" onclick="editTicket(${t.id})" title="Edit">
-                <i class="fas fa-edit"></i>
+              <button type="button" class="wk-icon-btn" onclick="editTicket(${t.id})" title="Edit ticket" aria-label="Edit ${escapeHtml(t.title)}">
+                <i class="fas fa-pen"></i>
               </button>
-              <button type="button" class="btn btn-light text-danger" onclick="deleteTicket(${t.id})" title="Delete">
+              <button type="button" class="wk-icon-btn is-danger" onclick="deleteTicket(${t.id})" title="Delete ticket" aria-label="Delete ${escapeHtml(t.title)}">
                 <i class="fas fa-trash"></i>
               </button>
             </div>
@@ -209,8 +234,15 @@ function openTicketModal() {
   $('[name="status"]').val("OPEN");
   $("#ticketAttachmentsList").empty();
   $("#ticketActivityList").empty();
-  $("#ticketDetailsTab").tab("show");
+  showTicketDetailsTab();
   modalUtils.open("ticketModal");
+}
+
+function showTicketDetailsTab() {
+  const tabEl = document.getElementById("ticketDetailsTab");
+  if (tabEl && window.bootstrap?.Tab) {
+    bootstrap.Tab.getOrCreateInstance(tabEl).show();
+  }
 }
 
 // ============================================================
@@ -242,9 +274,8 @@ async function editTicket(id) {
       $("#ticketAssigneesSelect").val(ticket.assigneeIds.map(String));
     }
 
-    $("#ticketDetailsTab").tab("show");
-    modalUtils.open("ticketModal");
-  } catch (err) {
+    showTicketDetailsTab();
+    modalUtils.open("ticketModal");  } catch (err) {
     console.error(err);
     if (typeof showToast === "function") {
       showToast("error", "Failed to load ticket details");
@@ -316,7 +347,9 @@ function addAttachmentRow() {
     <div class="attachment-row d-flex flex-column flex-sm-row align-items-sm-center gap-2 mb-2">
       <input type="file" class="form-control" name="attachments">
       <input type="text" class="form-control" name="attachmentDescriptions" placeholder="Add note or description (optional)">
-      <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" onclick="$(this).closest('.attachment-row').remove()" aria-label="Remove attachment row">×</button>
+      <button type="button" class="wk-icon-btn is-danger flex-shrink-0" onclick="$(this).closest('.attachment-row').remove()" title="Remove row" aria-label="Remove attachment row">
+        <i class="fas fa-xmark"></i>
+      </button>
     </div>
   `);
 }
@@ -327,28 +360,22 @@ async function loadTicketAttachments(ticketId) {
     const list = $("#ticketAttachmentsList");
 
     if (!attachments.length) {
-      list.html('<p class="text-muted small mb-0">No attachments yet.</p>');
+      list.html('<p class="form-text mb-0">No attachments yet.</p>');
       return;
     }
 
     const html = attachments
       .map(
         (a) => `
-        <div class="border rounded-3 p-2 mb-2 bg-white d-flex justify-content-between align-items-center gap-2">
-          <div class="min-w-0">
-            <i class="fas fa-paperclip me-2 text-primary"></i>
-            <a href="${sanitizeUrl(a.fileUrl)}" target="_blank" rel="noopener noreferrer" class="fw-semibold text-decoration-none">
-              ${escapeHtml(a.fileName)}
-            </a>
-            ${
-              a.fileSizeKB !== undefined && a.fileSizeKB !== null
-                ? `<small class="text-muted ms-1">(${Number(a.fileSizeKB).toFixed(1)} KB)</small>`
-                : ""
-            }
+        <div class="wk-file">
+          <span class="wk-file-icon"><i class="fas fa-paperclip" aria-hidden="true"></i></span>
+          <div class="wk-file-main">
+            <a href="${sanitizeUrl(a.fileUrl)}" target="_blank" rel="noopener noreferrer" class="wk-file-name">${escapeHtml(a.fileName)}</a>
+            <div class="wk-file-meta">
+              ${a.fileSizeKB !== undefined && a.fileSizeKB !== null ? `${Number(a.fileSizeKB).toFixed(1)} KB · ` : ""}
+              ${escapeHtml(a.uploadedByName || "Unknown")} · ${formatDateTime(a.uploadedAt)}
+            </div>
           </div>
-          <span class="text-muted small flex-shrink-0">
-            by ${escapeHtml(a.uploadedByName || "N/A")} on ${formatDateTime(a.uploadedAt)}
-          </span>
         </div>
       `
       )
@@ -356,7 +383,7 @@ async function loadTicketAttachments(ticketId) {
     list.html(html);
   } catch (err) {
     $("#ticketAttachmentsList").html(
-      '<p class="text-danger small mb-0">Failed to load attachments</p>'
+      '<p class="small wk-text-danger mb-0">Failed to load attachments</p>'
     );
   }
 }
@@ -391,19 +418,17 @@ async function loadTicketActivity(ticketId) {
     const list = $("#ticketActivityList");
 
     if (!activities.length) {
-      list.html('<li class="list-group-item text-muted text-center small py-4">No activity yet</li>');
+      list.html('<li class="wk-empty"><div class="wk-empty-title">No activity yet</div><p class="wk-empty-text">Changes to this ticket will be recorded here.</p></li>');
       return;
     }
 
     const html = activities
       .map(
         (a) => `
-        <li class="list-group-item px-3 py-2">
-          <strong class="text-slate-900">${escapeHtml(a.employeeName || "System")}</strong>
-          <span class="text-muted small ms-1">(${formatDateTime(a.createdAt)})</span><br>
-          <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 mt-1">
-            ${escapeHtml(a.activityType || "")}: ${escapeHtml(a.description || "")}
-          </span>
+        <li class="wk-timeline-item">
+          <div class="wk-timeline-title">${escapeHtml(a.employeeName || "System")} · ${escapeHtml(String(a.activityType || "").replace(/_/g, " ").toLowerCase())}</div>
+          ${a.description ? `<div class="wk-timeline-text">${escapeHtml(a.description)}</div>` : ""}
+          <div class="wk-timeline-time">${formatDateTime(a.createdAt)}</div>
         </li>
       `
       )
@@ -411,7 +436,7 @@ async function loadTicketActivity(ticketId) {
     list.html(html);
   } catch (err) {
     $("#ticketActivityList").html(
-      '<li class="list-group-item text-danger text-center small py-4">Failed to load activities</li>'
+      '<li class="small wk-text-danger py-3">Failed to load activity</li>'
     );
   }
 }
@@ -509,24 +534,14 @@ function deleteTicket(id) {
   );
 }
 
-function getStatusBadge(status) {
-  const s = String(status || "").toUpperCase();
-  const styles = {
-    OPEN: "bg-info bg-opacity-10 text-info border border-info border-opacity-25",
-    IN_PROGRESS: "bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25",
-    ON_HOLD: "bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25",
-    COMPLETED: "bg-success bg-opacity-10 text-success border border-success border-opacity-25",
-    RESOLVED: "bg-success bg-opacity-10 text-success border border-success border-opacity-25",
-    CANCELLED: "bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25",
-    CLOSED: "bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25",
-  };
-  const label = escapeHtml(s.replace(/_/g, " ") || "UNKNOWN");
-  return `<span class="badge ${styles[s] || "bg-secondary bg-opacity-10 text-secondary"}">${label}</span>`;
-}
-
 // ============================================================
 // SEARCH & FILTER
 // ============================================================
+function loadMyTickets() {
+  showingOnlyMyTickets = true;
+  filterTickets();
+}
+
 async function handleSearch() {
   const keyword = ($("#ticketSearchInput").val() || $("#searchInput").val() || "").trim();
   if (keyword.length < 2) {
@@ -679,12 +694,15 @@ function filterSubordinateTickets() {
 function renderSubordinateTickets(tickets) {
   const tbody = $("#subordinateTicketsTable tbody");
 
-  if (!tickets || !tickets.length) {
+  if (!tickets || !Array.isArray(tickets) || !tickets.length) {
     tbody.html(`
       <tr>
-        <td colspan="7" class="text-center text-muted py-5">
-          <i class="fas fa-ticket-alt fa-2x mb-2 opacity-50 d-block"></i>
-          <span class="small">No subordinate tickets found</span>
+        <td colspan="7" class="is-flush">
+          <div class="wk-empty">
+            <span class="wk-empty-icon"><i class="fas fa-users" aria-hidden="true"></i></span>
+            <div class="wk-empty-title">No team tickets in this window</div>
+            <p class="wk-empty-text">Try widening the date range, or clear the status and employee filters.</p>
+          </div>
         </td>
       </tr>
     `);
@@ -694,44 +712,52 @@ function renderSubordinateTickets(tickets) {
   const html = tickets
     .map((t) => {
       const employeeName = t.createdByName || "Unknown";
-      const assigneesHtml =
-        t.assigneeNames && t.assigneeNames.length
-          ? t.assigneeNames
-              .map(
-                (n) =>
-                  `<span class="badge bg-light text-slate-700 border me-1">${escapeHtml(n)}</span>`
-              )
-              .join("")
-          : '<span class="text-muted small">Unassigned</span>';
+      const initials = String(employeeName)
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part.charAt(0))
+        .join("")
+        .toUpperCase();
 
-      const desc = t.description || "";
-      const shortDesc = `${desc.substring(0, 80)}${desc.length > 80 ? "..." : ""}`;
+      const names = t.assigneeNames || [];
+      const assigneesHtml = names.length
+        ? `<div class="wk-chip-row">
+             ${names
+               .slice(0, 2)
+               .map((n) => `<span class="wk-chip wk-chip--muted">${escapeHtml(n)}</span>`)
+               .join("")}
+             ${names.length > 2 ? `<span class="wk-chip wk-chip--plain wk-text-muted">+${names.length - 2}</span>` : ""}
+           </div>`
+        : '<span class="wk-text-muted">Unassigned</span>';
 
       return `
         <tr>
-          <td class="ps-4">
-            <div class="fw-semibold text-slate-900">${escapeHtml(t.title)}</div>
-            ${
-              shortDesc
-                ? `<small class="text-muted text-truncate d-block" style="max-width:300px;">${escapeHtml(shortDesc)}</small>`
-                : ""
-            }
-          </td>
-          <td class="text-slate-700 small">
-            <div class="d-flex align-items-center">
-              <i class="fas fa-user-circle text-muted me-2"></i>
-              <span>${escapeHtml(employeeName)}</span>
+          <td>
+            <div class="wk-identity">
+              <span class="wk-identity-icon"><i class="fas fa-ticket" aria-hidden="true"></i></span>
+              <div class="wk-identity-main">
+                <span class="wk-identity-title">${escapeHtml(t.title)}</span>
+                ${t.description ? `<div class="wk-identity-sub">${escapeHtml(t.description)}</div>` : ""}
+              </div>
             </div>
+          </td>
+          <td>
+            <span class="wk-person">
+              <span class="wk-avatar">${escapeHtml(initials || "?")}</span>
+              <span class="wk-person-name">${escapeHtml(employeeName)}</span>
+            </span>
           </td>
           <td>${getStatusBadge(t.status)}</td>
           <td>${assigneesHtml}</td>
-          <td class="text-muted small tabular-nums">${formatDate(t.startDate)}</td>
-          <td class="text-muted small tabular-nums">${formatDate(t.endDate)}</td>
-          <td class="pe-4 text-end">
-            <button type="button" class="btn btn-sm btn-light text-primary" onclick="viewSubordinateTicketDetail(${t.id})"
-                    title="View Details">
-              <i class="fas fa-eye"></i>
-            </button>
+          <td class="is-num">${formatDate(t.startDate)}</td>
+          <td class="is-num">${formatDate(t.endDate)}</td>
+          <td class="is-actions">
+            <div class="wk-table-actions">
+              <button type="button" class="wk-icon-btn is-primary" onclick="viewSubordinateTicketDetail(${t.id})" title="View details" aria-label="View ${escapeHtml(t.title)}">
+                <i class="fas fa-eye"></i>
+              </button>
+            </div>
           </td>
         </tr>
       `;
@@ -797,103 +823,78 @@ async function viewSubordinateTicketDetail(ticketId) {
 function buildSubTicketDetailHtml(ticket) {
   const assigneesHtml =
     ticket.assigneeNames && ticket.assigneeNames.length
-      ? ticket.assigneeNames
-          .map(
-            (n) =>
-              `<span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 me-1">${escapeHtml(
-                n
-              )}</span>`
-          )
-          .join("")
-      : '<em class="text-muted">Unassigned</em>';
+      ? `<div class="wk-chip-row">${ticket.assigneeNames
+          .map((n) => `<span class="wk-chip wk-chip--open">${escapeHtml(n)}</span>`)
+          .join("")}</div>`
+      : '<span class="wk-text-muted">Unassigned</span>';
 
   return `
-    <div class="row g-4">
-      <div class="col-md-6">
-        <div class="border rounded-3 p-3 bg-white h-100">
-          <h6 class="text-muted small text-uppercase fw-bold mb-2">
-            <i class="fas fa-info-circle me-1"></i> Status
-          </h6>
-          <div class="mb-2">${getStatusBadge(ticket.status)}</div>
-          <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25">
-            Independent Ticket
-          </span>
-        </div>
+    <div class="wk-detail-summary">
+      <div class="wk-summary-box">
+        <span class="wk-summary-label">Status</span>
+        ${getStatusBadge(ticket.status)}
       </div>
+      <div class="wk-summary-box">
+        <span class="wk-summary-label">Type</span>
+        <span class="wk-chip wk-chip--muted">Independent ticket</span>
+      </div>
+    </div>
 
-      <div class="col-md-6">
-        <div class="border rounded-3 p-3 bg-white h-100">
-          <h6 class="text-muted small text-uppercase fw-bold mb-2">
-            <i class="fas fa-users me-1"></i> People
-          </h6>
-          <div class="d-flex flex-column gap-1 small">
-            <div><strong>Created By:</strong> ${escapeHtml(ticket.createdByName || "N/A")}</div>
-            <div><strong>Assignees:</strong> ${assigneesHtml}</div>
-          </div>
-        </div>
-      </div>
+    <div class="wk-form-section">
+      <div class="wk-form-section-title"><i class="fas fa-align-left" aria-hidden="true"></i> Description</div>
+      <div class="wk-prose">${
+        ticket.description
+          ? escapeHtml(ticket.description)
+          : '<span class="wk-text-muted">No description provided.</span>'
+      }</div>
+    </div>
 
-      <div class="col-12">
-        <h6 class="text-muted small text-uppercase fw-bold mb-2">
-          <i class="fas fa-align-left me-1"></i> Description
-        </h6>
-        <div class="border rounded-3 p-3 bg-white small" style="min-height: 60px;">
-          ${
-            ticket.description
-              ? escapeHtml(ticket.description)
-              : '<em class="text-muted">No description provided</em>'
-          }
+    <div class="wk-form-section">
+      <div class="wk-form-section-title"><i class="fas fa-users" aria-hidden="true"></i> People</div>
+      <dl class="wk-facts">
+        <div class="wk-fact">
+          <dt>Created by</dt>
+          <dd>${escapeHtml(ticket.createdByName || "—")}</dd>
         </div>
-      </div>
+        <div class="wk-fact">
+          <dt>Assignees</dt>
+          <dd>${assigneesHtml}</dd>
+        </div>
+      </dl>
+    </div>
 
-      <div class="col-md-4">
-        <div class="small">
-          <strong><i class="fas fa-calendar-plus me-1"></i> Start Date:</strong><br>
-          <span class="tabular-nums">${
-            ticket.startDate ? formatDate(ticket.startDate) : '<span class="text-muted">—</span>'
-          }</span>
+    <div class="wk-form-section">
+      <div class="wk-form-section-title"><i class="fas fa-clock" aria-hidden="true"></i> Timeline</div>
+      <dl class="wk-facts wk-facts--3">
+        <div class="wk-fact">
+          <dt>Start</dt>
+          <dd>${ticket.startDate ? formatDate(ticket.startDate) : "—"}</dd>
         </div>
-      </div>
-      <div class="col-md-4">
-        <div class="small">
-          <strong><i class="fas fa-calendar-check me-1"></i> End Date:</strong><br>
-          <span class="tabular-nums">${
-            ticket.endDate ? formatDate(ticket.endDate) : '<span class="text-muted">—</span>'
-          }</span>
+        <div class="wk-fact">
+          <dt>Due</dt>
+          <dd>${ticket.endDate ? formatDate(ticket.endDate) : "—"}</dd>
         </div>
-      </div>
-      ${
-        ticket.actualCompletionDate
-          ? `
-        <div class="col-md-4">
-          <div class="small">
-            <strong><i class="fas fa-flag-checkered me-1"></i> Completed:</strong><br>
-            <span class="tabular-nums">${formatDate(ticket.actualCompletionDate)}</span>
-          </div>
+        <div class="wk-fact">
+          <dt>Completed</dt>
+          <dd>${ticket.actualCompletionDate ? formatDate(ticket.actualCompletionDate) : "—"}</dd>
         </div>
-      `
-          : ""
-      }
+      </dl>
+    </div>
 
-      <div class="col-12">
-        <h6 class="text-muted small text-uppercase fw-bold mb-2">
-          <i class="fas fa-paperclip me-1"></i> Attachments
-        </h6>
-        <div id="subTicketAttachmentsList">
-          <div class="text-center py-2">
-            <div class="spinner-border spinner-border-sm text-primary"></div>
-          </div>
+    <div class="wk-form-section">
+      <div class="wk-form-section-title"><i class="fas fa-paperclip" aria-hidden="true"></i> Attachments</div>
+      <div id="subTicketAttachmentsList">
+        <div class="text-center py-2">
+          <div class="spinner-border spinner-border-sm" role="status"></div>
         </div>
       </div>
+    </div>
 
-      <div class="col-12">
-        <h6 class="text-muted small text-uppercase fw-bold mb-2">
-          <i class="fas fa-history me-1"></i> Activity Log
-        </h6>
-        <div id="subTicketActivityLog" class="border rounded-3 p-3 bg-white" style="max-height: 200px; overflow-y: auto;">
-          <div class="text-center py-2">
-            <div class="spinner-border spinner-border-sm text-primary"></div>
-          </div>
+    <div class="wk-form-section">
+      <div class="wk-form-section-title"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i> Activity log</div>
+      <div id="subTicketActivityLog" style="max-height: 220px; overflow-y: auto;">
+        <div class="text-center py-2">
+          <div class="spinner-border spinner-border-sm" role="status"></div>
         </div>
       </div>
     </div>
@@ -904,30 +905,20 @@ function renderSubTicketAttachments(attachments) {
   const container = $("#subTicketAttachmentsList");
 
   if (!attachments || !attachments.length) {
-    container.html('<p class="text-muted small mb-0">No attachments.</p>');
+    container.html('<p class="form-text mb-0">No attachments.</p>');
     return;
   }
 
   const html = attachments
     .map(
       (a) => `
-      <div class="d-flex align-items-center gap-2 mb-2 p-2 border rounded-3 bg-white">
-        <i class="fas fa-file text-muted"></i>
-        <div class="flex-grow-1 small min-w-0">
-          <a href="${resolveAttachmentHref(a.fileUrl)}" target="_blank" rel="noopener noreferrer" class="fw-semibold text-decoration-none">
-            ${escapeHtml(a.fileName)}
-          </a>
-          ${
-            a.description
-              ? `<div class="text-muted">${escapeHtml(a.description)}</div>`
-              : ""
-          }
+      <div class="wk-file">
+        <span class="wk-file-icon"><i class="fas fa-file" aria-hidden="true"></i></span>
+        <div class="wk-file-main">
+          <a href="${resolveAttachmentHref(a.fileUrl)}" target="_blank" rel="noopener noreferrer" class="wk-file-name">${escapeHtml(a.fileName)}</a>
+          ${a.description ? `<div class="wk-file-desc">${escapeHtml(a.description)}</div>` : ""}
+          <div class="wk-file-meta">${a.fileSizeKB ? `${Math.round(a.fileSizeKB)} KB` : "Attachment"}</div>
         </div>
-        ${
-          a.fileSizeKB
-            ? `<span class="text-muted small tabular-nums">${Math.round(a.fileSizeKB)} KB</span>`
-            : ""
-        }
       </div>
     `
     )
@@ -940,43 +931,23 @@ function renderSubTicketActivities(activities) {
   const container = $("#subTicketActivityLog");
 
   if (!activities || !activities.length) {
-    container.html('<p class="text-muted small mb-0">No activity yet.</p>');
+    container.html('<p class="form-text mb-0">No activity yet.</p>');
     return;
   }
-
-  const icons = {
-    TICKET_CREATED: "plus-circle",
-    TICKET_UPDATED: "edit",
-    STATUS_CHANGED: "exchange-alt",
-    ASSIGNEES_UPDATED: "user-plus",
-    ATTACHMENT_UPLOADED: "paperclip",
-    ATTACHMENT_REMOVED: "times-circle",
-    COMMENT: "comment",
-  };
 
   const html = activities
     .map(
       (a) => `
-      <div class="d-flex gap-2 mb-2 small">
-        <div class="flex-shrink-0">
-          <i class="fas fa-${icons[a.activityType] || "circle"} text-primary mt-1"></i>
-        </div>
-        <div class="flex-grow-1">
-          <strong class="text-slate-900">${escapeHtml(a.employeeName || "System")}</strong>
-          <span class="text-muted ms-1">${escapeHtml(
-            (a.activityType || "").replace(/_/g, " ")
-          )}</span>
-          ${
-            a.description
-              ? `<div class="text-muted">${escapeHtml(a.description)}</div>`
-              : ""
-          }
-          <div class="text-muted" style="font-size: 0.75rem;">${formatDateTime(a.createdAt)}</div>
-        </div>
+      <div class="wk-timeline-item">
+        <div class="wk-timeline-title">${escapeHtml(a.employeeName || "System")} · ${escapeHtml(
+          (a.activityType || "").replace(/_/g, " ").toLowerCase()
+        )}</div>
+        ${a.description ? `<div class="wk-timeline-text">${escapeHtml(a.description)}</div>` : ""}
+        <div class="wk-timeline-time">${formatDateTime(a.createdAt)}</div>
       </div>
     `
     )
     .join("");
 
-  container.html(html);
+  container.html(`<ul class="wk-timeline">${html}</ul>`);
 }

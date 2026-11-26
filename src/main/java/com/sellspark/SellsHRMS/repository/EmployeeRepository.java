@@ -7,6 +7,7 @@ import com.sellspark.SellsHRMS.entity.Employee.EmployeeStatus;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -33,6 +34,23 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
         List<Employee> findByOrganisationIdAndDeletedFalseAndStatus(Long orgId, EmployeeStatus status);
 
         Optional<Employee> findByIdAndOrganisationId(Long id, Long organisationId);
+
+        @EntityGraph(attributePaths = {
+                "organisation",
+                "department.organisation",
+                "designation.organisation",
+                "reportingTo.organisation"
+        })
+        Optional<Employee> findWithGreetingDetailsByIdAndOrganisationId(Long id, Long organisationId);
+
+        @EntityGraph(attributePaths = {
+                "organisation",
+                "department.organisation",
+                "designation.organisation",
+                "reportingTo.organisation"
+        })
+        Optional<Employee> findFirstByOrganisationIdAndDeletedFalseAndStatusOrderByIdAsc(
+                        Long organisationId, EmployeeStatus status);
 
         @Lock(LockModeType.PESSIMISTIC_WRITE)
         @Query("SELECT e FROM Employee e WHERE e.id = :id")

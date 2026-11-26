@@ -26,34 +26,32 @@ function renderTaskDetails(task) {
     `);
 
   const html = `
-        <div class="row g-3">
-            <div class="col-md-6">
-                <label class="text-muted small">Status</label>
-                <div>${getStatusBadge(task.status)}</div>
+        <dl class="wk-facts wk-facts--3">
+            <div class="wk-fact">
+                <dt>Status</dt>
+                <dd>${getStatusBadge(task.status)}</dd>
             </div>
-          
-            <div class="col-md-6">
-                <label class="text-muted small">Assigned To</label>
-                <div>${task.assignedToName || "Unassigned"}</div>
+            <div class="wk-fact">
+                <dt>Assigned to</dt>
+                <dd>${task.assignedToName || "Unassigned"}</dd>
             </div>
-            <div class="col-md-6">
-                <label class="text-muted small">Due Date</label>
-                <div>${formatDate(task.dueDate)}</div>
+            <div class="wk-fact">
+                <dt>Due date</dt>
+                <dd>${formatDate(task.dueDate)}</dd>
             </div>
-            <div class="col-md-6">
-                <label class="text-muted small">Estimated Hours</label>
-                <div>${task.estimatedHours || "N/A"}</div>
+            <div class="wk-fact">
+                <dt>Estimated hours</dt>
+                <dd>${task.estimatedHours || "N/A"}</dd>
             </div>
-            <div class="col-md-6">
-                <label class="text-muted small">Actual Hours</label>
-                <div>${task.actualHours || "N/A"}</div>
+            <div class="wk-fact">
+                <dt>Actual hours</dt>
+                <dd>${task.actualHours || "N/A"}</dd>
             </div>
-            <div class="col-12">
-                <label class="text-muted small">Description</label>
-                <div class="border rounded p-3 bg-light">
-                    ${task.description || '<em class="text-muted">No description provided</em>'}
-                </div>
-            </div>
+        </dl>
+
+        <div class="wk-form-section" style="margin-top: 14px;">
+            <div class="wk-form-section-title"><i class="fas fa-align-left" aria-hidden="true"></i> Description</div>
+            <div class="wk-prose">${task.description || '<span class="wk-text-muted">No description provided.</span>'}</div>
         </div>
     `;
 
@@ -68,38 +66,38 @@ function renderQuickInfo(task) {
       : 0;
 
   const html = `
-        <div class="d-flex flex-column gap-3">
-            <div>
-                <div class="d-flex justify-content-between mb-1">
-                    <small class="text-muted">Progress</small>
-                    <small class="fw-semibold">${progress}%</small>
-                </div>
-                <div class="progress" style="height: 8px;">
-                    <div class="progress-bar" role="progressbar" 
-                         style="width: ${progress}%" 
-                         aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100">
-                    </div>
-                </div>
+        <div class="wk-progress-block">
+            <div class="wk-progress-head">
+                <span>Progress</span>
+                <strong>${progress}%</strong>
             </div>
-            <div class="border-top pt-2">
-                <small class="text-muted d-block">Created By</small>
-                <div class="fw-semibold">${task.createdByName || "Unknown"}</div>
+            <div class="wk-progress">
+                <div class="wk-progress-bar" role="progressbar"
+                     style="width: ${progress}%"
+                     aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100"></div>
             </div>
-            <div class="border-top pt-2">
-                <small class="text-muted d-block">Created Date</small>
-                <div>${formatDateTime(task.createdDate)}</div>
+        </div>
+
+        <dl class="wk-facts wk-facts--3">
+            <div class="wk-fact">
+                <dt>Created by</dt>
+                <dd>${task.createdByName || "Unknown"}</dd>
+            </div>
+            <div class="wk-fact">
+                <dt>Created date</dt>
+                <dd>${formatDateTime(task.createdDate)}</dd>
             </div>
             ${
               task.updatedDate
                 ? `
-                <div class="border-top pt-2">
-                    <small class="text-muted d-block">Last Updated</small>
-                    <div>${formatDateTime(task.updatedDate)}</div>
+                <div class="wk-fact">
+                    <dt>Last updated</dt>
+                    <dd>${formatDateTime(task.updatedDate)}</dd>
                 </div>
             `
                 : ""
             }
-        </div>
+        </dl>
     `;
 
   $("#quickInfo").html(html);
@@ -128,25 +126,16 @@ function renderActivities(activities) {
   const html = activities
     .map(
       (activity) => `
-        <div class="d-flex gap-3 mb-3">
-            <div class="flex-shrink-0">
-                <div class="bg-primary bg-opacity-10 rounded-circle p-2" style="width: 40px; height: 40px;">
-                    <i class="fas fa-${getActivityIcon(activity.activityType)} text-primary"></i>
-                </div>
-            </div>
-            <div class="flex-grow-1">
-                <div class="fw-semibold">${activity.performedByName}</div>
-                <div class="text-muted small">${activity.activityDescription}</div>
-                <div class="text-muted small">
-                    <i class="fas fa-clock me-1"></i>${formatDateTime(activity.activityDate)}
-                </div>
-            </div>
+        <div class="wk-timeline-item">
+          <div class="wk-timeline-title">${activity.performedByName} · ${getActivityIcon(activity.activityType)}</div>
+          <div class="wk-timeline-text">${activity.activityDescription}</div>
+          <div class="wk-timeline-time">${formatDateTime(activity.activityDate)}</div>
         </div>
     `,
     )
     .join("");
 
-  $("#activityLog").html(html);
+  $("#activityLog").html(`<ul class="wk-timeline">${html}</ul>`);
 }
 
 async function loadAttachments() {
@@ -156,7 +145,11 @@ async function loadAttachments() {
   } catch (error) {
     console.error("Failed to load attachments:", error);
     $("#attachmentsList").html(`
-            <p class="text-muted text-center small">No attachments</p>
+            <div class="wk-empty" style="padding: 12px 8px;">
+              <span class="wk-empty-icon"><i class="fas fa-paperclip" aria-hidden="true"></i></span>
+              <div class="wk-empty-title">No attachments</div>
+              <p class="wk-empty-text">Files attached to this task appear here.</p>
+            </div>
         `);
   }
 }
@@ -164,7 +157,11 @@ async function loadAttachments() {
 function renderAttachments(attachments) {
   if (attachments.length === 0) {
     $("#attachmentsList").html(`
-            <p class="text-muted text-center small">No attachments</p>
+            <div class="wk-empty" style="padding: 12px 8px;">
+              <span class="wk-empty-icon"><i class="fas fa-paperclip" aria-hidden="true"></i></span>
+              <div class="wk-empty-title">No attachments</div>
+              <p class="wk-empty-text">Files attached to this task appear here.</p>
+            </div>
         `);
     return;
   }
@@ -172,14 +169,12 @@ function renderAttachments(attachments) {
   const html = attachments
     .map(
       (att) => `
-        <div class="d-flex align-items-center gap-2 mb-2 p-2 border rounded">
-            <i class="fas fa-file text-muted"></i>
-            <div class="flex-grow-1 small">
-                <a href="${att.fileUrl}" target="_blank" class="text-decoration-none">
-                    ${att.fileName}
-                </a>
-                ${att.description ? `<div class="text-muted">${att.description}</div>` : ""}
-            </div>
+        <div class="wk-file">
+          <span class="wk-file-icon"><i class="fas fa-file" aria-hidden="true"></i></span>
+          <div class="wk-file-main">
+            <a href="${att.fileUrl}" target="_blank" rel="noopener noreferrer" class="wk-file-name" style="text-decoration: none;">${att.fileName}</a>
+            ${att.description ? `<div class="wk-file-desc">${att.description}</div>` : ""}
+          </div>
         </div>
     `,
     )

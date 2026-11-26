@@ -15,7 +15,7 @@
               <c:otherwise>
                 <div class="sidebar-brand" aria-label="SellsHRMS">
                   <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
-                  <span>SellsHRMS</span>
+                  <span>HRMS</span>
                 </div>
               </c:otherwise>
             </c:choose>

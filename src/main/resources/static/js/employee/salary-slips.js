@@ -15,22 +15,28 @@ function loadEmployeeSalarySlips() {
       $("#slipTableContainer").show();
 
       if (response.success && response.data && response.data.length > 0) {
-
         creditedSlipsCache = response.data;
         renderSlipTable(response.data);
       } else {
-        $("#salarySlipTableBody").html(`
-                    <tr>
-                        <td colspan="5" class="text-center text-muted py-4">
-                            <i class="bi bi-inbox" style="font-size: 2rem; display:block; margin-bottom:10px;"></i>
-                            No salary slips found
-                        </td>
-                    </tr>
-                `);
+        $("#salarySlipBody").html(`
+          <tr>
+            <td colspan="5" class="text-center text-muted py-4">
+              <i class="bi bi-inbox" style="font-size: 2rem; display:block; margin-bottom:10px; color: #94a3b8;"></i>
+              No salary slips found
+            </td>
+          </tr>
+        `);
       }
     },
     error: function () {
       $("#slipTableLoader").hide();
+      $("#salarySlipBody").html(`
+        <tr>
+          <td colspan="5" class="text-center text-danger py-4">
+            Failed to load salary slips. Please try again.
+          </td>
+        </tr>
+      `);
       showAlert("danger", "Failed to load salary slips");
     },
   });
@@ -43,18 +49,19 @@ function renderSlipTable(data) {
   // Filter only credited salary slips
   const creditedSlips = (data || []).filter(slip => slip.isCredited === true);
 
-
   if (creditedSlips.length === 0) {
-    tbody.append(`<tr><td colspan="6" class="text-center text-muted py-4">
-      <i class="bi bi-inbox" style="font-size: 2rem; display:block; margin-bottom:10px;"></i>
-      No credited salary slips found
-    </td></tr>`);
+    tbody.append(`
+      <tr>
+        <td colspan="5" class="text-center text-muted py-4">
+          <i class="bi bi-inbox" style="font-size: 2rem; display:block; margin-bottom:10px; color: #94a3b8;"></i>
+          No credited salary slips found
+        </td>
+      </tr>
+    `);
     return;
   }
 
   creditedSlips.forEach((s) => {
-    console.log("Employee Slip with credited:", s);
-
     // Statutory deductions summary
     let statutoryList = "";
     let totalStatutory = 0;
@@ -73,42 +80,40 @@ function renderSlipTable(data) {
     }
 
     const otherDeductions = (s.totalDeductions || 0) - totalStatutory;
-    const statusBadge = `<span class="badge bg-success">Credited</span>`;
+    const statusBadge = `<span class="badge-status success">Credited</span>`;
     const netPayFormatted = s.netPay ? `₹${s.netPay.toLocaleString()}` : "₹0.00";
 
     // Download & preview buttons
     const downloadBtn = s.pdfUrl
-      ? `<a href="${window.APP.BASE_URL}/${s.pdfUrl}" class="btn btn-outline-success btn-sm" target="_blank">
-          <i class="bi bi-file-earmark-arrow-down"></i> Download
+      ? `<a href="${window.APP.BASE_URL}/${s.pdfUrl}" class="btn-salary-outline success ms-1" target="_blank">
+          <i class="bi bi-file-earmark-arrow-down"></i> <span class="d-none d-sm-inline">Download</span>
         </a>`
-      : `<span class="badge bg-secondary">Not Available</span>`;
+      : ``;
 
-    const previewBtn = `<button class="btn btn-outline-primary btn-sm" onclick="previewSlip(${s.id})">
-                          <i class="bi bi-eye"></i> Preview
+    const previewBtn = `<button class="btn-salary-outline" onclick="previewSlip(${s.id})">
+                          <i class="bi bi-eye"></i> <span class="d-none d-sm-inline">Preview</span>
                         </button>`;
 
     // Table row (clean and readable)
     tbody.append(`
       <tr>
         <td>
-          <div class="fw-bold text-primary">${s.payMonth} ${s.payYear}</div>
+          <div class="fw-bold text-primary mb-1">${s.payMonth} ${s.payYear}</div>
           <small class="text-muted">${s.departmentName || "-"}</small>
         </td>
         <td>
           <div><strong>Gross:</strong> ₹${s.actualGross || 0}</div>
-          <div><strong>Deductions:</strong> ₹${s.totalDeductions || 0}</div>
+          <div class="text-danger"><strong>Deductions:</strong> ₹${s.totalDeductions || 0}</div>
         </td>
-        <td>${netPayFormatted}</td>
+        <td><div class="fw-bold fs-6 text-success">${netPayFormatted}</div></td>
         <td>${statusBadge}</td>
-        <td>
+        <td class="text-end">
           ${previewBtn} ${downloadBtn}
         </td>
       </tr>
     `);
   });
 }
-
-
 
 function previewSlip(id) {
   const slip = creditedSlipsCache.find(s => s.id === id);
@@ -118,18 +123,14 @@ function previewSlip(id) {
   }
 
   $("#slipPreviewModal").modal("show");
-
-  // directly render using existing slip DTO
   renderSlipPreview(slip);
 }
 
-
 function renderSlipPreview(slip) {
-  $("#slipPreviewModal").modal("show");
   $("#slipPreviewContent").html(`
     <div class="text-center py-5 text-muted">
       <div class="spinner-border text-primary" role="status"></div>
-      <p>Loading salary slip...</p>
+      <p class="mt-2">Loading salary slip...</p>
     </div>
   `);
 
@@ -154,115 +155,106 @@ function renderSlipPreview(slip) {
       `).join("");
 
     const headerHtml = `
-        <div class="text-center mb-3">
-          <h5 class="fw-bold text-primary mb-1">${slip.employeeName}</h5>
+        <div class="text-center mb-4">
+          <h4 class="fw-bold text-primary mb-1">${slip.employeeName}</h4>
           <div class="text-muted">${slip.designationName || "-"} | ${slip.departmentName || "-"}</div>
-          <div class="small mt-1 text-secondary">${slip.payMonth} ${slip.payYear}</div>
+          <div class="small mt-2 text-secondary">
+            <span class="badge bg-light text-dark border">${slip.payMonth} ${slip.payYear}</span>
+          </div>
         </div>
-        <hr>
       `;
 
     const summaryHtml = `
-        <div class="row text-center mb-4">
-          <div class="col-md-3 mb-2">
-            <div class="border rounded p-2 bg-light">
-              <div class="small text-muted">LOP Days</div>
-              <div class="fw-bold text-danger">${slip.lopDays || 0}</div>
+        <div class="row g-2 text-center mb-4">
+          <div class="col-md-3 col-6">
+            <div class="summary-box">
+              <div class="label">LOP Days</div>
+              <div class="value text-danger">${slip.lopDays || 0}</div>
             </div>
           </div>
-          <div class="col-md-3 mb-2">
-            <div class="border rounded p-2 bg-light">
-              <div class="small text-muted">Annual CTC</div>
-              <div class="fw-bold">₹${slip.annualCtc?.toLocaleString() || 0}</div>
+          <div class="col-md-3 col-6">
+            <div class="summary-box">
+              <div class="label">Annual CTC</div>
+              <div class="value">₹${slip.annualCtc?.toLocaleString() || 0}</div>
             </div>
           </div>
-          <div class="col-md-4 mb-2">
-            <div class="border rounded p-2 bg-light">
-              <div class="small text-muted">Monthly CTC</div>
-              <div class="fw-bold">₹${slip.monthlyGrossTarget?.toLocaleString() || 0}</div>
+          <div class="col-md-3 col-6">
+            <div class="summary-box">
+              <div class="label">Monthly CTC</div>
+              <div class="value">₹${slip.monthlyGrossTarget?.toLocaleString() || 0}</div>
             </div>
           </div>
-        </div>
-
-        <div class="row text-center mb-4">
-         
-          <div class="col-md-4 mb-2">
-            <div class="border rounded p-2 bg-light">
-              <div class="small text-muted">Monthly Net Target (without LOP)</div>
-              <div class="fw-bold">₹${slip.monthlyNetTarget?.toLocaleString() || 0}</div>
-            </div>
-          </div>
-          <div class="col-md-4 mb-2">
-            <div class="border rounded p-2 bg-success bg-opacity-10">
-              <div class="small text-muted">Actual Gross (after LOP)</div>
-              <div class="fw-bold text-success">₹${slip.actualGross?.toLocaleString() || 0}</div>
+          <div class="col-md-3 col-6">
+            <div class="summary-box success">
+              <div class="label">Actual Gross (after LOP)</div>
+              <div class="value">₹${slip.actualGross?.toLocaleString() || 0}</div>
             </div>
           </div>
         </div>
       `;
 
     const breakdownHtml = `
-        <div class="row">
+        <div class="row g-3">
           <div class="col-md-6">
-            <h6 class="text-primary mb-2">Earnings</h6>
+            <h6 class="text-primary mb-2 fw-bold">Earnings</h6>
             <table class="table table-sm table-bordered align-middle">
-              <thead class="table-light">
+              <thead>
                 <tr>
                   <th>Component</th>
                   <th class="text-end">Amount</th>
                   <th class="text-muted small">Formula</th>
                 </tr>
               </thead>
-              <tbody>${earningRows || `<tr><td colspan="3" class="text-center text-muted">No earnings</td></tr>`}</tbody>
+              <tbody>${earningRows || `<tr><td colspan="3" class="text-center text-muted py-3">No earnings</td></tr>`}</tbody>
             </table>
           </div>
 
           <div class="col-md-6">
-            <h6 class="text-danger mb-2">Deductions</h6>
+            <h6 class="text-danger mb-2 fw-bold">Deductions</h6>
             <table class="table table-sm table-bordered align-middle">
-              <thead class="table-light">
+              <thead>
                 <tr>
                   <th>Component</th>
                   <th class="text-end">Amount</th>
                   <th class="text-muted small">Formula</th>
                 </tr>
               </thead>
-              <tbody>${deductionRows || `<tr><td colspan="3" class="text-center text-muted">No deductions</td></tr>`}</tbody>
+              <tbody>${deductionRows || `<tr><td colspan="3" class="text-center text-muted py-3">No deductions</td></tr>`}</tbody>
             </table>
           </div>
         </div>
       `;
 
     const totalsHtml = `
-        <div class="row text-center mt-4">
+        <div class="row g-2 text-center mt-4">
           <div class="col-md-4">
-            <div class="border rounded p-2 bg-light">
-              <div class="small text-muted">Gross Pay</div>
-              <div class="fw-bold">₹${slip.grossPay?.toLocaleString() || 0}</div>
+            <div class="summary-box">
+              <div class="label">Gross Pay</div>
+              <div class="value">₹${slip.grossPay?.toLocaleString() || 0}</div>
             </div>
           </div>
           <div class="col-md-4">
-            <div class="border rounded p-2 bg-light">
-              <div class="small text-muted">Total Deductions</div>
-              <div class="fw-bold text-danger">₹${slip.totalDeductions?.toLocaleString() || 0}</div>
+            <div class="summary-box">
+              <div class="label">Total Deductions</div>
+              <div class="value text-danger">₹${slip.totalDeductions?.toLocaleString() || 0}</div>
             </div>
           </div>
           <div class="col-md-4">
-            <div class="border rounded p-2 bg-success bg-opacity-10">
-              <div class="small text-muted">Net Pay</div>
-              <div class="fw-bold text-success">₹${slip.netPay?.toLocaleString() || 0}</div>
+            <div class="summary-box success">
+              <div class="label">Net Pay</div>
+              <div class="value">₹${slip.netPay?.toLocaleString() || 0}</div>
             </div>
           </div>
         </div>
       `;
 
     const footerHtml = slip.pdfUrl
-      ? `<div class="text-center mt-4">
-            <a href="${slip.pdfUrl}" class="btn btn-outline-success" target="_blank">
+      ? `<div class="text-center mt-4 pt-3 border-top">
+            <a href="${window.APP.BASE_URL}/${slip.pdfUrl}" class="btn-salary-primary" target="_blank">
               <i class="bi bi-file-earmark-arrow-down"></i> Download PDF
             </a>
           </div>`
-      : `<div class="text-center mt-3 text-muted"><small>PDF not available</small></div>`;
+      : `<div class="text-center mt-4 pt-3 border-top text-muted"><small>PDF not available</small></div>`;
 
     $("#slipPreviewContent").html(`
         ${headerHtml}
@@ -271,9 +263,7 @@ function renderSlipPreview(slip) {
         ${totalsHtml}
         ${footerHtml}
       `);
-  },
-    200
-  );
+  }, 200);
 }
 
 function downloadSlipPdf(id) {
@@ -283,7 +273,7 @@ function downloadSlipPdf(id) {
 function showAlert(type, message) {
   const alertHtml = `
         <div class="alert alert-${type} alert-dismissible fade show position-fixed top-0 start-50 translate-middle-x mt-3"
-             role="alert" style="z-index:9999; min-width:400px;">
+             role="alert" style="z-index:9999; min-width:400px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
             <i class="bi bi-${getAlertIcon(type)}"></i> ${message}
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>`;

@@ -1,85 +1,87 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 
+<link rel="stylesheet" href="${pageContext.request.contextPath}/css/work.css">
+
 <input type="hidden" id="currentTaskId" value="${taskId}">
 
-<div class="task-detail-page">
+<div class="container-fluid py-4 wk-page">
     <!-- Header -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <a href="${pageContext.request.contextPath}/work/tasks" class="btn btn-link text-decoration-none ps-0">
-                <i class="fas fa-arrow-left me-2"></i>Back to Tasks
+    <div class="wk-header">
+        <div class="wk-header-main">
+            <a href="${pageContext.request.contextPath}/work/tasks" class="wk-back">
+                <i class="fas fa-arrow-left"></i> Back to tasks
             </a>
-            <h2 class="mb-1" id="taskTitle">
-                <i class="fas fa-tasks text-warning me-2"></i>Loading...
+            <h2 class="wk-detail-title" id="taskTitle">
+                <i class="fas fa-tasks" aria-hidden="true"></i> Loading...
             </h2>
         </div>
-        <div class="btn-group">
-            <button class="btn btn-outline-warning" onclick="editCurrentTask()">
-                <i class="fas fa-edit me-2"></i>Edit
+        <div class="wk-detail-actions">
+            <button type="button" class="wk-btn wk-btn-secondary" onclick="editCurrentTask()">
+                <i class="fas fa-pen"></i> Edit
             </button>
-            <button class="btn btn-outline-danger" onclick="deleteCurrentTask()">
-                <i class="fas fa-trash me-2"></i>Delete
+            <button type="button" class="wk-btn wk-btn-danger-quiet" onclick="deleteCurrentTask()">
+                <i class="fas fa-trash"></i> Delete
             </button>
         </div>
     </div>
 
-    <div class="row g-3">
+    <div class="wk-detail-grid">
         <!-- Task Details -->
-        <div class="col-lg-8">
-            <div class="card border-0 shadow-sm mb-3">
-                <div class="card-header bg-white border-0">
-                    <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Task Details</h5>
+        <div class="wk-detail-main">
+            <div class="wk-panel">
+                <div class="wk-panel-head">
+                    <h3 class="wk-panel-title">Task details</h3>
                 </div>
-                <div class="card-body" id="taskDetails">
-                    <div class="text-center py-5">
-                        <div class="spinner-border text-primary" role="status"></div>
+                <div class="wk-panel-body" id="taskDetails">
+                    <div class="wk-table-loading">
+                        <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                        Loading task...
                     </div>
                 </div>
             </div>
 
             <!-- Activity Log -->
-            <div class="card border-0 shadow-sm mb-3">
-                <div class="card-header bg-white border-0">
-                    <h5 class="mb-0"><i class="fas fa-history me-2"></i>Activity Log</h5>
+            <div class="wk-panel wk-section" style="margin-top: 16px;">
+                <div class="wk-panel-head">
+                    <h3 class="wk-panel-title">Activity log</h3>
                 </div>
-                <div class="card-body">
-                    <div id="activityLog">
-                        <div class="text-center py-4">
-                            <div class="spinner-border text-primary" role="status"></div>
-                        </div>
+                <div class="wk-panel-body" id="activityLog">
+                    <div class="text-center py-4">
+                        <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                        Loading activity...
                     </div>
                 </div>
             </div>
         </div>
 
         <!-- Sidebar -->
-        <div class="col-lg-4">
+        <div class="wk-detail-side">
             <!-- Attachments -->
-            <div class="card border-0 shadow-sm mb-3">
-                <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
-                    <h5 class="mb-0"><i class="fas fa-paperclip me-2"></i>Attachments</h5>
-                    <button class="btn btn-sm btn-primary" onclick="openAttachmentModal()">
+            <div class="wk-panel">
+                <div class="wk-panel-head">
+                    <h3 class="wk-panel-title">Attachments</h3>
+                    <button type="button" class="wk-icon-btn is-primary" onclick="openAttachmentModal()" title="Add attachment" aria-label="Add attachment">
                         <i class="fas fa-plus"></i>
                     </button>
                 </div>
-                <div class="card-body">
-                    <div id="attachmentsList">
-                        <div class="text-center py-3">
-                            <div class="spinner-border spinner-border-sm text-primary"></div>
-                        </div>
+                <div class="wk-panel-body" id="attachmentsList">
+                    <div class="text-center py-3">
+                        <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                        Loading attachments...
                     </div>
                 </div>
             </div>
 
             <!-- Quick Info -->
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white border-0">
-                    <h5 class="mb-0"><i class="fas fa-chart-line me-2"></i>Quick Info</h5>
+            <div class="wk-panel wk-section" style="margin-top: 16px;">
+                <div class="wk-panel-head">
+                    <h3 class="wk-panel-title">Quick info</h3>
                 </div>
-                <div class="card-body" id="quickInfo">
+                <div class="wk-panel-body" id="quickInfo">
                     <div class="text-center py-3">
-                        <div class="spinner-border spinner-border-sm text-primary"></div>
+                        <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                        Loading...
                     </div>
                 </div>
             </div>
@@ -88,32 +90,34 @@
 </div>
 
 <!-- Attachment Upload Modal -->
-<div class="modal fade" id="attachmentModal" tabindex="-1">
-    <div class="modal-dialog">
+<div class="modal fade wk-modal" id="attachmentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">
-                    <i class="fas fa-paperclip me-2"></i>Add Attachment
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <div>
+                    <div class="modal-eyebrow">Attachment</div>
+                    <h5 class="modal-title">Add attachment</h5>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
                 <form id="attachmentForm">
-                    <div class="mb-3">
-                        <label class="form-label">Select File <span class="text-danger">*</span></label>
-                        <input type="file" class="form-control" name="file" required>
-                        <div class="form-text">Max file size: 10MB</div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Description</label>
-                        <textarea class="form-control" name="description" rows="2"></textarea>
+                    <div class="wk-form-section">
+                        <div class="wk-form-section-title"><i class="fas fa-circle-info" aria-hidden="true"></i> File</div>
+                        <label class="form-label" for="attachmentFileInput">Select file <span class="wk-required">*</span></label>
+                        <input type="file" class="form-control" id="attachmentFileInput" name="file" required>
+                        <div class="form-text">Max file size: 10 MB</div>
+                        <label class="form-label" for="attachmentDescriptionInput">Description</label>
+                        <textarea class="form-control" id="attachmentDescriptionInput" name="description" rows="2"></textarea>
                     </div>
                 </form>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary" onclick="uploadAttachment()">Upload</button>
+                <button type="button" class="wk-btn wk-btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="wk-btn wk-btn-primary" onclick="uploadAttachment()">Upload</button>
             </div>
         </div>
     </div>
 </div>
+
+<script src="${pageContext.request.contextPath}/js/work/work-ui.js"></script>

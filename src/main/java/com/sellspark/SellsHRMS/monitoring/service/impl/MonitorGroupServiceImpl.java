@@ -8,8 +8,11 @@ import com.sellspark.SellsHRMS.monitoring.repository.*;
 import com.sellspark.SellsHRMS.monitoring.service.MonitorGroupService;
 import com.sellspark.SellsHRMS.repository.OrganisationRepository;
 import com.sellspark.SellsHRMS.repository.UserRepository;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,6 +20,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
+
+import com.sellspark.SellsHRMS.exception.core.HRMSException;
 
 @Slf4j
 @Service
@@ -36,9 +41,16 @@ public class MonitorGroupServiceImpl implements MonitorGroupService {
     @Override
     public GroupDTO createGroup(CreateGroupRequest request, Long organisationId, Long createdBy) {
         Organisation organisation = organisationRepository.findById(organisationId)
-                .orElseThrow(() -> new RuntimeException("Organisation not found: " + organisationId));
+                .orElseThrow(() -> new HRMSException(
+                        "Organisation not found with id: " + organisationId,
+                        "ORGANISATION_NOT_FOUND",
+                        HttpStatus.NOT_FOUND));
+
         User creator = userRepository.findById(createdBy)
-                .orElseThrow(() -> new RuntimeException("User not found: " + createdBy));
+                .orElseThrow(() -> new HRMSException(
+                        "User not found with id: " + createdBy,
+                        "USER_NOT_FOUND",
+                        HttpStatus.NOT_FOUND));
 
         MonitorGroup group = MonitorGroup.builder()
                 .id(UUID.randomUUID().toString())
@@ -85,7 +97,10 @@ public class MonitorGroupServiceImpl implements MonitorGroupService {
     @Override
     public List<GroupListDTO> getGroups(Long organisationId, Long userId) {
         User currentUser = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found: " + userId));
+                .orElseThrow(() -> new HRMSException(
+                        "User not found with id: " + userId,
+                        "USER_NOT_FOUND",
+                        HttpStatus.NOT_FOUND));
 
         List<MonitorGroup> groups;
         if (currentUser.getSystemRole() == User.SystemRole.SUPER_ADMIN) {
@@ -103,12 +118,18 @@ public class MonitorGroupServiceImpl implements MonitorGroupService {
     public GroupDetailDTO getGroupDetail(String id, Long organisationId, Long userId) {
         MonitorGroup group = getGroupEntity(id, organisationId);
         User currentUser = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found: " + userId));
+                .orElseThrow(() -> new HRMSException(
+                        "User not found with id: " + userId,
+                        "USER_NOT_FOUND",
+                        HttpStatus.NOT_FOUND));
 
         // Validate access for non-super-admin
         if (currentUser.getSystemRole() != User.SystemRole.SUPER_ADMIN) {
             if (!group.getOrganisation().getId().equals(organisationId)) {
-                throw new RuntimeException("Access denied: Group belongs to different organisation");
+                throw new HRMSException(
+                        "Access denied: Group belongs to a different organisation.",
+                        "GROUP_ACCESS_DENIED",
+                        HttpStatus.FORBIDDEN);
             }
         }
 
@@ -134,10 +155,12 @@ public class MonitorGroupServiceImpl implements MonitorGroupService {
                 .build();
     }
 
-    // Implementation
     @Override
     public List<UrlListItemDTO> getAvailableUrlsForGroup(String groupId, Long organisationId, Long userId,
             String search) {
+        // Verify the group exists and belongs to the org before listing
+        getGroupEntity(groupId, organisationId);
+
         // 1. Get IDs of URLs already in this group
         List<String> existingUrlIds = groupUrlRepository.findUrlIdsByGroupId(groupId);
 
@@ -145,12 +168,9 @@ public class MonitorGroupServiceImpl implements MonitorGroupService {
         List<MonitorUrl> allUrls;
 
         if (search != null && !search.isEmpty()) {
-            // If searching, filter by name/url and exclude existing
             allUrls = urlRepository.findByOrganisationIdAndNameContainingIgnoreCaseAndIdNotIn(
                     organisationId, search, existingUrlIds);
         } else {
-            // If no search, just exclude existing (limit to recent 50 to avoid performance
-            // hit if list is huge)
             allUrls = urlRepository.findByOrganisationIdAndIdNotIn(
                     organisationId, existingUrlIds);
         }
@@ -166,16 +186,25 @@ public class MonitorGroupServiceImpl implements MonitorGroupService {
     public void addUrlToGroup(String groupId, String urlId, Long organisationId, Long userId) {
         MonitorGroup group = getGroupEntity(groupId, organisationId);
         MonitorUrl url = urlRepository.findById(urlId)
-                .orElseThrow(() -> new RuntimeException("URL not found: " + urlId));
+                .orElseThrow(() -> new HRMSException(
+                        "URL not found with id: " + urlId,
+                        "URL_NOT_FOUND",
+                        HttpStatus.NOT_FOUND));
 
         // Validate URL belongs to same organisation
         if (!url.getOrganisation().getId().equals(organisationId)) {
-            throw new RuntimeException("Access denied: URL belongs to different organisation");
+            throw new HRMSException(
+                    "Access denied: URL belongs to a different organisation.",
+                    "URL_ACCESS_DENIED",
+                    HttpStatus.FORBIDDEN);
         }
 
         // Check if already exists
         if (groupUrlRepository.existsByGroupIdAndUrlId(groupId, urlId)) {
-            throw new RuntimeException("URL already in group");
+            throw new HRMSException(
+                    "This URL is already part of the group.",
+                    "URL_ALREADY_IN_GROUP",
+                    HttpStatus.CONFLICT);
         }
 
         MonitorGroupUrl groupUrl = MonitorGroupUrl.builder()
@@ -195,7 +224,10 @@ public class MonitorGroupServiceImpl implements MonitorGroupService {
         getGroupEntity(groupId, organisationId);
 
         if (!groupUrlRepository.existsByGroupIdAndUrlId(groupId, urlId)) {
-            throw new RuntimeException("URL not in group");
+            throw new HRMSException(
+                    "This URL is not part of the group.",
+                    "URL_NOT_IN_GROUP",
+                    HttpStatus.NOT_FOUND);
         }
 
         groupUrlRepository.deleteByGroupIdAndUrlId(groupId, urlId);
@@ -207,21 +239,36 @@ public class MonitorGroupServiceImpl implements MonitorGroupService {
     @Override
     public void addMemberToGroup(String groupId, Long memberId, Long organisationId, Long addedBy) {
         MonitorGroup group = getGroupEntity(groupId, organisationId);
+
         User user = userRepository.findById(memberId)
-                .orElseThrow(() -> new RuntimeException("User not found: " + memberId));
+                .orElseThrow(() -> new HRMSException(
+                        "User not found with id: " + memberId,
+                        "USER_NOT_FOUND",
+                        HttpStatus.NOT_FOUND));
+
         User adder = userRepository.findById(addedBy)
-                .orElseThrow(() -> new RuntimeException("User not found: " + addedBy));
+                .orElseThrow(() -> new HRMSException(
+                        "Admin user not found with id: " + addedBy,
+                        "ADMIN_NOT_FOUND",
+                        HttpStatus.NOT_FOUND));
 
         // Check if user belongs to same organisation (for non-super-admin)
         if (adder.getSystemRole() != User.SystemRole.SUPER_ADMIN) {
-            if (!user.getOrganisation().getId().equals(organisationId)) {
-                throw new RuntimeException("User does not belong to current organisation");
+            if (user.getOrganisation() == null
+                    || !user.getOrganisation().getId().equals(organisationId)) {
+                throw new HRMSException(
+                        "The selected user does not belong to your organisation.",
+                        "USER_ORG_MISMATCH",
+                        HttpStatus.FORBIDDEN);
             }
         }
 
         // Check if already member
         if (groupMemberRepository.existsByGroupIdAndUserId(groupId, memberId)) {
-            throw new RuntimeException("User already in group");
+            throw new HRMSException(
+                    "This user is already a member of the group.",
+                    "USER_ALREADY_IN_GROUP",
+                    HttpStatus.CONFLICT);
         }
 
         MonitorGroupMember member = MonitorGroupMember.builder()
@@ -242,7 +289,10 @@ public class MonitorGroupServiceImpl implements MonitorGroupService {
         getGroupEntity(groupId, organisationId);
 
         if (!groupMemberRepository.existsByGroupIdAndUserId(groupId, memberId)) {
-            throw new RuntimeException("User not in group");
+            throw new HRMSException(
+                    "This user is not a member of the group.",
+                    "USER_NOT_IN_GROUP",
+                    HttpStatus.NOT_FOUND);
         }
 
         groupMemberRepository.deleteByGroupIdAndUserId(groupId, memberId);
@@ -251,12 +301,25 @@ public class MonitorGroupServiceImpl implements MonitorGroupService {
 
     // ==================== Private Helper Methods ====================
 
+    /**
+     * Fetch a group by ID, ensuring it exists and belongs to the given organisation.
+     * Throws:
+     *  - 404 GROUP_NOT_FOUND if the group doesn't exist
+     *  - 403 GROUP_ACCESS_DENIED if the group belongs to a different org
+     */
     private MonitorGroup getGroupEntity(String id, Long organisationId) {
         MonitorGroup group = groupRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Group not found: " + id));
+                .orElseThrow(() -> new HRMSException(
+                        "Group not found with id: " + id,
+                        "GROUP_NOT_FOUND",
+                        HttpStatus.NOT_FOUND));
 
-        if (!group.getOrganisation().getId().equals(organisationId)) {
-            throw new RuntimeException("Access denied: Group belongs to different organisation");
+        if (group.getOrganisation() == null
+                || !group.getOrganisation().getId().equals(organisationId)) {
+            throw new HRMSException(
+                    "Access denied: Group belongs to a different organisation.",
+                    "GROUP_ACCESS_DENIED",
+                    HttpStatus.FORBIDDEN);
         }
         return group;
     }
@@ -290,7 +353,6 @@ public class MonitorGroupServiceImpl implements MonitorGroupService {
     }
 
     private GroupListDTO convertToGroupListDTO(MonitorGroup group) {
-
         log.info("count url : " + groupUrlRepository.countByGroupId(group.getId()));
         log.info("count member : " + groupMemberRepository.countByGroupId(group.getId()));
 

@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.sellspark.SellsHRMS.config.UserPrincipal;
+import com.sellspark.SellsHRMS.entity.Employee;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingOccasion;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateDefault;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateMode;
@@ -16,6 +17,7 @@ import com.sellspark.SellsHRMS.exception.greetings.GreetingNotFoundException;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingOccasionRepository;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingTemplateDefaultRepository;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingTemplateOverrideRepository;
+import com.sellspark.SellsHRMS.repository.EmployeeRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -31,6 +33,7 @@ public class GreetingTemplateService {
     private final GreetingTemplateDefaultRepository defaultRepository;
     private final GreetingTemplateOverrideRepository overrideRepository;
     private final GreetingTemplateRenderer renderer;
+    private final EmployeeRepository employeeRepository;
 
     @Transactional(readOnly = true)
     public List<GreetingTemplateDefault> getAvailableDefaults(UserPrincipal principal, Long occasionId) {
@@ -135,6 +138,7 @@ public class GreetingTemplateService {
                 override == null ? null : override.getCustomHtmlBody());
     }
 
+    @Transactional(readOnly = true)
     public GreetingTemplateRenderer.RenderedGreeting preview(UserPrincipal principal, Long occasionId,
             String sampleEmployeeName, String draftSubject, String draftHtmlBody) {
         GreetingAdministratorContext context = contextService.requireAdministrator(principal);
@@ -143,14 +147,21 @@ public class GreetingTemplateService {
         if ((draftSubject == null) != (draftHtmlBody == null)) {
             throw new IllegalArgumentException("Both draft subject and HTML body are required for preview");
         }
-        String employeeName = sampleEmployeeName == null || sampleEmployeeName.isBlank()
-                ? "Aarav Mehta"
-                : sampleEmployeeName.trim();
-        Map<String, String> values = Map.of(
-                "employeeName", employeeName,
-                "organisationName", context.organisation().getName() == null ? "" : context.organisation().getName(),
-                "occasionName", occasion.getOccasionName(),
-                "currentYear", String.valueOf(java.time.Year.now().getValue()));
+        Employee sampleEmployee = employeeRepository
+                .findFirstByOrganisationIdAndDeletedFalseAndStatusOrderByIdAsc(
+                        context.organisation().getId(), Employee.EmployeeStatus.ACTIVE)
+                .orElse(null);
+        String fallbackEmployeeName = sampleEmployee == null
+                ? (sampleEmployeeName == null || sampleEmployeeName.isBlank() ? "Aarav Mehta" : sampleEmployeeName.trim())
+                : null;
+        Map<String, String> values = GreetingTemplateContext.forEmployee(
+                sampleEmployee,
+                context.organisation().getId(),
+                context.organisation().getName(),
+                context.organisation().getContactEmail(),
+                context.organisation().getTimeZone(),
+                occasion.getOccasionName(),
+                fallbackEmployeeName);
         return renderer.render(
                 draftSubject == null ? selection.subject() : draftSubject,
                 draftHtmlBody == null ? selection.htmlBody() : draftHtmlBody,

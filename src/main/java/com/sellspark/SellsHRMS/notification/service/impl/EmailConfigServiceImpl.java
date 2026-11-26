@@ -17,6 +17,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.Properties;
+import java.util.Set;
 
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -41,19 +42,50 @@ public class EmailConfigServiceImpl implements EmailConfigService {
                 Organisation org = orgRepo.findById(dto.getOrgId())
                                 .orElseThrow(() -> new OrganisationNotFoundException(dto.getOrgId()));
 
-                OrgEmailConfig config = OrgEmailConfig.builder()
-                                .organisation(org)
-                                .smtpHost(dto.getSmtpHost())
-                                .smtpPort(dto.getSmtpPort())
-                                .smtpUsername(dto.getSmtpUsername())
-                                .smtpPassword(dto.getSmtpPassword()) // will be encrypted by JPA converter
-                                .useTls(dto.getUseTls())
-                                .useSsl(dto.getUseSsl())
-                                .fromEmail(dto.getFromEmail())
-                                .fromName(dto.getFromName())
-                                .dailyLimit(dto.getDailyLimit())
-                                .hourlyLimit(dto.getHourlyLimit())
-                                .build();
+                boolean exists = configRepo.existsByOrgId(dto.getOrgId());
+
+                OrgEmailConfig config;
+                if (exists) {
+                        // UPSERT: update existing row (org_id is the PK)
+                        config = configRepo.findById(dto.getOrgId())
+                                        .orElseThrow(() -> new ResourceNotFoundException(
+                                                        "Email configuration not found for org: " + dto.getOrgId()));
+                        config.setSmtpHost(dto.getSmtpHost());
+                        config.setSmtpPort(dto.getSmtpPort());
+                        config.setSmtpUsername(dto.getSmtpUsername());
+                        if (shouldUpdatePassword(dto.getSmtpPassword())) {
+                                config.setSmtpPassword(dto.getSmtpPassword());
+                        }
+                        config.setUseTls(dto.getUseTls());
+                        if (dto.getUseSsl() != null) {
+                                config.setUseSsl(dto.getUseSsl());
+                        }
+                        config.setFromEmail(dto.getFromEmail());
+                        config.setFromName(dto.getFromName());
+                        config.setDailyLimit(dto.getDailyLimit());
+                        config.setHourlyLimit(dto.getHourlyLimit());
+                        config.setIsActive(dto.getIsActive());
+                        // Never touch sentToday, sentThisHour, lastResetAt, createdAt on update
+                } else {
+                        // CREATE: password is mandatory for a brand-new config
+                        if (dto.getSmtpPassword() == null || dto.getSmtpPassword().isBlank()) {
+                                throw new InvalidSMTPConfigException("Password is required for new email configuration");
+                        }
+                        config = OrgEmailConfig.builder()
+                                        .organisation(org)
+                                        .smtpHost(dto.getSmtpHost())
+                                        .smtpPort(dto.getSmtpPort())
+                                        .smtpUsername(dto.getSmtpUsername())
+                                        .smtpPassword(dto.getSmtpPassword()) // will be encrypted by JPA converter
+                                        .useTls(dto.getUseTls())
+                                        .useSsl(dto.getUseSsl())
+                                        .fromEmail(dto.getFromEmail())
+                                        .fromName(dto.getFromName())
+                                        .dailyLimit(dto.getDailyLimit())
+                                        .hourlyLimit(dto.getHourlyLimit())
+                                        .isActive(dto.getIsActive())
+                                        .build();
+                }
                 return emailConfigMapper.toDto(configRepo.save(config));
         }
 
@@ -66,23 +98,36 @@ public class EmailConfigServiceImpl implements EmailConfigService {
                 config.setSmtpHost(dto.getSmtpHost());
                 config.setSmtpPort(dto.getSmtpPort());
                 config.setSmtpUsername(dto.getSmtpUsername());
-                config.setSmtpPassword(dto.getSmtpPassword());
+                // Only overwrite password when a real (non-sentinel) value is provided
+                if (shouldUpdatePassword(dto.getSmtpPassword())) {
+                        config.setSmtpPassword(dto.getSmtpPassword());
+                }
                 config.setUseTls(dto.getUseTls());
-                config.setUseSsl(dto.getUseSsl());
+                if (dto.getUseSsl() != null) {
+                        config.setUseSsl(dto.getUseSsl());
+                }
                 config.setFromEmail(dto.getFromEmail());
                 config.setFromName(dto.getFromName());
                 config.setDailyLimit(dto.getDailyLimit());
                 config.setHourlyLimit(dto.getHourlyLimit());
+                config.setIsActive(dto.getIsActive());
 
                 return emailConfigMapper.toDto(configRepo.save(config));
         }
 
         @Override
         public EmailConfigDTO getActiveConfig(Long orgId) {
-                OrgEmailConfig config = configRepo.findByOrgIdAndIsActiveTrue(orgId)
+                // Settings page must also read an inactive config so it can be re-enabled.
+                // Outbound mail keeps using findByOrgIdAndIsActiveTrue directly.
+                OrgEmailConfig config = configRepo.findById(orgId)
                                 .orElseThrow(() -> new InvalidSMTPConfigException(
-                                                "No active email configuration found for organization: " + orgId));
-                return emailConfigMapper.toDto(config);
+                                                "No email configuration found for organization: " + orgId));
+                EmailConfigDTO dto = emailConfigMapper.toDto(config);
+                // Never expose the real (encrypted) password to the frontend. Return a sentinel
+                // so the frontend knows to skip it on save and avoid double-encryption.
+                dto.setSmtpPassword("********");
+                dto.setHasExistingConfig(true);
+                return dto;
         }
 
         /**
@@ -131,6 +176,22 @@ public class EmailConfigServiceImpl implements EmailConfigService {
                                         "Failed to connect to SMTP server: " + e.getCause().getMessage() + " Cause2 "
                                                         + e.getMessage());
                 }
+        }
+
+        /**
+         * Returns true only when the supplied password is a real value that should be
+         * persisted. Blank values and masked sentinels ("********", "••••••••",
+         * "<unchanged>") mean "keep the existing password" and are skipped.
+         */
+        private boolean shouldUpdatePassword(String password) {
+                if (password == null) {
+                        return false;
+                }
+                String trimmed = password.trim();
+                if (trimmed.isEmpty()) {
+                        return false;
+                }
+                return !Set.of("********", "••••••••", "<unchanged>").contains(trimmed);
         }
 
 }

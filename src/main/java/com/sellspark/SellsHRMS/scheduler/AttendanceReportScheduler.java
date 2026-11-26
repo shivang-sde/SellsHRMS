@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -218,12 +219,12 @@ public class AttendanceReportScheduler {
         return html.toString();
     }
 
-    private String formatTime(LocalDateTime dateTime) {
-        if (dateTime == null) {
-            return "N/A";
-        }
-        return dateTime.format(DateTimeFormatter.ofPattern("hh:mm a"));
+    private String formatTime(OffsetDateTime dateTime) {
+    if (dateTime == null) {
+        return "N/A";
     }
+    return dateTime.format(DateTimeFormatter.ofPattern("hh:mm a"));
+}
 
     private String formatWorkHours(Double hours) {
         if (hours == null || hours == 0.0) {
