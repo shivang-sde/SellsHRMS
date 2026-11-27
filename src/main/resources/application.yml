@@ -143,8 +143,8 @@ logging:
   level:
     "[org.springframework]": INFO
     "[org.hibernate]": INFO
-    "[org.hibernate.orm.jdbc.bind]": INFO
+    # "[org.hibernate.orm.jdbc.bind]": INFO
     "[com.sellspark.SellsHRMS]": DEBUG
     "[com.sellspark.SellsHRMS.controller.api]": DEBUG
     "[org.springframework.security.web.FilterChainProxy]": INFO
-    "[org.springframework.web.servlet.resource.ResourceHttpRequestHandler]": ERROR
+    # "[org.springframework.web.servlet.resource.ResourceHttpRequestHandler]": ERROR

@@ -1,0 +1,510 @@
+package com.sellspark.SellsHRMS.service.impl;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+
+import java.time.LocalDate;
+import java.util.List;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
+import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.transaction.TestTransaction;
+
+import com.sellspark.SellsHRMS.config.UserPrincipal;
+import com.sellspark.SellsHRMS.dto.attendance.PunchRecordResponse;
+import com.sellspark.SellsHRMS.dto.leave.LeaveRequestDTO;
+import com.sellspark.SellsHRMS.entity.AttendanceSummary;
+import com.sellspark.SellsHRMS.entity.Employee;
+import com.sellspark.SellsHRMS.entity.EmployeeLeaveBalance;
+import com.sellspark.SellsHRMS.entity.Leave;
+import com.sellspark.SellsHRMS.entity.LeaveType;
+import com.sellspark.SellsHRMS.entity.Organisation;
+import com.sellspark.SellsHRMS.entity.OrganisationAdmin;
+import com.sellspark.SellsHRMS.entity.OrganisationPolicy;
+import com.sellspark.SellsHRMS.entity.User;
+import com.sellspark.SellsHRMS.exception.InvalidOperationException;
+import com.sellspark.SellsHRMS.exception.ResourceNotFoundException;
+import com.sellspark.SellsHRMS.exception.leave.InsufficientLeaveBalanceException;
+import com.sellspark.SellsHRMS.notification.event.NotificationEventPublisher;
+import com.sellspark.SellsHRMS.notification.util.AesEncryptionUtil;
+import com.sellspark.SellsHRMS.repository.AttendanceSummaryRepository;
+import com.sellspark.SellsHRMS.repository.EmployeeLeaveBalanceRepository;
+import com.sellspark.SellsHRMS.repository.EmployeeRepository;
+import com.sellspark.SellsHRMS.repository.LeaveRepository;
+import com.sellspark.SellsHRMS.repository.LeaveTypeRepository;
+import com.sellspark.SellsHRMS.repository.OrganisationPolicyRepository;
+import com.sellspark.SellsHRMS.repository.OrganisationAdminRepository;
+import com.sellspark.SellsHRMS.repository.OrganisationRepository;
+import com.sellspark.SellsHRMS.repository.UserRepository;
+import com.sellspark.SellsHRMS.service.AttendanceLeaveSettlementService;
+import com.sellspark.SellsHRMS.service.LeaveService;
+import com.sellspark.SellsHRMS.util.EmployeeHierarchyUtil;
+import com.sellspark.SellsHRMS.util.LeaveBalanceCalculator;
+
+/**
+ * Exercises attendance regularization end-to-end against an H2 database:
+ * settlement -> leave create/cancel -> balance update.
+ *
+ * The regularize() helper mirrors the status-transition block in
+ * AttendanceServiceImpl.updateAttendance() so the tested path matches production
+ * without booting the full attendance service graph.
+ */
+@DataJpaTest(properties = {
+        "spring.flyway.enabled=false",
+        "spring.jpa.hibernate.ddl-auto=create-drop",
+        "spring.datasource.url=jdbc:h2:mem:attendanceleavetest;MODE=MySQL;DB_CLOSE_DELAY=-1;NON_KEYWORDS=DAY,MONTH,YEAR",
+        "spring.datasource.driver-class-name=org.h2.Driver",
+        "spring.datasource.username=sa",
+        "spring.datasource.password="
+})
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Import({
+        LeaveServiceImpl.class,
+        AttendanceLeaveSettlementServiceImpl.class,
+        AttendanceLeaveSyncServiceImpl.class,
+        LeaveBalanceCalculator.class,
+        // Required by the SmtpPasswordConverter JPA @Converter discovered during
+        // entity scanning; the DataJpaTest slice does not pick up @Components.
+        AesEncryptionUtil.class
+})
+class AttendanceLeaveIntegrationTest {
+
+    private static final LocalDate ATTENDANCE_DATE = LocalDate.of(2026, 6, 1);
+
+    @Autowired
+    private LeaveService leaveService;
+    @Autowired
+    private AttendanceLeaveSettlementService settlementService;
+    @Autowired
+    private OrganisationRepository organisationRepository;
+    @Autowired
+    private OrganisationPolicyRepository organisationPolicyRepository;
+    @Autowired
+    private OrganisationAdminRepository organisationAdminRepository;
+    @Autowired
+    private EmployeeRepository employeeRepository;
+    @Autowired
+    private UserRepository userRepository;
+    @Autowired
+    private LeaveTypeRepository leaveTypeRepository;
+    @Autowired
+    private LeaveRepository leaveRepository;
+    @Autowired
+    private EmployeeLeaveBalanceRepository balanceRepository;
+    @Autowired
+    private AttendanceSummaryRepository attendanceSummaryRepository;
+
+    @MockBean
+    private NotificationEventPublisher notificationEventPublisher;
+    @MockBean
+    private EmployeeHierarchyUtil employeeHierarchyUtil;
+
+    private Organisation org;
+    private Employee employee;
+    private User approver;
+    private LeaveType casual;
+    private LeaveType earned;
+    private AttendanceSummary summary;
+    private String leaveYear;
+
+    @BeforeEach
+    void setUp() {
+        String testId = java.util.UUID.randomUUID().toString();
+        org = organisationRepository.saveAndFlush(Organisation.builder()
+                .name("Attendance Leave Test Org " + testId)
+                .timeZone("UTC")
+                .isActive(true)
+                .build());
+
+        organisationPolicyRepository.saveAndFlush(OrganisationPolicy.builder()
+                .organisation(org)
+                .build());
+
+        employee = employeeRepository.saveAndFlush(Employee.builder()
+                .organisation(org)
+                .employeeCode("E-ATT-" + testId)
+                .firstName("Test")
+                .lastName("Employee")
+                .email("attendance.leave.test." + testId + "@example.test")
+                .gender(Employee.Gender.MALE)
+                .employmentType(Employee.EmploymentType.FULLTIME)
+                .status(Employee.EmployeeStatus.ACTIVE)
+                .serviceStage(Employee.ServiceStage.CONFIRMED)
+                .build());
+
+        approver = userRepository.saveAndFlush(User.builder()
+                .organisation(org)
+                .email("approver.attendance.test." + testId + "@example.test")
+                .passwordHash("x")
+                .systemRole(User.SystemRole.ORG_ADMIN)
+                .build());
+
+        casual = leaveTypeRepository.saveAndFlush(leaveType("Casual"));
+        earned = leaveTypeRepository.saveAndFlush(leaveType("Earned"));
+
+        leaveYear = leaveService.getCurrentLeaveYear(org.getId());
+        balanceRepository.saveAndFlush(balance(employee, casual));
+        balanceRepository.saveAndFlush(balance(employee, earned));
+
+        summary = attendanceSummaryRepository.saveAndFlush(AttendanceSummary.builder()
+                .organisation(org)
+                .employee(employee)
+                .attendanceDate(ATTENDANCE_DATE)
+                .status(AttendanceSummary.AttendanceStatus.ABSENT)
+                .build());
+
+        UserPrincipal principal = UserPrincipal.builder()
+                .id(approver.getId())
+                .email(approver.getEmail())
+                .systemRole("ORG_ADMIN")
+                .organisationId(org.getId())
+                .employeeId(employee.getId())
+                .build();
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(principal, null, List.of()));
+    }
+
+    @AfterEach
+    void tearDown() {
+        SecurityContextHolder.clearContext();
+    }
+
+    // Scenario 1: ABSENT -> ON_LEAVE with auto-approve ON.
+    @Test
+    void regularizeAbsentToOnLeaveWithAutoApproveDeductsOnce() {
+        regularize(AttendanceSummary.AttendanceStatus.ON_LEAVE, casual, true, null);
+
+        assertEquals(AttendanceSummary.AttendanceStatus.ON_LEAVE, summary.getStatus());
+        assertNotNull(summary.getLeave());
+        assertNotNull(summary.getLeave().getId());
+        assertEquals(1, leavesInStatus(Leave.LeaveStatus.APPROVE).size());
+        assertBalance(casual, 1.0, 11.0);
+        assertBalance(earned, 0.0, 12.0);
+    }
+
+    // Scenario 2: ABSENT -> ON_LEAVE with auto-approve OFF.
+    @Test
+    void regularizeAbsentToOnLeaveWithoutAutoApproveCreatesPendingLeaveOnly() {
+        regularize(AttendanceSummary.AttendanceStatus.ON_LEAVE, casual, false, null);
+
+        assertNotNull(summary.getLeave());
+        assertEquals(Leave.LeaveStatus.PENDING, summary.getLeave().getLeaveStatus());
+        assertEquals(1, leavesInStatus(Leave.LeaveStatus.PENDING).size());
+        assertBalance(casual, 0.0, 12.0);
+    }
+
+    // Scenario 3: ON_LEAVE -> PRESENT reverses the linked approved leave.
+    @Test
+    void regularizeOnLeaveToPresentReversesBalanceAndCancelsLeave() {
+        regularize(AttendanceSummary.AttendanceStatus.ON_LEAVE, casual, true, null);
+
+        regularize(AttendanceSummary.AttendanceStatus.PRESENT, casual, true, null);
+
+        assertNull(summary.getLeave());
+        assertEquals(1, leavesInStatus(Leave.LeaveStatus.CANCELED).size());
+        assertEquals(0, leavesInStatus(Leave.LeaveStatus.APPROVE).size());
+        assertBalance(casual, 0.0, 12.0);
+    }
+
+    // Scenario 4: ON_LEAVE -> ON_LEAVE (same type/day) is idempotent.
+    @Test
+    void regularizeOnLeaveToSameOnLeaveIsIdempotent() {
+        regularize(AttendanceSummary.AttendanceStatus.ON_LEAVE, casual, true, null);
+        Long firstLeaveId = summary.getLeave().getId();
+
+        regularize(AttendanceSummary.AttendanceStatus.ON_LEAVE, casual, true, null);
+
+        assertEquals(firstLeaveId, summary.getLeave().getId());
+        assertEquals(1, leavesInStatus(Leave.LeaveStatus.APPROVE).size());
+        assertEquals(0, leavesInStatus(Leave.LeaveStatus.CANCELED).size());
+        assertBalance(casual, 1.0, 11.0);
+    }
+
+    @Test
+    void regularizeOnLeaveWithSamePendingLeaveIsIdempotent() {
+        regularize(AttendanceSummary.AttendanceStatus.ON_LEAVE, casual, false, null);
+        Long firstLeaveId = summary.getLeave().getId();
+
+        regularize(AttendanceSummary.AttendanceStatus.ON_LEAVE, casual, false, null);
+
+        assertEquals(firstLeaveId, summary.getLeave().getId());
+        assertEquals(1, leavesInStatus(Leave.LeaveStatus.PENDING).size());
+        assertEquals(0, leavesInStatus(Leave.LeaveStatus.CANCELED).size());
+        assertBalance(casual, 0.0, 12.0);
+    }
+
+    // Scenario 5: ON_LEAVE (Casual) -> ON_LEAVE (Earned) swaps the deduction.
+    @Test
+    void regularizeOnLeaveToDifferentLeaveTypeMovesBalance() {
+        regularize(AttendanceSummary.AttendanceStatus.ON_LEAVE, casual, true, null);
+
+        regularize(AttendanceSummary.AttendanceStatus.ON_LEAVE, earned, true, null);
+
+        assertEquals(1, leavesInStatus(Leave.LeaveStatus.CANCELED).size());
+        assertEquals(1, leavesInStatus(Leave.LeaveStatus.APPROVE).size());
+        assertEquals(earned.getId(), summary.getLeave().getLeaveType().getId());
+        assertBalance(casual, 0.0, 12.0);
+        assertBalance(earned, 1.0, 11.0);
+    }
+
+    // Scenario 6: ON_LEAVE -> HALF_DAY cancels the 1-day leave and creates 0.5.
+    @Test
+    void regularizeOnLeaveToHalfDayRefundsHalfDay() {
+        regularize(AttendanceSummary.AttendanceStatus.ON_LEAVE, casual, true, null);
+
+        regularize(AttendanceSummary.AttendanceStatus.HALF_DAY, casual, true, "FIRST_HALF");
+
+        assertEquals(AttendanceSummary.AttendanceStatus.HALF_DAY, summary.getStatus());
+        assertEquals(0.5, summary.getLeave().getLeaveDays(), 0.0001);
+        assertBalance(casual, 0.5, 11.5);
+    }
+
+    // Scenario 7: HALF_DAY -> ON_LEAVE charges the extra half day.
+    @Test
+    void regularizeHalfDayToOnLeaveDeductsExtraHalfDay() {
+        regularize(AttendanceSummary.AttendanceStatus.HALF_DAY, casual, true, "SECOND_HALF");
+        assertBalance(casual, 0.5, 11.5);
+
+        regularize(AttendanceSummary.AttendanceStatus.ON_LEAVE, casual, true, null);
+
+        assertEquals(1.0, summary.getLeave().getLeaveDays(), 0.0001);
+        assertBalance(casual, 1.0, 11.0);
+    }
+
+    // Scenario 8: PRESENT -> PRESENT performs no leave or balance work.
+    @Test
+    void regularizePresentToPresentDoesNothing() {
+        regularize(AttendanceSummary.AttendanceStatus.PRESENT, casual, true, null);
+        regularize(AttendanceSummary.AttendanceStatus.PRESENT, casual, true, null);
+
+        assertEquals(0, leaveRepository.findByEmployeeId(employee.getId()).size());
+        assertNull(summary.getLeave());
+        assertBalance(casual, 0.0, 12.0);
+    }
+
+    @Test
+    void editingPendingLeaveDatesCancelsOldAndCreatesNewPendingWithoutBalanceChange() {
+        LocalDate oldDate = LocalDate.now().plusDays(10);
+        Leave oldLeave = pendingLeave(casual, oldDate);
+        LeaveRequestDTO edit = LeaveRequestDTO.builder()
+                .startDate(oldDate.plusDays(2))
+                .endDate(oldDate.plusDays(2))
+                .startDayBreakdown("FULL_DAY")
+                .endDayBreakdown("FULL_DAY")
+                .reason("Updated date")
+                .build();
+
+        var response = leaveService.updateLeave(oldLeave.getId(), edit, employee.getId(), org.getId());
+
+        Leave replacement = leaveRepository.findById(response.getId()).orElseThrow();
+        assertNotEquals(oldLeave.getId(), replacement.getId());
+        assertEquals(Leave.LeaveStatus.CANCELED,
+                leaveRepository.findById(oldLeave.getId()).orElseThrow().getLeaveStatus());
+        assertEquals(Leave.LeaveStatus.PENDING, replacement.getLeaveStatus());
+        assertEquals(oldDate.plusDays(2), replacement.getStartDate());
+        assertBalance(casual, 0.0, 12.0);
+    }
+
+    @Test
+    void cancelAlreadyCanceledLeaveDoesNotReverseBalanceAgain() {
+        regularize(AttendanceSummary.AttendanceStatus.ON_LEAVE, casual, true, null);
+        Leave leave = summary.getLeave();
+        leaveService.cancelLeave(leave.getId(), employee.getId(), org.getId());
+
+        leaveService.cancelLeave(leave.getId(), employee.getId(), org.getId());
+
+        assertEquals(Leave.LeaveStatus.CANCELED,
+                leaveRepository.findById(leave.getId()).orElseThrow().getLeaveStatus());
+        assertBalance(casual, 0.0, 12.0);
+    }
+
+    @Test
+    void regularizeWithoutBalanceRowFailsWithNotFound() {
+        EmployeeLeaveBalance balance = balanceRepository
+                .findByEmployeeAndLeaveTypeAndLeaveYear(employee, casual, leaveYear)
+                .orElseThrow();
+        balanceRepository.delete(balance);
+        balanceRepository.flush();
+
+        assertThrows(ResourceNotFoundException.class,
+                () -> regularize(AttendanceSummary.AttendanceStatus.ON_LEAVE, casual, false, null));
+        assertEquals(0, leaveRepository.findByEmployeeId(employee.getId()).size());
+    }
+
+    @Test
+    void regularizeWithInsufficientBalanceDoesNotCreateOrDeductLeave() {
+        casual.setAnnualLimit(0);
+        leaveTypeRepository.saveAndFlush(casual);
+
+        assertThrows(InsufficientLeaveBalanceException.class,
+                () -> regularize(AttendanceSummary.AttendanceStatus.ON_LEAVE, casual, true, null));
+        assertEquals(0, leaveRepository.findByEmployeeId(employee.getId()).size());
+        assertBalance(casual, 0.0, 12.0);
+    }
+
+    @Test
+    void failedApprovalNotificationRollsBackLeaveAndBalance() {
+        regularize(AttendanceSummary.AttendanceStatus.ON_LEAVE, casual, false, null);
+        Long leaveId = summary.getLeave().getId();
+        organisationAdminRepository.saveAndFlush(OrganisationAdmin.builder()
+                .organisation(org)
+                .email("admin.attendance.test." + employee.getId() + "@example.test")
+                .build());
+        TestTransaction.flagForCommit();
+        TestTransaction.end();
+        TestTransaction.start();
+        doThrow(new IllegalStateException("notification unavailable"))
+                .when(notificationEventPublisher).publish(any());
+
+        assertThrows(IllegalStateException.class,
+                () -> leaveService.approveLeave(leaveId, approver.getId(), "approved", org.getId()));
+
+        TestTransaction.end();
+        TestTransaction.start();
+        assertEquals(Leave.LeaveStatus.PENDING, leaveRepository.findById(leaveId).orElseThrow().getLeaveStatus());
+        assertBalance(casual, 0.0, 12.0);
+    }
+
+    @Test
+    void approvingTheSameLeaveTwiceRejectsTheSecondApproval() {
+        regularize(AttendanceSummary.AttendanceStatus.ON_LEAVE, casual, false, null);
+        Long leaveId = summary.getLeave().getId();
+        organisationAdminRepository.saveAndFlush(OrganisationAdmin.builder()
+                .organisation(org)
+                .email("admin.attendance.test." + employee.getId() + "@example.test")
+                .build());
+        leaveService.approveLeave(leaveId, approver.getId(), "approved", org.getId());
+
+        InvalidOperationException exception = assertThrows(InvalidOperationException.class,
+                () -> leaveService.approveLeave(leaveId, approver.getId(), "approved again", org.getId()));
+
+        assertEquals("Only pending leaves can be approved.", exception.getMessage());
+        assertBalance(casual, 1.0, 11.0);
+    }
+
+    @Test
+    void halfDayWithoutHalfDayTypeFailsBeforeCreatingLeave() {
+        InvalidOperationException exception = assertThrows(InvalidOperationException.class,
+                () -> regularize(AttendanceSummary.AttendanceStatus.HALF_DAY, casual, true, null));
+
+        assertEquals("Half Day Type (FIRST_HALF / SECOND_HALF) is required for HALF_DAY status.",
+                exception.getMessage());
+        assertEquals(0, leaveRepository.findByEmployeeId(employee.getId()).size());
+        assertBalance(casual, 0.0, 12.0);
+    }
+
+    @Test
+    void multipleLegacyOverlappingLeavesAreLeftForHrToResolve() {
+        Leave first = pendingLeave(casual, ATTENDANCE_DATE);
+        Leave second = pendingLeave(earned, ATTENDANCE_DATE);
+
+        assertThrows(InvalidOperationException.class,
+                () -> regularize(AttendanceSummary.AttendanceStatus.ON_LEAVE, casual, false, null));
+
+        assertEquals(Leave.LeaveStatus.PENDING, leaveRepository.findById(first.getId()).orElseThrow().getLeaveStatus());
+        assertEquals(Leave.LeaveStatus.PENDING, leaveRepository.findById(second.getId()).orElseThrow().getLeaveStatus());
+        assertEquals(2, leaveRepository.findByEmployeeId(employee.getId()).size());
+    }
+
+    private void regularize(AttendanceSummary.AttendanceStatus newStatus, LeaveType type,
+            boolean autoApprove, String halfDayType) {
+        PunchRecordResponse request = new PunchRecordResponse();
+        request.setSummaryId(summary.getId());
+        request.setStatus(newStatus.name());
+        request.setLeaveTypeId(type.getId());
+        request.setAutoApproveLeave(autoApprove);
+        request.setHalfDayType(halfDayType);
+        request.setLeaveReason("Integration test regularization");
+
+        // Mirrors the status-transition block in AttendanceServiceImpl.updateAttendance.
+        AttendanceSummary.AttendanceStatus oldStatus = summary.getStatus();
+        summary.setStatus(newStatus);
+        boolean wasOnLeave = oldStatus == AttendanceSummary.AttendanceStatus.ON_LEAVE
+                || oldStatus == AttendanceSummary.AttendanceStatus.HALF_DAY;
+        boolean isOnLeave = newStatus == AttendanceSummary.AttendanceStatus.ON_LEAVE
+                || newStatus == AttendanceSummary.AttendanceStatus.HALF_DAY;
+        if (isOnLeave) {
+            settlementService.processLeaveForAttendance(summary, request);
+        } else if (wasOnLeave && summary.getLeave() != null) {
+            settlementService.reverseLeaveForAttendance(summary);
+        }
+        attendanceSummaryRepository.saveAndFlush(summary);
+    }
+
+    private LeaveType leaveType(String name) {
+        return LeaveType.builder()
+                .organisation(org)
+                .name(name)
+                .annualLimit(12)
+                .accrualRate(0.0)
+                // PRO_RATA makes the full annual limit available at any point in the
+                // leave year, so balance assertions do not depend on the test run month.
+                .accrualMethod(LeaveType.AccrualMethod.PRO_RATA)
+                .carryForwardAllowed(false)
+                .applicableGender(LeaveType.ApplicableGender.ALL)
+                .allowHalfDay(true)
+                .requiresApproval(true)
+                .availableDuringProbation(true)
+                .includeHolidaysInLeave(true)
+                .isActive(true)
+                .build();
+    }
+
+    private Leave pendingLeave(LeaveType type, LocalDate date) {
+        return leaveRepository.saveAndFlush(Leave.builder()
+                .organisation(org)
+                .employee(employee)
+                .leaveType(type)
+                .startDate(date)
+                .endDate(date)
+                .startDayBreakdown(Leave.DayBreakdown.FULL_DAY)
+                .endDayBreakdown(Leave.DayBreakdown.FULL_DAY)
+                .leaveDays(1.0)
+                .leaveStatus(Leave.LeaveStatus.PENDING)
+                .source(Leave.LeaveSource.HR_MANUAL)
+                .leaveYear(leaveYear)
+                .build());
+    }
+
+    private EmployeeLeaveBalance balance(Employee employee, LeaveType type) {
+        return EmployeeLeaveBalance.builder()
+                .organisation(org)
+                .employee(employee)
+                .leaveType(type)
+                .leaveYear(leaveYear)
+                .openingBalance(12.0)
+                .accrued(0.0)
+                .availed(0.0)
+                .closingBalance(12.0)
+                .build();
+    }
+
+    private List<Leave> leavesInStatus(Leave.LeaveStatus status) {
+        return leaveRepository.findByEmployeeId(employee.getId()).stream()
+                .filter(leave -> leave.getLeaveStatus() == status)
+                .toList();
+    }
+
+    private void assertBalance(LeaveType type, double expectedAvailed, double expectedClosing) {
+        EmployeeLeaveBalance balance = balanceRepository
+                .findByEmployeeAndLeaveTypeAndLeaveYear(employee, type, leaveYear)
+                .orElseThrow();
+        assertEquals(expectedAvailed, balance.getAvailed(), 0.0001, "availed for " + type.getName());
+        assertEquals(expectedClosing, balance.getClosingBalance(), 0.0001, "closing for " + type.getName());
+        assertTrue(balance.getClosingBalance() >= 0, "closing balance must not be negative");
+    }
+}

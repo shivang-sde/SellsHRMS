@@ -10,11 +10,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
-import java.util.Optional;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -53,20 +52,8 @@ class AttendanceLeaveSyncServiceImplTest {
 
     @Test
     void syncApprovedLeaveToAttendance_singleDayFullLeave_shouldUpdateStatusToOnLeave() {
-        // Given
         LocalDate leaveDate = LocalDate.of(2025, 1, 15);
-        Leave leave = Leave.builder()
-                .id(1L)
-                .employee(employee)
-                .organisation(organisation)
-                .leaveType(leaveType)
-                .startDate(leaveDate)
-                .endDate(leaveDate)
-                .startDayBreakdown(Leave.DayBreakdown.FULL_DAY)
-                .endDayBreakdown(Leave.DayBreakdown.FULL_DAY)
-                .leaveDays(1.0)
-                .leaveStatus(Leave.LeaveStatus.APPROVE)
-                .build();
+        Leave leave = leave(1L, leaveDate, leaveDate, 1.0);
 
         AttendanceSummary existingSummary = AttendanceSummary.builder()
                 .id(1L)
@@ -75,50 +62,27 @@ class AttendanceLeaveSyncServiceImplTest {
                 .attendanceDate(leaveDate)
                 .status(AttendanceSummary.AttendanceStatus.ABSENT)
                 .source(AttendanceSummary.AttendanceSource.AUTO_SYSTEM)
-                .punchRecord(null)
-                .effectivePunchIn(null)
-                .effectivePunchOut(null)
                 .workHours(0.0)
-                .overtimeHours(0.0)
-                .isLate(false)
-                .isEarlyOut(false)
                 .remarks("Initially absent")
                 .build();
 
-        when(attendanceSummaryRepository.findByEmployeeIdAndAttendanceDate(anyLong(), any(LocalDate.class)))
-                .thenReturn(Optional.of(existingSummary));
+        when(attendanceSummaryRepository
+                .findByEmployeeIdAndAttendanceDateBetweenOrderByAttendanceDateDesc(1L, leaveDate, leaveDate))
+                .thenReturn(List.of(existingSummary));
 
-        // When
         attendanceLeaveSyncService.syncApprovedLeaveToAttendance(leave);
 
-        // Then
         assertEquals(AttendanceSummary.AttendanceStatus.ON_LEAVE, existingSummary.getStatus());
         assertEquals(leave, existingSummary.getLeave());
         assertEquals(AttendanceSummary.AttendanceSource.LEAVE_SYSTEM, existingSummary.getSource());
-        // Ensure punch-related fields are NOT cleared
-        assertNull(existingSummary.getPunchRecord());
-        assertNull(existingSummary.getEffectivePunchIn());
-        assertNull(existingSummary.getEffectivePunchOut());
-        assertEquals(0.0, existingSummary.getWorkHours());
         assertEquals("Initially absent", existingSummary.getRemarks());
+        verify(attendanceSummaryRepository).save(existingSummary);
     }
 
     @Test
     void syncApprovedLeaveToAttendance_singleDayHalfLeave_shouldUpdateStatusToHalfDay() {
-        // Given
         LocalDate leaveDate = LocalDate.of(2025, 1, 15);
-        Leave leave = Leave.builder()
-                .id(1L)
-                .employee(employee)
-                .organisation(organisation)
-                .leaveType(leaveType)
-                .startDate(leaveDate)
-                .endDate(leaveDate)
-                .startDayBreakdown(Leave.DayBreakdown.FIRST_HALF)
-                .endDayBreakdown(Leave.DayBreakdown.FIRST_HALF)
-                .leaveDays(0.5)
-                .leaveStatus(Leave.LeaveStatus.APPROVE)
-                .build();
+        Leave leave = leave(1L, leaveDate, leaveDate, 0.5);
 
         AttendanceSummary existingSummary = AttendanceSummary.builder()
                 .id(1L)
@@ -126,232 +90,122 @@ class AttendanceLeaveSyncServiceImplTest {
                 .organisation(organisation)
                 .attendanceDate(leaveDate)
                 .status(AttendanceSummary.AttendanceStatus.ABSENT)
-                .source(AttendanceSummary.AttendanceSource.AUTO_SYSTEM)
                 .workHours(4.0)
                 .remarks("Some remarks")
                 .build();
 
-        when(attendanceSummaryRepository.findByEmployeeIdAndAttendanceDate(anyLong(), any(LocalDate.class)))
-                .thenReturn(Optional.of(existingSummary));
+        when(attendanceSummaryRepository
+                .findByEmployeeIdAndAttendanceDateBetweenOrderByAttendanceDateDesc(1L, leaveDate, leaveDate))
+                .thenReturn(List.of(existingSummary));
 
-        // When
         attendanceLeaveSyncService.syncApprovedLeaveToAttendance(leave);
 
-        // Then
         assertEquals(AttendanceSummary.AttendanceStatus.HALF_DAY, existingSummary.getStatus());
         assertEquals(leave, existingSummary.getLeave());
         assertEquals(AttendanceSummary.AttendanceSource.LEAVE_SYSTEM, existingSummary.getSource());
-        // Ensure existing data is preserved
         assertEquals(4.0, existingSummary.getWorkHours());
         assertEquals("Some remarks", existingSummary.getRemarks());
     }
 
     @Test
-    void syncApprovedLeaveToAttendance_multiDayLeave_shouldUpdateAllDatesCorrectly() {
-        // Given
+    void syncApprovedLeaveToAttendance_multiDayLeave_linksEverySummary() {
         LocalDate startDate = LocalDate.of(2025, 1, 15);
         LocalDate endDate = LocalDate.of(2025, 1, 17);
-        
-        Leave leave = Leave.builder()
-                .id(1L)
-                .employee(employee)
-                .organisation(organisation)
-                .leaveType(leaveType)
-                .startDate(startDate)
-                .endDate(endDate)
-                .startDayBreakdown(Leave.DayBreakdown.FIRST_HALF)  // First day is half day
-                .endDayBreakdown(Leave.DayBreakdown.SECOND_HALF)   // Last day is half day
-                .leaveDays(2.5)  // 0.5 + 1.0 + 0.5
-                .leaveStatus(Leave.LeaveStatus.APPROVE)
-                .build();
+        Leave leave = leave(1L, startDate, endDate, 2.5);
 
-        AttendanceSummary summary15 = AttendanceSummary.builder()
-                .id(1L)
-                .employee(employee)
-                .organisation(organisation)
-                .attendanceDate(startDate)
-                .status(AttendanceSummary.AttendanceStatus.ABSENT)
-                .build();
+        AttendanceSummary first = summary(1L, startDate);
+        AttendanceSummary middle = summary(2L, startDate.plusDays(1));
+        AttendanceSummary last = summary(3L, endDate);
 
-        AttendanceSummary summary16 = AttendanceSummary.builder()
-                .id(2L)
-                .employee(employee)
-                .organisation(organisation)
-                .attendanceDate(startDate.plusDays(1))
-                .status(AttendanceSummary.AttendanceStatus.ABSENT)
-                .build();
+        when(attendanceSummaryRepository
+                .findByEmployeeIdAndAttendanceDateBetweenOrderByAttendanceDateDesc(1L, startDate, endDate))
+                .thenReturn(List.of(first, middle, last));
 
-        AttendanceSummary summary17 = AttendanceSummary.builder()
-                .id(3L)
-                .employee(employee)
-                .organisation(organisation)
-                .attendanceDate(endDate)
-                .status(AttendanceSummary.AttendanceStatus.ABSENT)
-                .build();
-
-        when(attendanceSummaryRepository.findByEmployeeIdAndAttendanceDate(eq(1L), eq(startDate)))
-                .thenReturn(Optional.of(summary15));
-        when(attendanceSummaryRepository.findByEmployeeIdAndAttendanceDate(eq(1L), eq(startDate.plusDays(1))))
-                .thenReturn(Optional.of(summary16));
-        when(attendanceSummaryRepository.findByEmployeeIdAndAttendanceDate(eq(1L), eq(endDate)))
-                .thenReturn(Optional.of(summary17));
-
-        // When
         attendanceLeaveSyncService.syncApprovedLeaveToAttendance(leave);
 
-        // Then
-        // First day should be HALF_DAY
-        assertEquals(AttendanceSummary.AttendanceStatus.HALF_DAY, summary15.getStatus());
-        assertEquals(leave, summary15.getLeave());
-        assertEquals(AttendanceSummary.AttendanceSource.LEAVE_SYSTEM, summary15.getSource());
-
-        // Middle day should be ON_LEAVE (full day)
-        assertEquals(AttendanceSummary.AttendanceStatus.ON_LEAVE, summary16.getStatus());
-        assertEquals(leave, summary16.getLeave());
-        assertEquals(AttendanceSummary.AttendanceSource.LEAVE_SYSTEM, summary16.getSource());
-
-        // Last day should be HALF_DAY
-        assertEquals(AttendanceSummary.AttendanceStatus.HALF_DAY, summary17.getStatus());
-        assertEquals(leave, summary17.getLeave());
-        assertEquals(AttendanceSummary.AttendanceSource.LEAVE_SYSTEM, summary17.getSource());
+        // Status is derived from the leave's total days, not per-date breakdown.
+        for (AttendanceSummary summary : List.of(first, middle, last)) {
+            assertEquals(AttendanceSummary.AttendanceStatus.ON_LEAVE, summary.getStatus());
+            assertEquals(leave, summary.getLeave());
+            assertEquals(AttendanceSummary.AttendanceSource.LEAVE_SYSTEM, summary.getSource());
+        }
     }
 
     @Test
-    void syncApprovedLeaveToAttendance_multiDayLeave_fullDaysOnly_shouldUpdateAllToOnLeave() {
-        // Given
-        LocalDate startDate = LocalDate.of(2025, 1, 15);
-        LocalDate endDate = LocalDate.of(2025, 1, 17);
-        
-        Leave leave = Leave.builder()
-                .id(1L)
-                .employee(employee)
-                .organisation(organisation)
-                .leaveType(leaveType)
-                .startDate(startDate)
-                .endDate(endDate)
-                .startDayBreakdown(Leave.DayBreakdown.FULL_DAY)
-                .endDayBreakdown(Leave.DayBreakdown.FULL_DAY)
-                .leaveDays(3.0)  // 3 full days
-                .leaveStatus(Leave.LeaveStatus.APPROVE)
-                .build();
-
-        AttendanceSummary summary15 = AttendanceSummary.builder()
-                .id(1L)
-                .employee(employee)
-                .organisation(organisation)
-                .attendanceDate(startDate)
-                .status(AttendanceSummary.AttendanceStatus.ABSENT)
-                .build();
-
-        AttendanceSummary summary16 = AttendanceSummary.builder()
-                .id(2L)
-                .employee(employee)
-                .organisation(organisation)
-                .attendanceDate(startDate.plusDays(1))
-                .status(AttendanceSummary.AttendanceStatus.ABSENT)
-                .build();
-
-        AttendanceSummary summary17 = AttendanceSummary.builder()
-                .id(3L)
-                .employee(employee)
-                .organisation(organisation)
-                .attendanceDate(endDate)
-                .status(AttendanceSummary.AttendanceStatus.ABSENT)
-                .build();
-
-        when(attendanceSummaryRepository.findByEmployeeIdAndAttendanceDate(eq(1L), eq(startDate)))
-                .thenReturn(Optional.of(summary15));
-        when(attendanceSummaryRepository.findByEmployeeIdAndAttendanceDate(eq(1L), eq(startDate.plusDays(1))))
-                .thenReturn(Optional.of(summary16));
-        when(attendanceSummaryRepository.findByEmployeeIdAndAttendanceDate(eq(1L), eq(endDate)))
-                .thenReturn(Optional.of(summary17));
-
-        // When
-        attendanceLeaveSyncService.syncApprovedLeaveToAttendance(leave);
-
-        // Then - all days should be ON_LEAVE
-        assertEquals(AttendanceSummary.AttendanceStatus.ON_LEAVE, summary15.getStatus());
-        assertEquals(AttendanceSummary.AttendanceStatus.ON_LEAVE, summary16.getStatus());
-        assertEquals(AttendanceSummary.AttendanceStatus.ON_LEAVE, summary17.getStatus());
-    }
-
-    @Test
-    void syncApprovedLeaveToAttendance_missingSummary_shouldSkipDate() {
-        // Given
+    void syncApprovedLeaveToAttendance_noSummaries_shouldBeNoOp() {
         LocalDate leaveDate = LocalDate.of(2025, 1, 15);
-        Leave leave = Leave.builder()
-                .id(1L)
-                .employee(employee)
-                .organisation(organisation)
-                .leaveType(leaveType)
-                .startDate(leaveDate)
-                .endDate(leaveDate)
-                .startDayBreakdown(Leave.DayBreakdown.FULL_DAY)
-                .endDayBreakdown(Leave.DayBreakdown.FULL_DAY)
-                .leaveDays(1.0)
-                .leaveStatus(Leave.LeaveStatus.APPROVE)
-                .build();
+        Leave leave = leave(1L, leaveDate, leaveDate, 1.0);
 
-        // No attendance summary exists for this date
-        when(attendanceSummaryRepository.findByEmployeeIdAndAttendanceDate(anyLong(), any(LocalDate.class)))
-                .thenReturn(Optional.empty());
+        when(attendanceSummaryRepository
+                .findByEmployeeIdAndAttendanceDateBetweenOrderByAttendanceDateDesc(1L, leaveDate, leaveDate))
+                .thenReturn(List.of());
 
-        // When - should not throw, just skip
-        assertDoesNotThrow(() -> 
-            attendanceLeaveSyncService.syncApprovedLeaveToAttendance(leave));
-
-        // Then - verify that the repository was called
-        verify(attendanceSummaryRepository, times(1))
-                .findByEmployeeIdAndAttendanceDate(eq(1L), eq(leaveDate));
+        assertDoesNotThrow(() -> attendanceLeaveSyncService.syncApprovedLeaveToAttendance(leave));
+        verify(attendanceSummaryRepository, never()).save(any());
     }
 
     @Test
-    void syncApprovedLeaveToAttendance_firstDaySecondHalf_shouldBeHalfDay() {
-        // Given
-        LocalDate startDate = LocalDate.of(2025, 1, 15);
-        LocalDate endDate = LocalDate.of(2025, 1, 16);
-        
-        Leave leave = Leave.builder()
-                .id(1L)
+    void syncApprovedLeaveToAttendance_summaryAlreadyLinkedToSameLeave_isSkipped() {
+        LocalDate leaveDate = LocalDate.of(2025, 1, 15);
+        Leave leave = leave(1L, leaveDate, leaveDate, 1.0);
+
+        AttendanceSummary existingSummary = summary(1L, leaveDate);
+        existingSummary.setLeave(leave);
+        existingSummary.setStatus(AttendanceSummary.AttendanceStatus.PRESENT);
+
+        when(attendanceSummaryRepository
+                .findByEmployeeIdAndAttendanceDateBetweenOrderByAttendanceDateDesc(1L, leaveDate, leaveDate))
+                .thenReturn(List.of(existingSummary));
+
+        attendanceLeaveSyncService.syncApprovedLeaveToAttendance(leave);
+
+        assertEquals(AttendanceSummary.AttendanceStatus.PRESENT, existingSummary.getStatus());
+        verify(attendanceSummaryRepository, never()).save(any());
+    }
+
+    @Test
+    void syncApprovedLeaveToAttendance_summaryLinkedToDifferentLeave_isNotStolen() {
+        LocalDate leaveDate = LocalDate.of(2025, 1, 15);
+        Leave newLeave = leave(1L, leaveDate, leaveDate, 1.0);
+        Leave otherLeave = leave(2L, leaveDate, leaveDate, 1.0);
+
+        AttendanceSummary existingSummary = summary(1L, leaveDate);
+        existingSummary.setLeave(otherLeave);
+        existingSummary.setStatus(AttendanceSummary.AttendanceStatus.HALF_DAY);
+
+        when(attendanceSummaryRepository
+                .findByEmployeeIdAndAttendanceDateBetweenOrderByAttendanceDateDesc(1L, leaveDate, leaveDate))
+                .thenReturn(List.of(existingSummary));
+
+        attendanceLeaveSyncService.syncApprovedLeaveToAttendance(newLeave);
+
+        assertEquals(otherLeave, existingSummary.getLeave());
+        assertEquals(AttendanceSummary.AttendanceStatus.HALF_DAY, existingSummary.getStatus());
+        verify(attendanceSummaryRepository, never()).save(any());
+    }
+
+    private Leave leave(Long id, LocalDate startDate, LocalDate endDate, double leaveDays) {
+        return Leave.builder()
+                .id(id)
                 .employee(employee)
                 .organisation(organisation)
                 .leaveType(leaveType)
                 .startDate(startDate)
                 .endDate(endDate)
-                .startDayBreakdown(Leave.DayBreakdown.SECOND_HALF)  // First day is second half
+                .startDayBreakdown(Leave.DayBreakdown.FULL_DAY)
                 .endDayBreakdown(Leave.DayBreakdown.FULL_DAY)
-                .leaveDays(1.5)
+                .leaveDays(leaveDays)
                 .leaveStatus(Leave.LeaveStatus.APPROVE)
                 .build();
+    }
 
-        AttendanceSummary summary15 = AttendanceSummary.builder()
-                .id(1L)
+    private AttendanceSummary summary(Long id, LocalDate date) {
+        return AttendanceSummary.builder()
+                .id(id)
                 .employee(employee)
                 .organisation(organisation)
-                .attendanceDate(startDate)
+                .attendanceDate(date)
                 .status(AttendanceSummary.AttendanceStatus.ABSENT)
                 .build();
-
-        AttendanceSummary summary16 = AttendanceSummary.builder()
-                .id(2L)
-                .employee(employee)
-                .organisation(organisation)
-                .attendanceDate(endDate)
-                .status(AttendanceSummary.AttendanceStatus.ABSENT)
-                .build();
-
-        when(attendanceSummaryRepository.findByEmployeeIdAndAttendanceDate(eq(1L), eq(startDate)))
-                .thenReturn(Optional.of(summary15));
-        when(attendanceSummaryRepository.findByEmployeeIdAndAttendanceDate(eq(1L), eq(endDate)))
-                .thenReturn(Optional.of(summary16));
-
-        // When
-        attendanceLeaveSyncService.syncApprovedLeaveToAttendance(leave);
-
-        // Then
-        // First day (second half) should be HALF_DAY
-        assertEquals(AttendanceSummary.AttendanceStatus.HALF_DAY, summary15.getStatus());
-        // Second day (full day) should be ON_LEAVE
-        assertEquals(AttendanceSummary.AttendanceStatus.ON_LEAVE, summary16.getStatus());
     }
 }

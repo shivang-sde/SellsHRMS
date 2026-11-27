@@ -29,6 +29,14 @@ public interface LeaveService {
 
     LeaveResponseDTO approveLeave(Long leaveId, Long approverId, String remarks, Long orgId);
 
+    /**
+     * Approves a pending leave and returns the updated entity. Used by the
+     * attendance-regularization flow, which links the leave to an attendance
+     * summary itself and must not trigger notifications or attendance sync
+     * (doing so re-enters attendance settlement and double-deducts balances).
+     */
+    Leave approveLeaveAndReturn(Long leaveId, Long approverId, String remarks, Long orgId);
+
     LeaveRequestDTO rejectLeave(Long leaveId, Long approverId, String remarks, Long orgId);
 
     LeaveResponseDTO getLeaveById(Long id, Long orgId);

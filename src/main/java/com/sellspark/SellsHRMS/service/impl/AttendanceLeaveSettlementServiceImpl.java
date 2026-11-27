@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -45,20 +46,7 @@ public class AttendanceLeaveSettlementServiceImpl implements AttendanceLeaveSett
         LeaveType leaveType = leaveTypeRepository.findById(request.getLeaveTypeId())
                 .orElseThrow(() -> new ResourceNotFoundException("LeaveType", "leave", request.getLeaveReason()));
 
-        // Check if there's already a leave linked, if leave type changed, cancel old
-        if (summary.getLeave() != null) {
-            Leave oldLeave = summary.getLeave();
-            if (oldLeave.getLeaveType().getId().equals(leaveType.getId())
-                    && oldLeave.getLeaveStatus() != Leave.LeaveStatus.CANCELED) {
-                // For simplicity, always reverse and recreate on edit
-                reverseLeaveForAttendance(summary);
-            } else {
-                reverseLeaveForAttendance(summary);
-            }
-        }
-
         double days = summary.getStatus() == AttendanceSummary.AttendanceStatus.ON_LEAVE ? 1.0 : 0.5;
-
         Leave.DayBreakdown breakdown = Leave.DayBreakdown.FULL_DAY;
         if (summary.getStatus() == AttendanceSummary.AttendanceStatus.HALF_DAY) {
             if ("FIRST_HALF".equals(request.getHalfDayType())) {
@@ -69,6 +57,44 @@ public class AttendanceLeaveSettlementServiceImpl implements AttendanceLeaveSett
                 throw new InvalidOperationException(
                         "Half Day Type (FIRST_HALF / SECOND_HALF) is required for HALF_DAY status.");
             }
+        }
+
+        // Replace the previously linked leave (if any). Re-processing the exact same
+        // leave is a no-op so an ON_LEAVE -> ON_LEAVE edit cannot double-deduct.
+        Leave existingLeave = summary.getLeave();
+        if (existingLeave != null) {
+            boolean sameType = existingLeave.getLeaveType() != null
+                    && existingLeave.getLeaveType().getId().equals(leaveType.getId());
+            boolean sameDates = summary.getAttendanceDate().equals(existingLeave.getStartDate())
+                    && summary.getAttendanceDate().equals(existingLeave.getEndDate());
+            boolean sameDays = existingLeave.getLeaveDays() != null
+                    && Double.compare(existingLeave.getLeaveDays(), days) == 0;
+            if (sameType && existingLeave.getLeaveStatus() != Leave.LeaveStatus.CANCELED
+                    && sameDates && sameDays) {
+                log.debug("AttendanceSummary {} already linked to matching active leave {}; skipping",
+                        summary.getId(), existingLeave.getId());
+                return;
+            }
+        }
+
+        List<Leave> overlappingLeaves = leaveRepository.findOverlappingLeaves(
+                emp.getId(), summary.getAttendanceDate(), summary.getAttendanceDate());
+        List<Leave> conflictingLeaves = overlappingLeaves.stream()
+                .filter(leave -> existingLeave == null || !leave.getId().equals(existingLeave.getId()))
+                .toList();
+        if (!conflictingLeaves.isEmpty()) {
+            List<Long> overlappingLeaveIds = overlappingLeaves.stream().map(Leave::getId).toList();
+            log.warn(
+                    "Overlapping leave records {} already exist for employee {} on {} while regularizing attendance "
+                            + "summary {}. Existing records were not auto-resolved; HR must review the overlap.",
+                    overlappingLeaveIds, emp.getId(), summary.getAttendanceDate(), summary.getId());
+            throw new InvalidOperationException(
+                    "Overlapping leave records require HR review before attendance can be regularized.");
+        }
+
+        if (existingLeave != null) {
+            leaveService.cancelLeave(existingLeave.getId(), emp.getId(), org.getId());
+            summary.setLeave(null);
         }
 
         OrganisationPolicy policy = organisationPolicyRepository.findByOrganisation(org)
@@ -110,11 +136,14 @@ public class AttendanceLeaveSettlementServiceImpl implements AttendanceLeaveSett
 
         newLeave = leaveRepository.save(newLeave);
 
-        // Auto approve
-        if (Boolean.TRUE.equals(request.getAutoApproveLeave()) || request.getAutoApproveLeave() == null) {
-            leaveService.approveLeave(newLeave.getId(), approverUserId, "Auto-approved via Attendance Edit",
-                    org.getId());
-            newLeave = leaveRepository.findById(newLeave.getId()).orElse(newLeave);
+        // autoApproveLeave defaults to true when the field is omitted.
+        boolean autoApprove = request.getAutoApproveLeave() == null
+                || Boolean.TRUE.equals(request.getAutoApproveLeave());
+        if (autoApprove) {
+            // approveLeaveAndReturn performs the balance update without notifying or
+            // syncing attendance, which would re-enter this method recursively.
+            newLeave = leaveService.approveLeaveAndReturn(newLeave.getId(), approverUserId,
+                    "Auto-approved via Attendance Edit", org.getId());
         }
 
         summary.setLeave(newLeave);
@@ -123,12 +152,14 @@ public class AttendanceLeaveSettlementServiceImpl implements AttendanceLeaveSett
 
     @Override
     public void reverseLeaveForAttendance(AttendanceSummary summary) {
-        if (summary.getLeave() != null) {
-            Leave leave = summary.getLeave();
-            if (leave.getLeaveStatus() != Leave.LeaveStatus.CANCELED) {
-                leaveService.cancelLeave(leave.getId(), leave.getEmployee().getId(), leave.getOrganisation().getId());
-            }
-            summary.setLeave(null);
+        if (summary.getLeave() == null) {
+            return;
         }
+        Leave leave = summary.getLeave();
+        // cancelLeave is idempotent for leaves that are already CANCELED.
+        if (leave.getLeaveStatus() != Leave.LeaveStatus.CANCELED) {
+            leaveService.cancelLeave(leave.getId(), leave.getEmployee().getId(), leave.getOrganisation().getId());
+        }
+        summary.setLeave(null);
     }
 }

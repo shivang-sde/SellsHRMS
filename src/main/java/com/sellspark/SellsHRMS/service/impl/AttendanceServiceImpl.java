@@ -5,7 +5,6 @@ import com.sellspark.SellsHRMS.entity.*;
 import com.sellspark.SellsHRMS.exception.AttendancePolicyException;
 import com.sellspark.SellsHRMS.exception.InvalidOperationException;
 import com.sellspark.SellsHRMS.exception.ResourceNotFoundException;
-import com.sellspark.SellsHRMS.exception.employee.EmployeeInactiveException;
 import com.sellspark.SellsHRMS.exception.employee.EmployeeNotFoundException;
 import com.sellspark.SellsHRMS.notification.enums.TargetRole;
 import com.sellspark.SellsHRMS.notification.event.NotificationEventData;
@@ -276,7 +275,11 @@ public class AttendanceServiceImpl implements AttendanceService {
         String role = principal.getSystemRole();
         boolean isOrgAdmin = "ORG_ADMIN".equals(role) || "SUPER_ADMIN".equals(role);
 
-        AttendanceSummary summary = summaryRepo.findById(request.getSummaryId())
+        AttendanceSummary summaryReference = summaryRepo.findById(request.getSummaryId())
+                .orElseThrow(() -> new ResourceNotFoundException("Attendance summary not found"));
+        AttendanceSummary summary = summaryRepo
+                .findByEmployeeIdAndAttendanceDate(
+                        summaryReference.getEmployee().getId(), summaryReference.getAttendanceDate())
                 .orElseThrow(() -> new ResourceNotFoundException("Attendance summary not found"));
 
         if (summary.getEmployee() == null) {
@@ -367,11 +370,17 @@ public class AttendanceServiceImpl implements AttendanceService {
         if (request.getStatus() != null && !request.getStatus().isBlank()) {
             AttendanceSummary.AttendanceStatus newStatus = AttendanceSummary.AttendanceStatus
                     .valueOf(request.getStatus());
+            AttendanceSummary.AttendanceStatus oldStatus = summary.getStatus();
             summary.setStatus(newStatus);
-            if (newStatus == AttendanceSummary.AttendanceStatus.ON_LEAVE
-                    || newStatus == AttendanceSummary.AttendanceStatus.HALF_DAY) {
+
+            boolean wasOnLeave = (oldStatus == AttendanceSummary.AttendanceStatus.ON_LEAVE
+                    || oldStatus == AttendanceSummary.AttendanceStatus.HALF_DAY);
+            boolean isOnLeave = (newStatus == AttendanceSummary.AttendanceStatus.ON_LEAVE
+                    || newStatus == AttendanceSummary.AttendanceStatus.HALF_DAY);
+
+            if (isOnLeave) {
                 attendanceLeaveSettlementService.processLeaveForAttendance(summary, request);
-            } else {
+            } else if (wasOnLeave && summary.getLeave() != null) {
                 attendanceLeaveSettlementService.reverseLeaveForAttendance(summary);
             }
         }

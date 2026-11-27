@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -15,8 +16,14 @@ import com.sellspark.SellsHRMS.entity.Leave;
 import com.sellspark.SellsHRMS.entity.LeaveType;
 import com.sellspark.SellsHRMS.entity.Organisation;
 
+import jakarta.persistence.LockModeType;
+
 @Repository
 public interface LeaveRepository extends JpaRepository<Leave, Long> {
+
+        @Lock(LockModeType.PESSIMISTIC_WRITE)
+        @Query("SELECT l FROM Leave l WHERE l.id = :leaveId")
+        Optional<Leave> findByIdForUpdate(@Param("leaveId") Long leaveId);
 
         List<Leave> findByEmployeeId(Long employeeId);
 
@@ -104,6 +111,11 @@ public interface LeaveRepository extends JpaRepository<Leave, Long> {
         boolean existsByOrganisationAndLeaveStatusIn(
                         Organisation organisation,
                         List<Leave.LeaveStatus> statuses);
+
+        // Used by attendance regularization to detect a pre-existing non-canceled
+        // leave for the same employee/date/type before creating another one.
+        Optional<Leave> findByEmployeeIdAndStartDateAndLeaveTypeIdAndLeaveStatusNot(
+                        Long employeeId, LocalDate startDate, Long leaveTypeId, Leave.LeaveStatus excludedStatus);
 
         @Query("SELECT l FROM Leave l WHERE l.employee.id = :employeeId " +
                         "AND l.leaveType.id = :leaveTypeId")
