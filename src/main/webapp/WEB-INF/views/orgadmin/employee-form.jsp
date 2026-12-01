@@ -18,7 +18,7 @@
             <p class="text-muted mb-0">Complete the details below to <c:choose><c:when test="${not empty employeeId}">update the</c:when><c:otherwise>onboard a new</c:otherwise></c:choose> team member.</p>
         </div>
         <a href="#" onclick="history.back();" class="btn btn-outline-secondary btn-sm">
-            <i class="fas fa-arrow-left me-2"></i>Back to List
+            <i class="fas fa-arrow-left me-2"></i>Back
         </a>
     </div>
 
@@ -297,4 +297,4 @@
 
     </form>
 </div>
-
+

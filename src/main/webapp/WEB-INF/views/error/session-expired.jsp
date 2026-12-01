@@ -9,7 +9,7 @@
     For your protection, you've been logged out due to inactivity. 
     Don't worry—your work is safe, just sign back in to continue where you left off.
   </p>
-  <a href="/login" class="btn btn-info text-white w-100 py-3 fw-bold shadow-sm">
+  <a href="/login" class="btn btn-info w-100 py-3 fw-bold shadow-sm">
     <i class="fa-solid fa-right-to-bracket me-2"></i>Sign In Again
   </a>
   <p class="mt-4 mb-0">

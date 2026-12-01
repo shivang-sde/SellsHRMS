@@ -1,27 +1,31 @@
+/* ==========================================================================
+   SELLSHRMS — TOOLTIP HELPER
+   Used by legacy markup with .tooltip / .tooltiptext.
+   ========================================================================== */
 
 .tooltip {
   position: relative;
   display: inline-block;
-  border-bottom: 1px dotted black;
+  border-bottom: 1px dotted var(--hrms-faint);
 }
 
 .tooltip .tooltiptext {
-  visibility: hidden;
-  width: 120px;
-  background-color: black;
-  color: #fff;
-  text-align: center;
-  border-radius: 6px;
-  padding: 5px 0;
-  
-  /* Position the tooltip */
   position: absolute;
-  z-index: 1;
   top: -5px;
   left: 105%;
+  z-index: 1;
+
+  visibility: hidden;
+  width: 120px;
+  padding: 5px 0;
+
+  color: var(--hrms-inverse);
+  background-color: var(--hrms-ink);
+  border-radius: var(--hrms-radius-sm);
+  font-size: var(--hrms-text-xs);
+  text-align: center;
 }
 
 .tooltip:hover .tooltiptext {
   visibility: visible;
 }
-

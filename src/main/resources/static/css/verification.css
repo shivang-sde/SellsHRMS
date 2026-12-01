@@ -1,364 +1,377 @@
-/* ═══════════════════════════════════════════════════════════════
-   Document Verification — Clean White UI
-   ═══════════════════════════════════════════════════════════════ */
+/* ==========================================================================
+   SELLSHRMS — DOCUMENT VERIFICATION
+   Multi-step verification wizard, migrated to the global design system.
+   ========================================================================== */
 
 body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    background: #f5f6fa;
-    color: #333;
-    margin: 0;
-    min-height: 100vh;
+  font-family: var(--hrms-font-sans);
+  background: var(--hrms-canvas);
+  color: var(--hrms-ink);
+  margin: 0;
+  min-height: 100vh;
 }
 
 .verify-page {
-    max-width: 760px;
-    margin: 0 auto;
-    padding: 24px 20px 48px;
-    min-height: 100vh;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 3rem;
+  min-height: 100vh;
 }
 
-/* ─── Header ───────────────────────────────────────────── */
+/* Header ---------------------------------------------------------------- */
 .verify-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px;
-    padding-bottom: 20px;
-    border-bottom: 1px solid #e5e7eb;
-    margin-bottom: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--hrms-space-2);
+  padding-bottom: var(--hrms-space-3);
+  border-bottom: 1px solid var(--hrms-line);
+  margin-bottom: var(--hrms-space-4);
 }
 
 .header-left {
-    display: flex;
-    align-items: center;
-    gap: 12px;
+  display: flex;
+  align-items: center;
+  gap: var(--hrms-space-2);
 }
 
 .header-icon {
-    font-size: 1.6rem;
-    color: #4f46e5;
+  font-size: 1.6rem;
+  color: var(--hrms-ink);
 }
 
 .header-left h1 {
-    font-size: 1.15rem;
-    font-weight: 700;
-    margin: 0;
-    color: #1e293b;
+  font-size: var(--hrms-text-lg);
+  font-weight: var(--hrms-weight-bold);
+  margin: 0;
+  color: var(--hrms-ink);
 }
 
 .header-left p {
-    margin: 0;
-    font-size: 0.78rem;
-    color: #94a3b8;
+  margin: 0;
+  font-size: var(--hrms-text-xs);
+  color: var(--hrms-muted);
 }
 
 .header-right {
-    display: flex;
-    align-items: center;
-    gap: 16px;
+  display: flex;
+  align-items: center;
+  gap: var(--hrms-space-3);
 }
 
 .verified-counter {
-    font-size: 0.82rem;
-    color: #64748b;
-    background: #fff;
-    border: 1px solid #e5e7eb;
-    padding: 5px 14px;
-    border-radius: 20px;
+  font-size: var(--hrms-text-xs);
+  color: var(--hrms-muted);
+  background: var(--hrms-surface);
+  border: 1px solid var(--hrms-line);
+  padding: 0.3rem var(--hrms-space-3);
+  border-radius: var(--hrms-radius-pill);
 }
 
 .verified-counter strong {
-    color: #10b981;
-    font-size: 1rem;
+  color: var(--hrms-success);
+  font-size: var(--hrms-text-sm);
 }
 
 .logout-link {
-    font-size: 0.82rem;
-    color: #94a3b8;
-    text-decoration: none;
-    transition: color 0.2s;
+  font-size: var(--hrms-text-xs);
+  color: var(--hrms-muted);
+  text-decoration: none;
+  transition: color var(--hrms-transition-fast);
 }
 
 .logout-link:hover {
-    color: #ef4444;
+  color: var(--hrms-danger);
 }
 
-/* ─── Step Progress Bar ────────────────────────────────── */
+/* Step progress bar ----------------------------------------------------- */
 .step-bar {
-    position: relative;
-    margin-bottom: 28px;
-    padding: 0 20px;
+  position: relative;
+  margin-bottom: var(--hrms-space-5);
+  padding: 0 var(--hrms-space-3);
 }
 
 .step-track {
-    position: absolute;
-    top: 18px;
-    left: 56px;
-    right: 56px;
-    height: 3px;
-    background: #e5e7eb;
-    border-radius: 4px;
-    z-index: 0;
+  position: absolute;
+  top: 1.125rem;
+  left: 3.5rem;
+  right: 3.5rem;
+  height: 3px;
+  background: var(--hrms-line);
+  border-radius: var(--hrms-radius-xs);
+  z-index: 0;
 }
 
 .step-fill {
-    height: 100%;
-    background: #4f46e5;
-    border-radius: 4px;
-    width: 0%;
-    transition: width 0.5s ease;
+  height: 100%;
+  background: var(--hrms-ink);
+  border-radius: var(--hrms-radius-xs);
+  width: 0%;
+  transition: width 0.5s ease;
 }
 
 .step-dots {
-    display: flex;
-    justify-content: space-between;
-    position: relative;
-    z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  position: relative;
+  z-index: 1;
 }
 
 .step-dot {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-    cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--hrms-space-1);
+  cursor: pointer;
 }
 
 .dot-circle {
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    background: #fff;
-    border: 2px solid #d1d5db;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 0.85rem;
-    color: #9ca3af;
-    transition: all 0.3s;
+  width: 2.375rem;
+  height: 2.375rem;
+  border-radius: 50%;
+  background: var(--hrms-surface);
+  border: 2px solid var(--hrms-line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--hrms-text-sm);
+  color: var(--hrms-muted);
+  transition: all var(--hrms-transition);
 }
 
 .step-dot.active .dot-circle {
-    background: #4f46e5;
-    border-color: #4f46e5;
-    color: #fff;
-    box-shadow: 0 2px 8px rgba(79, 70, 229, 0.25);
+  background: var(--hrms-ink);
+  border-color: var(--hrms-ink);
+  color: var(--hrms-inverse);
+  box-shadow: var(--hrms-shadow-md);
 }
 
 .step-dot.completed .dot-circle {
-    background: #10b981;
-    border-color: #10b981;
-    color: #fff;
+  background: var(--hrms-success);
+  border-color: var(--hrms-success);
+  color: var(--hrms-inverse);
 }
 
 .dot-text {
-    font-size: 0.68rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    color: #9ca3af;
+  font-size: var(--hrms-text-2xs);
+  font-weight: var(--hrms-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--hrms-muted);
 }
 
-.step-dot.active .dot-text { color: #4f46e5; }
-.step-dot.completed .dot-text { color: #10b981; }
+.step-dot.active .dot-text { color: var(--hrms-ink); }
+.step-dot.completed .dot-text { color: var(--hrms-success); }
 
-/* ─── Step Cards ───────────────────────────────────────── */
+/* Step cards ------------------------------------------------------------ */
 .step-panel {
-    display: none;
-    animation: fadeIn 0.35s ease;
+  display: none;
+  animation: fadeIn 0.35s ease;
 }
 
 .step-panel.active {
-    display: block;
+  display: block;
 }
 
 @keyframes fadeIn {
-    from { opacity: 0; transform: translateY(8px); }
-    to   { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .step-card {
-    background: #fff;
-    border: 1px solid #e5e7eb;
-    border-radius: 12px;
-    padding: 28px 28px 24px;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  background: var(--hrms-surface);
+  border: 1px solid var(--hrms-line);
+  border-radius: var(--hrms-radius-xl);
+  padding: var(--hrms-space-5) var(--hrms-space-5) var(--hrms-space-4);
+  box-shadow: var(--hrms-shadow-xs);
 }
 
 .step-card h2 {
-    font-size: 1.15rem;
-    font-weight: 700;
-    margin-bottom: 4px;
-    color: #1e293b;
+  font-size: var(--hrms-text-lg);
+  font-weight: var(--hrms-weight-bold);
+  margin-bottom: var(--hrms-space-1);
+  color: var(--hrms-ink);
 }
 
 .step-card .text-muted {
-    font-size: 0.82rem;
-    margin-bottom: 18px;
+  font-size: var(--hrms-text-xs);
+  margin-bottom: var(--hrms-space-3);
 }
 
-/* ─── Verified / Pending Badges ────────────────────────── */
+/* Badges ---------------------------------------------------------------- */
 .verified-badge,
 .pending-badge {
-    font-size: 0.85rem;
-    font-weight: 600;
-    margin-bottom: 14px;
-    border-radius: 8px;
+  font-size: var(--hrms-text-sm);
+  font-weight: var(--hrms-weight-semibold);
+  margin-bottom: var(--hrms-space-2);
+  border-radius: var(--hrms-radius-md);
 }
 
-/* ─── OTP Input ────────────────────────────────────────── */
+/* OTP input ------------------------------------------------------------- */
 .otp-input-group {
-    display: flex;
-    justify-content: center;
-    gap: 10px;
-    padding: 12px 0;
+  display: flex;
+  justify-content: center;
+  gap: var(--hrms-space-2);
+  padding: var(--hrms-space-2) 0;
 }
 
 .otp-digit {
-    width: 48px;
-    height: 54px;
-    text-align: center;
-    font-size: 1.4rem;
-    font-weight: 700;
-    font-family: inherit;
-    color: #1e293b;
-    background: #f9fafb;
-    border: 2px solid #d1d5db;
-    border-radius: 10px;
-    outline: none;
-    transition: border-color 0.2s;
+  width: 3rem;
+  height: 3.375rem;
+  text-align: center;
+  font-size: 1.4rem;
+  font-weight: var(--hrms-weight-bold);
+  font-family: inherit;
+  color: var(--hrms-ink);
+  background: var(--hrms-surface-soft);
+  border: 2px solid var(--hrms-line);
+  border-radius: var(--hrms-radius-md);
+  outline: none;
+  transition: border-color var(--hrms-transition-fast);
 }
 
 .otp-digit:focus {
-    border-color: #4f46e5;
-    background: #fff;
-    box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.1);
+  border-color: var(--hrms-ink);
+  background: var(--hrms-surface);
+  box-shadow: var(--hrms-focus-ring);
 }
 
-/* ─── Result Panel ─────────────────────────────────────── */
+/* Result panel ---------------------------------------------------------- */
 .result-panel {
-    margin-top: 16px;
-    padding: 14px 16px;
-    border-radius: 8px;
-    font-size: 0.82rem;
-    line-height: 1.6;
-    animation: fadeIn 0.3s ease;
+  margin-top: var(--hrms-space-3);
+  padding: var(--hrms-space-2) var(--hrms-space-3);
+  border-radius: var(--hrms-radius-md);
+  font-size: var(--hrms-text-xs);
+  line-height: 1.6;
+  animation: fadeIn 0.3s ease;
 }
 
 .result-panel.success {
-    background: #f0fdf4;
-    border: 1px solid #bbf7d0;
-    color: #166534;
+  background: var(--hrms-success-soft);
+  border: 1px solid var(--hrms-success-line);
+  color: var(--hrms-success-ink);
 }
 
 .result-panel.error {
-    background: #fef2f2;
-    border: 1px solid #fecaca;
-    color: #991b1b;
+  background: var(--hrms-danger-soft);
+  border: 1px solid var(--hrms-danger-line);
+  color: var(--hrms-danger-ink);
 }
 
 .result-panel .result-row {
-    display: flex;
-    justify-content: space-between;
-    padding: 3px 0;
-    border-bottom: 1px solid rgba(0,0,0,0.04);
+  display: flex;
+  justify-content: space-between;
+  padding: 0.2rem 0;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.04);
 }
 
 .result-panel .result-row:last-child {
-    border-bottom: none;
+  border-bottom: none;
 }
 
 .result-panel .result-key {
-    color: #6b7280;
-    font-weight: 500;
+  color: var(--hrms-muted);
+  font-weight: var(--hrms-weight-medium);
 }
 
 .result-panel .result-value {
-    font-weight: 600;
-    text-align: right;
+  font-weight: var(--hrms-weight-semibold);
+  text-align: right;
 }
 
-/* ─── Step Navigation ──────────────────────────────────── */
+/* Step navigation ------------------------------------------------------- */
 .step-nav {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 20px 0;
-    margin-top: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--hrms-space-3) 0;
+  margin-top: var(--hrms-space-1);
 }
 
 .step-counter {
-    font-size: 0.78rem;
-    color: #9ca3af;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-    font-weight: 600;
+  font-size: var(--hrms-text-xs);
+  color: var(--hrms-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: var(--hrms-weight-semibold);
 }
 
-/* ─── Completion Overlay ───────────────────────────────── */
+/* Completion overlay ---------------------------------------------------- */
 .completion-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 100;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(255, 255, 255, 0.95);
-    animation: fadeIn 0.4s ease;
+  position: fixed;
+  inset: 0;
+  z-index: var(--hrms-z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(250, 250, 250, 0.95);
+  animation: fadeIn 0.4s ease;
 }
 
 .completion-box {
-    text-align: center;
-    max-width: 420px;
-    padding: 40px;
+  text-align: center;
+  max-width: 26.25rem;
+  padding: var(--hrms-space-6);
 }
 
 .completion-icon {
-    font-size: 3.5rem;
-    margin-bottom: 16px;
+  font-size: 3.5rem;
+  margin-bottom: var(--hrms-space-3);
 }
 
 .completion-box h2 {
-    font-size: 1.5rem;
-    font-weight: 800;
-    color: #1e293b;
-    margin-bottom: 8px;
+  font-size: var(--hrms-text-2xl);
+  font-weight: var(--hrms-weight-extrabold);
+  color: var(--hrms-ink);
+  margin-bottom: var(--hrms-space-1);
 }
 
 .completion-box p {
-    margin-bottom: 28px;
+  margin-bottom: var(--hrms-space-5);
 }
 
-/* ─── Toast ────────────────────────────────────────────── */
+/* Toast ----------------------------------------------------------------- */
 .verify-toast {
-    position: fixed;
-    top: 16px;
-    right: 16px;
-    z-index: 9999;
-    padding: 12px 20px;
-    border-radius: 8px;
-    font-size: 0.82rem;
-    font-weight: 600;
-    box-shadow: 0 4px 16px rgba(0,0,0,0.1);
-    animation: slideIn 0.3s ease;
-    max-width: 400px;
+  position: fixed;
+  top: var(--hrms-space-3);
+  right: var(--hrms-space-3);
+  z-index: var(--hrms-z-toast);
+  padding: var(--hrms-space-2) var(--hrms-space-3);
+  border-radius: var(--hrms-radius-md);
+  font-size: var(--hrms-text-xs);
+  font-weight: var(--hrms-weight-semibold);
+  box-shadow: var(--hrms-shadow-md);
+  animation: slideIn 0.3s ease;
+  max-width: 25rem;
 }
 
-.verify-toast.success { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
-.verify-toast.error   { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
-.verify-toast.info    { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; }
+.verify-toast.success {
+  background: var(--hrms-success-soft);
+  border: 1px solid var(--hrms-success-line);
+  color: var(--hrms-success-ink);
+}
+.verify-toast.error {
+  background: var(--hrms-danger-soft);
+  border: 1px solid var(--hrms-danger-line);
+  color: var(--hrms-danger-ink);
+}
+.verify-toast.info {
+  background: var(--hrms-info-soft);
+  border: 1px solid var(--hrms-info-line);
+  color: var(--hrms-info-ink);
+}
 
 @keyframes slideIn {
-    from { transform: translateX(100%); opacity: 0; }
-    to   { transform: translateX(0); opacity: 1; }
+  from { transform: translateX(100%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
 }
 
-/* ─── Responsive ───────────────────────────────────────── */
+/* Responsive ------------------------------------------------------------ */
 @media (max-width: 576px) {
-    .verify-page { padding: 16px 12px 32px; }
-    .step-card { padding: 20px 16px; }
-    .otp-digit { width: 40px; height: 48px; font-size: 1.1rem; }
-    .step-track { left: 36px; right: 36px; }
-    .dot-circle { width: 32px; height: 32px; font-size: 0.75rem; }
+  .verify-page { padding: var(--hrms-space-3) var(--hrms-space-2) 2rem; }
+  .step-card { padding: var(--hrms-space-4); }
+  .otp-digit { width: 2.5rem; height: 3rem; font-size: 1.1rem; }
+  .step-track { left: 2.25rem; right: 2.25rem; }
+  .dot-circle { width: 2rem; height: 2rem; font-size: 0.75rem; }
 }

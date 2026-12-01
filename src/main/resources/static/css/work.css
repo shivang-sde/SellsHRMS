@@ -10,69 +10,69 @@
   /* =======================================================
      SURFACES (unchanged — whites are whites)
      ======================================================= */
-  --wk-surface: #ffffff;
-  --wk-surface-muted: var(--neutral-50, #f8fafc);
-  --wk-surface-hover: var(--neutral-0, #fafbfc);
+  --wk-surface: var(--hrms-surface);
+  --wk-surface-muted: var(--hrms-surface-soft);
+  --wk-surface-hover: var(--hrms-surface-soft);
 
   /* =======================================================
      BORDERS — map to your brand-neutral border scale
      ======================================================= */
-  --wk-border: var(--blue-100, #e4e7ec);
-  --wk-border-strong: var(--blue-200, #d0d5dd);
-  --wk-border-subtle: var(--blue-50, #eef0f3);
+  --wk-border: var(--hrms-line);
+  --wk-border-strong: var(--hrms-line-strong);
+  --wk-border-subtle: var(--hrms-line-soft);
 
   /* =======================================================
      TEXT — use navy/neutral scale instead of raw black
      ======================================================= */
-  --wk-text: var(--navy-900, #101828);
-  --wk-text-secondary: var(--navy-700, #475467);
-  --wk-text-muted: var(--neutral-500, #667085);
-  --wk-text-subtle: var(--neutral-400, #98a2b3);
+  --wk-text: var(--hrms-ink);
+  --wk-text-secondary: var(--hrms-ink-2);
+  --wk-text-muted: var(--hrms-muted);
+  --wk-text-subtle: var(--hrms-muted);
 
   /* =======================================================
      ACCENT — use brand blue scale
      ======================================================= */
-  --wk-accent: var(--brand-blue, #175cd3);
-  --wk-accent-soft: var(--blue-50, #eff8ff);
+  --wk-accent: var(--hrms-ink);
+  --wk-accent-soft: var(--hrms-line-soft);
 
   /* =======================================================
      PRIMARY ACTION — use brand navy for high contrast
      ======================================================= */
-  --wk-primary: var(--brand-navy, #111827);
-  --wk-primary-hover: var(--navy-800, #1f2937);
+  --wk-primary: var(--hrms-ink);
+  --wk-primary-hover: var(--zinc-800);
 
   /* =======================================================
      SEMANTIC STATES — map to your brand scale
      (note: layout.css doesn't yet have --success/--danger,
       so we alias to the closest brand tokens)
      ======================================================= */
-  --wk-success: var(--brand-turquoise-dark, #067647);
-  --wk-success-soft: var(--teal-50, #ecfdf3);
-  --wk-success-border: var(--teal-200, #abefc6);
+  --wk-success: var(--hrms-success);
+  --wk-success-soft: var(--hrms-success-soft);
+  --wk-success-border: var(--hrms-success-line);
 
-  --wk-warning: #b54708;
-  --wk-warning-soft: #fffaeb;
-  --wk-warning-border: #fedf89;
+  --wk-warning: var(--hrms-warning);
+  --wk-warning-soft: var(--hrms-warning-soft);
+  --wk-warning-border: var(--hrms-warning-line);
 
-  --wk-danger: #b42318;
-  --wk-danger-soft: #fef3f2;
-  --wk-danger-border: #fecdca;
+  --wk-danger: var(--hrms-danger);
+  --wk-danger-soft: var(--hrms-danger-soft);
+  --wk-danger-border: var(--hrms-danger-line);
 
-  --wk-neutral: var(--navy-700, #344054);
-  --wk-neutral-soft: var(--neutral-100, #f2f4f7);
-  --wk-neutral-border: var(--blue-100, #e4e7ec);
+  --wk-neutral: var(--hrms-ink-2);
+  --wk-neutral-soft: var(--hrms-line-soft);
+  --wk-neutral-border: var(--hrms-line);
 
   /* =======================================================
      GEOMETRY (unchanged — independent of color)
      ======================================================= */
-  --wk-radius-sm: 6px;
-  --wk-radius: 8px;
-  --wk-radius-lg: 12px;
-  --wk-radius-xl: 14px;
+  --wk-radius-sm: var(--hrms-radius-sm);
+  --wk-radius: var(--hrms-radius-md);
+  --wk-radius-lg: var(--hrms-radius-lg);
+  --wk-radius-xl: var(--hrms-radius-xl);
 
-  --wk-shadow-xs: 0 1px 2px rgba(11, 47, 91, 0.04);
-  --wk-shadow-sm: 0 1px 3px rgba(11, 47, 91, 0.06), 0 1px 2px rgba(11, 47, 91, 0.03);
-  --wk-shadow-lg: 0 18px 40px -12px rgba(11, 47, 91, 0.18);
+  --wk-shadow-xs: var(--hrms-shadow-xs);
+  --wk-shadow-sm: var(--hrms-shadow-sm);
+  --wk-shadow-lg: var(--hrms-shadow-lg);
 }
 
 /* ── Page shell ─────────────────────────────────────────────── */
@@ -150,8 +150,8 @@
   height: 6px;
   flex: none;
   border-radius: 50%;
-  background: #465fff;
-  box-shadow: 0 0 0 3px rgba(70, 95, 255, 0.1);
+  background: var(--hrms-ink);
+  box-shadow: var(--hrms-focus-ring);
 }
 
 .wk-title {
@@ -211,14 +211,14 @@
 .wk-btn-primary {
   background: var(--wk-primary);
   border-color: var(--wk-primary);
-  color: #fff;
+  color: var(--hrms-inverse);
   box-shadow: var(--wk-shadow-xs);
 }
 
 .wk-btn-primary:hover {
   background: var(--wk-primary-hover);
   border-color: var(--wk-primary-hover);
-  color: #fff;
+  color: var(--hrms-inverse);
 }
 
 .wk-btn-secondary {
@@ -230,7 +230,7 @@
 
 .wk-btn-secondary:hover {
   background: var(--wk-surface-muted);
-  border-color: #b8c0cc;
+  border-color: var(--hrms-line-strong);
   color: var(--wk-text);
 }
 
@@ -254,7 +254,10 @@
 
 .wk-btn[disabled],
 .wk-btn.is-disabled {
-  opacity: 0.55;
+  opacity: 1;
+  color: var(--hrms-ink-2);
+  background: var(--hrms-line-strong);
+  border-color: var(--hrms-line-strong);
   cursor: not-allowed;
   pointer-events: none;
 }
@@ -289,7 +292,7 @@
 
 .wk-icon-btn.is-primary:hover {
   background: var(--wk-accent-soft);
-  border-color: #b2ddff;
+  border-color: var(--hrms-line-strong);
   color: var(--wk-accent);
 }
 
@@ -437,8 +440,8 @@
 .wk-input:focus,
 .wk-select:focus {
   outline: none;
-  border-color: #84adff;
-  box-shadow: 0 0 0 3px rgba(23, 92, 211, 0.1);
+  border-color: var(--hrms-ink);
+  box-shadow: var(--hrms-focus-ring);
   background: var(--wk-surface);
 }
 
@@ -689,7 +692,7 @@ a.wk-row-title:hover {
 
 .wk-chip--progress,
 .wk-chip--open {
-  border-color: #b2ddff;
+  border-color: var(--hrms-line-strong);
   background: var(--wk-accent-soft);
   color: var(--wk-accent);
 }
@@ -711,7 +714,7 @@ a.wk-row-title:hover {
 
 .wk-chip--muted {
   border-color: var(--wk-border);
-  background: #f9fafb;
+  background: var(--hrms-surface-soft);
   color: var(--wk-text-muted);
 }
 
@@ -733,7 +736,7 @@ a.wk-row-title:hover {
   overflow: hidden;
   border: 1px solid var(--wk-border);
   border-radius: 50%;
-  background: #eef2f6;
+  background: var(--hrms-surface-sunken);
   color: var(--wk-text-secondary);
   font-size: 10px;
   font-weight: 700;
@@ -835,7 +838,7 @@ a.wk-row-title:hover {
 
 .wk-skeleton {
   border-radius: var(--wk-radius-sm);
-  background: #eef1f5;
+  background: var(--hrms-line-soft);
   animation: wk-pulse 1.4s ease-in-out infinite;
 }
 
@@ -1175,13 +1178,13 @@ a.wk-row-title:hover {
   height: 5px;
   overflow: hidden;
   border-radius: 999px;
-  background: #eaecf0;
+  background: var(--hrms-line);
 }
 
 .wk-progress-bar {
   height: 100%;
   border-radius: inherit;
-  background: #465fff;
+  background: var(--hrms-ink);
   transition: width 0.3s ease;
 }
 
@@ -1284,13 +1287,13 @@ a.wk-file-name:hover {
   height: 7px;
   border: 2px solid var(--wk-surface);
   border-radius: 50%;
-  background: #b8c0cc;
+  background: var(--hrms-line-strong);
   content: "";
   box-shadow: 0 0 0 1px var(--wk-border);
 }
 
 .wk-timeline-item:first-child::before {
-  background: #465fff;
+  background: var(--hrms-ink);
 }
 
 .wk-timeline-title {
@@ -1405,7 +1408,7 @@ a.wk-row:hover .wk-row-title {
 .wk-table thead th {
   padding: 9px 14px;
   border-bottom: 1px solid var(--wk-border);
-  background: #fcfcfd;
+  background: var(--hrms-surface-soft);
   color: var(--wk-text-subtle);
   font-size: 10px;
   font-weight: 700;
@@ -1589,7 +1592,7 @@ a.wk-identity-title:hover {
   gap: 7px;
   padding: 13px 20px;
   border-top: 1px solid var(--wk-border-subtle);
-  background: #fcfcfd;
+  background: var(--hrms-surface-soft);
 }
 
 .wk-modal .btn-close {
@@ -1625,8 +1628,8 @@ a.wk-identity-title:hover {
 
 .wk-modal .form-control:focus,
 .wk-modal .form-select:focus {
-  border-color: #84adff;
-  box-shadow: 0 0 0 3px rgba(23, 92, 211, 0.1);
+  border-color: var(--hrms-ink);
+  box-shadow: var(--hrms-focus-ring);
 }
 
 .wk-modal .form-control::placeholder {
@@ -2051,7 +2054,7 @@ a.wk-identity-title:hover {
   height: 28px;
   flex: none;
   border-radius: 50%;
-  background: #b2ddff;
+  background: var(--hrms-line-strong);
   color: var(--wk-accent);
   font-size: 10.5px;
   font-weight: 700;
@@ -2097,7 +2100,7 @@ a.wk-identity-title:hover {
   height: 9px;
   border: 2px solid var(--wk-surface);
   border-radius: 50%;
-  background: #465fff;
+  background: var(--hrms-ink);
   content: "";
   box-shadow: 0 0 0 1px var(--wk-border);
 }

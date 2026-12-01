@@ -1,523 +1,367 @@
-
-/* =========================================================
-   SELLS HRMS — HEADER
-   Corporate Blue / Cyan / Turquoise / Navy
-   Uses shared design tokens from layout.css
-   ========================================================= */
-
-
-/* =========================================================
-   HEADER BASE
-   ========================================================= */
+/* ==========================================================================
+   SELLSHRMS — HEADER
+   Zinc application header. Uses global design tokens.
+   ========================================================================== */
 
 .hrms-header {
-    position: sticky;
-    top: 0;
-    z-index: var(--z-header);
+  position: sticky;
+  top: 0;
+  z-index: var(--hrms-z-header);
 
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 
-    flex: 0 0 var(--header-height);
+  flex: 0 0 var(--hrms-header-height);
+  width: 100%;
+  height: var(--hrms-header-height);
+  min-height: var(--hrms-header-height);
 
-    width: 100%;
-    height: var(--header-height);
-    min-height: var(--header-height);
+  padding: 0 var(--hrms-space-5);
 
-    padding: 0 var(--spacing-6);
+  color: var(--hrms-ink);
+  background-color: var(--hrms-surface);
+  border-bottom: 1px solid var(--hrms-line);
 
-    background-color: var(--surface);
-    border-bottom: 1px solid var(--border);
-
-    color: var(--foreground);
-
-    transition:
-        background-color var(--transition-timing),
-        border-color var(--transition-timing),
-        box-shadow var(--transition-timing);
+  transition: background-color var(--hrms-transition),
+    border-color var(--hrms-transition), box-shadow var(--hrms-transition);
 }
 
-
-/* =========================================================
-   HEADER LEFT SECTION
-   ========================================================= */
+.hrms-header .container-fluid {
+  gap: var(--hrms-space-3);
+}
 
 .hrms-header-left {
-    display: flex;
-    align-items: center;
-    gap: 0.875rem;
-
-    min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  min-width: 0;
 }
 
-
-/* =========================================================
-   SIDEBAR TOGGLE BUTTON
-   ========================================================= */
-
+/* Sidebar toggle (mobile) ----------------------------------------------- */
 .sidebar-toggle-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 
-    flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  padding: 0;
 
-    width: 36px;
-    height: 36px;
+  color: var(--hrms-ink-2);
+  background-color: transparent;
 
-    padding: 0;
+  border: 1px solid var(--hrms-line);
+  border-radius: var(--hrms-radius-sm);
 
-    color:  var(--text-brand);
-    background-color: transparent;
+  cursor: pointer;
 
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-
-    cursor: pointer;
-
-    transition:
-        color var(--transition-timing),
-        background-color var(--transition-timing),
-        border-color var(--transition-timing),
-        box-shadow var(--transition-timing);
+  transition: color var(--hrms-transition), background-color var(--hrms-transition),
+    border-color var(--hrms-transition), box-shadow var(--hrms-transition);
 }
 
 .sidebar-toggle-btn:hover {
-    color: var(--brand-blue-dark);
-    background-color: var(--surface-blue);
-    border-color: var(--border-strong);
+  color: var(--hrms-ink);
+  background-color: var(--hrms-line-soft);
+  border-color: var(--hrms-line-strong);
 }
 
 .sidebar-toggle-btn:active {
-    background-color: var(--surface-active);
+  background-color: var(--hrms-line);
 }
 
 .sidebar-toggle-btn:focus-visible {
-    outline: none;
-    border-color: var(--border-focus);
-    box-shadow: var(--shadow-focus);
+  outline: none;
+  border-color: var(--hrms-ink);
+  box-shadow: var(--hrms-focus-ring);
 }
 
 .sidebar-toggle-btn i {
-    font-size: 1rem;
+  font-size: 1rem;
 }
 
-
-/* =========================================================
-   HEADER BRANDING
-   ========================================================= */
-
+/* Branding -------------------------------------------------------------- */
 .brand-logo-wrap {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    flex-shrink: 0;
-
-    height: 100%;
-    max-width: 140px;
-
-    overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  height: 100%;
+  max-width: 140px;
+  overflow: hidden;
 }
 
 .brand-logo-img {
-    display: block;
-
-    width: auto;
-    height: 25px;
-    max-width: 100%;
-
-    object-fit: contain;
-
-    transition: opacity var(--transition-timing);
+  display: block;
+  width: auto;
+  height: 25px;
+  max-width: 100%;
+  object-fit: contain;
+  transition: opacity var(--hrms-transition);
 }
 
 .brand-text {
-    color: var(--brand-navy);
-
-    font-size: 0.95rem;
-    font-weight: var(--font-weight-bold);
-
-    letter-spacing: -0.025em;
-
-    white-space: nowrap;
+  color: var(--hrms-ink);
+  font-size: 0.95rem;
+  font-weight: var(--hrms-weight-bold);
+  letter-spacing: -0.025em;
+  white-space: nowrap;
 }
 
 .header-page-context {
-    min-width: 0;
-    color: var(--text-secondary);
-    font-size: var(--font-size-sm);
-    font-weight: var(--font-weight-semibold);
-    letter-spacing: -0.01em;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  min-width: 0;
+  color: var(--hrms-muted);
+  font-size: var(--hrms-text-sm);
+  font-weight: var(--hrms-weight-medium);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-
-/* Hide header branding when desktop sidebar is expanded */
-
+/* Hide branding while the desktop sidebar is expanded */
 .hrms-viewport:not(.collapsed) .brand-logo-wrap,
 .hrms-viewport:not(.collapsed) .brand-text {
-    display: none;
+  display: none;
 }
-
-
-/* Show branding when sidebar is collapsed */
 
 .hrms-viewport.collapsed .brand-logo-wrap,
 .hrms-viewport.collapsed .brand-text {
-    display: flex;
+  display: flex;
 }
 
-
-/* =========================================================
-   HEADER RIGHT SECTION
-   ========================================================= */
-
+/* Right side ------------------------------------------------------------ */
 .hrms-header-right {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-
-    gap: var(--spacing-3);
-
-    min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--hrms-space-3);
+  min-width: 0;
 }
 
-
-/* =========================================================
-   USER DROPDOWN BUTTON
-   ========================================================= */
-
+/* User dropdown button -------------------------------------------------- */
 .user-dropdown-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
 
-    gap: 0.7rem;
+  min-height: 40px;
+  padding: 0.3rem 0.55rem;
 
-    min-height: 42px;
+  color: var(--hrms-ink);
+  background-color: transparent;
 
-    padding: 0.3rem 0.65rem;
+  border: 1px solid transparent;
+  border-radius: var(--hrms-radius-sm);
 
-    color: var(--text-primary);
-    background-color: transparent;
+  cursor: pointer;
 
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-
-    cursor: pointer;
-
-    transition:
-        color var(--transition-timing),
-        background-color var(--transition-timing),
-        border-color var(--transition-timing),
-        box-shadow var(--transition-timing);
+  transition: color var(--hrms-transition), background-color var(--hrms-transition),
+    border-color var(--hrms-transition), box-shadow var(--hrms-transition);
 }
 
 .user-dropdown-btn:hover,
 .user-dropdown-btn[aria-expanded="true"] {
-    color: var(--brand-blue-dark);
-    background-color: var(--surface-blue);
-    border-color: var(--border);
+  color: var(--hrms-ink);
+  background-color: var(--hrms-line-soft);
+  border-color: var(--hrms-line);
 }
 
 .user-dropdown-btn:focus-visible {
-    outline: none;
-    border-color: var(--border-focus);
-    box-shadow: var(--shadow-focus);
+  outline: none;
+  border-color: var(--hrms-ink);
+  box-shadow: var(--hrms-focus-ring);
 }
 
-
-/* =========================================================
-   USER AVATAR
-   ========================================================= */
-
+/* Avatar ---------------------------------------------------------------- */
 .user-avatar-wrap {
-    display: flex;
-    align-items: center;
-    justify-content: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 
-    flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  overflow: hidden;
 
-    width: 34px;
-    height: 34px;
+  color: var(--hrms-inverse);
+  background: var(--hrms-ink);
+  border: 1px solid var(--hrms-ink);
+  border-radius: var(--hrms-radius-pill);
 
-    overflow: hidden;
-
-    color: var(--primary-foreground);
-    background: var(--gradient-brand);
-
-    border: 1px solid var(--brand-blue);
-    border-radius: var(--radius-full);
-
-    font-size: var(--font-size-xs);
-    font-weight: var(--font-weight-bold);
+  font-size: var(--hrms-text-xs);
+  font-weight: var(--hrms-weight-bold);
 }
 
 .user-avatar-wrap img {
-    display: block;
-
-    width: 100%;
-    height: 100%;
-
-    object-fit: cover;
-    border-radius: var(--radius-full);
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: var(--hrms-radius-pill);
 }
 
-
-/* =========================================================
-   USER INFORMATION
-   ========================================================= */
-
+/* User info ------------------------------------------------------------- */
 .user-info {
-    display: flex;
-    flex-direction: column;
-
-    min-width: 0;
-
-    line-height: 1.35;
-    text-align: left;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+  text-align: left;
 }
 
 .user-name {
-    overflow: hidden;
-
-    color: var(--text-primary);
-
-    font-size: 0.8125rem;
-    font-weight: var(--font-weight-semibold);
-
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  overflow: hidden;
+  color: var(--hrms-ink);
+  font-size: 0.8125rem;
+  font-weight: var(--hrms-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .user-role {
-    overflow: hidden;
-
-    color: var(--text-muted);
-
-    font-size: 0.68rem;
-    font-weight: var(--font-weight-medium);
-
-    letter-spacing: 0.035em;
-    text-transform: uppercase;
-
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  overflow: hidden;
+  color: var(--hrms-muted);
+  font-size: 0.65rem;
+  font-weight: var(--hrms-weight-medium);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
+/* Header dropdown menu -------------------------------------------------- */
+.hrms-header .dropdown-menu {
+  min-width: 190px;
+  margin-top: 0.5rem !important;
+  padding: var(--hrms-space-1);
 
-/* =========================================================
-   USER DROPDOWN MENU
-   ========================================================= */
+  background-color: var(--hrms-surface);
+  border: 1px solid var(--hrms-line);
+  border-radius: var(--hrms-radius-lg);
+  box-shadow: var(--hrms-shadow-lg);
 
-.dropdown-menu {
-    min-width: 190px;
-
-    margin-top: 0.5rem !important;
-    padding: var(--spacing-1);
-
-    background-color: var(--surface);
-
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-
-    box-shadow: var(--shadow-lg);
-
-    animation: headerDropdownIn 0.16s ease-out;
+  animation: headerDropdownIn 0.16s ease-out;
 }
 
-.dropdown-item {
-    display: flex;
-    align-items: center;
+.hrms-header .dropdown-item {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: var(--hrms-space-2) var(--hrms-space-3);
 
-    min-height: 36px;
+  color: var(--hrms-ink-2);
+  background-color: transparent;
 
-    padding: var(--spacing-2) var(--spacing-3);
+  border: none;
+  border-radius: var(--hrms-radius-sm);
 
-    color: var(--text-secondary);
-    background-color: transparent;
+  font-size: 0.8125rem;
+  font-weight: var(--hrms-weight-medium);
 
-    border: none;
-    border-radius: var(--radius-sm);
-
-    font-size: 0.8125rem;
-    font-weight: var(--font-weight-medium);
-
-    transition:
-        color var(--transition-timing),
-        background-color var(--transition-timing);
+  transition: color var(--hrms-transition), background-color var(--hrms-transition);
 }
 
-.dropdown-item:hover,
-.dropdown-item:focus {
-    color: var(--brand-blue-dark);
-    background-color: var(--surface-blue);
+.hrms-header .dropdown-item:hover,
+.hrms-header .dropdown-item:focus {
+  color: var(--hrms-ink);
+  background-color: var(--hrms-line-soft);
 }
 
-.dropdown-item:active {
-    color: var(--brand-navy);
-    background-color: var(--surface-active);
+.hrms-header .dropdown-item:active {
+  color: var(--hrms-ink);
+  background-color: var(--hrms-line);
 }
 
-.dropdown-item i {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-
-    width: 18px;
-
-    margin-right: 0.625rem;
-
-    color: var(--brand-blue);
-
-    font-size: 0.9rem;
+.hrms-header .dropdown-item i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  margin-right: 0.625rem;
+  color: var(--hrms-faint);
+  font-size: 0.9rem;
 }
 
-.dropdown-divider {
-    margin: var(--spacing-1) 0;
-    border-top: 1px solid var(--border);
+.hrms-header .dropdown-divider {
+  margin: var(--hrms-space-1) 0;
+  border-top: 1px solid var(--hrms-line);
 }
-
-
-/* =========================================================
-   DROPDOWN ANIMATION
-   ========================================================= */
 
 @keyframes headerDropdownIn {
-    from {
-        opacity: 0;
-        transform: translateY(-4px);
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
-
-/* =========================================================
-   TABLET
-   ========================================================= */
-
+/* Tablet ---------------------------------------------------------------- */
 @media (max-width: 992px) {
+  .hrms-header {
+    padding: 0 var(--hrms-space-4);
+  }
 
-    .hrms-header {
-        padding: 0 var(--spacing-4);
-    }
-
-    /* Always show header branding on tablet and mobile */
-
-    .hrms-viewport .brand-logo-wrap,
-    .hrms-viewport .brand-text {
-        display: flex !important;
-    }
+  .hrms-viewport .brand-logo-wrap,
+  .hrms-viewport .brand-text {
+    display: flex !important;
+  }
 }
 
-
-/* =========================================================
-   MOBILE
-   ========================================================= */
-
+/* Mobile ---------------------------------------------------------------- */
 @media (max-width: 576px) {
+  .hrms-header {
+    padding: 0 var(--hrms-space-3);
+    gap: var(--hrms-space-2);
+  }
 
-    .hrms-header {
-        padding: 0 var(--spacing-3);
-        gap: var(--spacing-2);
-    }
+  .hrms-header-left { gap: var(--hrms-space-2); }
+  .hrms-header-right { gap: var(--hrms-space-1); }
 
-    .hrms-header-left {
-        gap: var(--spacing-2);
-    }
+  .brand-logo-wrap { max-width: 100px; }
+  .brand-logo-img { height: 22px; }
+  .brand-text { font-size: 0.85rem; }
 
-    .hrms-header-right {
-        gap: var(--spacing-1);
-    }
+  .sidebar-toggle-btn {
+    width: 34px;
+    height: 34px;
+  }
 
-    .brand-logo-wrap {
-        max-width: 100px;
-    }
+  .user-dropdown-btn {
+    gap: 0.4rem;
+    padding: var(--hrms-space-1);
+    min-height: 38px;
+  }
 
-    .brand-logo-img {
-        height: 22px;
-    }
+  .user-avatar-wrap {
+    width: 32px;
+    height: 32px;
+  }
 
-    .brand-text {
-        font-size: 0.85rem;
-    }
+  .user-info { display: none; }
 
-    .sidebar-toggle-btn {
-        width: 34px;
-        height: 34px;
-    }
+  .user-dropdown-btn > i { font-size: 0.7rem; }
 
-    .user-dropdown-btn {
-        gap: 0.4rem;
-        padding: var(--spacing-1);
-        min-height: 38px;
-    }
-
-    .user-avatar-wrap {
-        width: 32px;
-        height: 32px;
-    }
-
-    .user-info {
-        display: none;
-    }
-
-    .user-dropdown-btn > i {
-        font-size: 0.7rem;
-    }
-
-    .dropdown-menu {
-        max-width: calc(100vw - 1rem);
-    }
+  .hrms-header .dropdown-menu {
+    max-width: calc(100vw - 1rem);
+  }
 }
-
-
-/* =========================================================
-   VERY SMALL SCREENS
-   ========================================================= */
 
 @media (max-width: 360px) {
-
-    .hrms-header {
-        padding: 0 var(--spacing-2);
-    }
-
-    .brand-logo-wrap {
-        max-width: 80px;
-    }
-
-    .brand-logo-img {
-        height: 20px;
-    }
-
-    .hrms-header-left {
-        gap: 0.4rem;
-    }
+  .hrms-header { padding: 0 var(--hrms-space-2); }
+  .brand-logo-wrap { max-width: 80px; }
+  .brand-logo-img { height: 20px; }
+  .hrms-header-left { gap: 0.4rem; }
 }
 
-
-/* =========================================================
-   ACCESSIBILITY
-   ========================================================= */
-
 @media (prefers-reduced-motion: reduce) {
+  .sidebar-toggle-btn,
+  .user-dropdown-btn,
+  .hrms-header .dropdown-item,
+  .brand-logo-img {
+    transition-duration: 0.01ms !important;
+  }
 
-    .sidebar-toggle-btn,
-    .user-dropdown-btn,
-    .dropdown-item,
-    .brand-logo-img {
-        transition-duration: 0.01ms !important;
-    }
-
-    .dropdown-menu {
-        animation: none !important;
-    }
+  .hrms-header .dropdown-menu {
+    animation: none !important;
+  }
 }

@@ -9,7 +9,7 @@
               <c:when test="${not empty sessionScope.LOGO_URL}">
                 <div class="sidebar-brand">
                   <img src="${sessionScope.LOGO_URL}" alt="" class="sidebar-logo">
-                  <span>SellsHRMS</span>
+                  <span>HRMS</span>
                 </div>
               </c:when>
               <c:otherwise>
@@ -21,7 +21,7 @@
             </c:choose>
             <button id="sidebarToggle" class="sidebar-toggle-btn sidebar-toggle-inside"
               type="button" aria-label="Collapse sidebar" aria-expanded="true">
-              <i class="fa-solid fa-bars-staggered" aria-hidden="true"></i>
+              <i class="fa-solid fa-white fa-bars-staggered" aria-hidden="true"></i>
             </button>
           </div>
           <div class="sidebar-inner">
@@ -84,7 +84,11 @@
               <!-- ================= ORG ADMIN ================= -->
               <sec:authorize access="hasAuthority('ORG_ADMIN')">
                 <div class="nav-group-label">Organization</div>
-                <div class="nav-group">
+                <a class="nav-group nav-link" href="${pageContext.request.contextPath}/org/dashboard">
+                  <i class="fa-solid fa-home"></i> <span class="nav-text">Home</span>
+                </a>
+
+                <!-- <div class="nav-group">
                   <a class="nav-link toggle-link" href="javascript:void(0)">
                     <i class="fa-solid fa-chart-line"></i> <span class="nav-text">Dashboards</span>
                     <i class="fa-solid fa-chevron-right ms-auto small toggle-chevron"></i>
@@ -94,7 +98,7 @@
                     <li><a href="${pageContext.request.contextPath}/org/attendance-analytics-dashboard">Attendance</a>
                     </li>
                   </ul>
-                </div>
+                </div> -->
 
                 <app:ifModule code="ORG_STRUCTURE">
                   <div class="nav-group">

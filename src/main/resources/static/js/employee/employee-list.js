@@ -70,6 +70,9 @@ $(document).ready(function () {
             return;
         }
 
+        const resetButton = this;
+        if (window.hrmsUI) window.hrmsUI.setButtonLoading(resetButton, true);
+
         $.ajax({
             url: '/api/users/admin-reset-password',
             method: 'POST',
@@ -82,6 +85,9 @@ $(document).ready(function () {
             },
             error: function (xhr) {
                 showToast('error', xhr.responseJSON?.message || 'Failed to reset password');
+            },
+            complete: function () {
+                if (window.hrmsUI) window.hrmsUI.setButtonLoading(resetButton, false);
             }
         });
     });
@@ -89,14 +95,32 @@ $(document).ready(function () {
 
     // Load all employees using permission-aware endpoint
     function loadEmployees() {
+        const tableBody = $('#employeeTableBody');
+        const tableHost = document.querySelector('#employeeTable')?.closest('.table-responsive');
+
+        if (employees.length && window.hrmsUI) {
+            window.hrmsUI.setSectionLoading(tableHost, true, {
+                label: 'Refreshing employees'
+            });
+        } else {
+            tableBody.attr('aria-busy', 'true');
+            tableBody.html(window.hrmsUI
+                ? window.hrmsUI.skeletonRows(5, 5)
+                : '<tr><td colspan="5" class="text-center py-4">Loading employees...</td></tr>');
+        }
+
         $.ajax({
             url: `/api/employees`,
             method: 'GET',
             success: function (response) {
+                if (window.hrmsUI) window.hrmsUI.setSectionLoading(tableHost, false);
+                tableBody.removeAttr('aria-busy');
                 employees = response.data || [];
                 renderEmployees(employees);
             },
             error: function (xhr) {
+                if (window.hrmsUI) window.hrmsUI.setSectionLoading(tableHost, false);
+                tableBody.removeAttr('aria-busy');
                 showToast('error', 'Failed to load employees');
                 $('#employeeCount').text('Unable to load employees');
                 $('#employeeTableBody').html(`
@@ -258,12 +282,12 @@ $(document).ready(function () {
 
         // Attach status toggle handlers
         $('.btn-toggle-status').on('click', function () {
-            toggleEmployeeStatus($(this).data('id'), $(this).data('status'));
+            toggleEmployeeStatus($(this).data('id'), $(this).data('status'), this);
         });
     }
 
     // Toggle employee active/inactive
-    async function toggleEmployeeStatus(employeeId, currentStatus) {
+    async function toggleEmployeeStatus(employeeId, currentStatus, triggerButton) {
         const activating = currentStatus === 'INACTIVE';
         const newStatus = activating ? 'ACTIVE' : 'INACTIVE';
 
@@ -278,6 +302,8 @@ $(document).ready(function () {
 
         if (!confirmed) return;
 
+        if (window.hrmsUI) window.hrmsUI.setButtonLoading(triggerButton, true);
+
         $.ajax({
             url: `/api/employees/${employeeId}/status?status=${newStatus}`,
             method: 'PATCH',
@@ -287,12 +313,18 @@ $(document).ready(function () {
             },
             error: function (xhr) {
                 showToast('error', xhr.responseJSON?.message || 'Failed to update employee status');
+            },
+            complete: function () {
+                if (window.hrmsUI) window.hrmsUI.setButtonLoading(triggerButton, false);
             }
         });
     }
 
     // Delete employee
     function deleteEmployee(id) {
+        const deleteButton = document.getElementById('confirmDelete');
+        if (window.hrmsUI) window.hrmsUI.setButtonLoading(deleteButton, true);
+
         $.ajax({
             url: `/api/employees/${id}`,
             method: 'DELETE',
@@ -304,6 +336,9 @@ $(document).ready(function () {
             },
             error: function (xhr) {
                 showToast('error', 'Failed to delete employee');
+            },
+            complete: function () {
+                if (window.hrmsUI) window.hrmsUI.setButtonLoading(deleteButton, false);
             }
         });
     }

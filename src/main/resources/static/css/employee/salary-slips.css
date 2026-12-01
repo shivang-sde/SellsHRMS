@@ -1,29 +1,30 @@
 /* =========================================================
    DESIGN TOKENS & BASE
+   Migrated to global --hrms-* design tokens.
    ========================================================= */
 .salary-page {
-    --sl-primary: #334155;
-    --sl-primary-hover: #1e293b;
-    --sl-primary-soft: #f1f5f9;
-    --sl-navy: #0f172a;
-    
-    --sl-bg: #f8fafc;
-    --sl-surface: #ffffff;
-    --sl-border: #e5e7eb;
-    --sl-border-strong: #cbd5e1;
-    
-    --sl-text: #334155;
-    --sl-text-secondary: #64748b;
-    --sl-text-muted: #94a3b8;
-    
-    --sl-success: #16845b;
-    --sl-success-bg: #eaf7f0;
-    --sl-danger: #c2414b;
-    --sl-danger-bg: #fff0f0;
-    
-    --sl-radius-md: 10px;
-    --sl-radius-lg: 14px;
-    --sl-shadow-card: 0 1px 3px rgba(15, 23, 42, 0.045), 0 8px 24px rgba(15, 23, 42, 0.025);
+    --sl-primary: var(--hrms-ink);
+    --sl-primary-hover: var(--zinc-800);
+    --sl-primary-soft: var(--hrms-line-soft);
+    --sl-navy: var(--hrms-ink);
+
+    --sl-bg: var(--hrms-canvas);
+    --sl-surface: var(--hrms-surface);
+    --sl-border: var(--hrms-line);
+    --sl-border-strong: var(--hrms-line-strong);
+
+    --sl-text: var(--hrms-ink);
+    --sl-text-secondary: var(--hrms-muted);
+    --sl-text-muted: var(--hrms-muted);
+
+    --sl-success: var(--hrms-success);
+    --sl-success-bg: var(--hrms-success-soft);
+    --sl-danger: var(--hrms-danger);
+    --sl-danger-bg: var(--hrms-danger-soft);
+
+    --sl-radius-md: var(--hrms-radius-sm);
+    --sl-radius-lg: var(--hrms-radius-xl);
+    --sl-shadow-card: var(--hrms-shadow-sm);
 
     color: var(--sl-text);
     width: 100%;
@@ -57,8 +58,8 @@
     gap: 8px;
     margin-bottom: 9px;
     color: var(--sl-text-secondary);
-    font-size: 10px;
-    font-weight: 700;
+    font-size: var(--hrms-text-2xs);
+    font-weight: var(--hrms-weight-bold);
     letter-spacing: 0.105em;
     text-transform: uppercase;
 }
@@ -68,15 +69,15 @@
     height: 7px;
     flex-shrink: 0;
     border-radius: 50%;
-    background: #0f766e;
-    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.10);
+    background: var(--hrms-success);
+    box-shadow: var(--hrms-focus-ring);
 }
 
 .salary-page .salary-header h2 {
     margin: 0;
-    color: #111827;
+    color: var(--hrms-ink);
     font-size: clamp(23px, 2vw, 28px);
-    font-weight: 700;
+    font-weight: var(--hrms-weight-bold);
     line-height: 1.25;
     letter-spacing: -0.035em;
 }
@@ -87,13 +88,13 @@
     gap: 8px;
     margin: 8px 0 0;
     color: var(--sl-text-secondary);
-    font-size: 13px;
-    font-weight: 500;
+    font-size: var(--hrms-text-sm);
+    font-weight: var(--hrms-weight-medium);
 }
 
 .salary-page .salary-date i {
     color: var(--sl-primary);
-    font-size: 13px;
+    font-size: var(--hrms-text-sm);
 }
 
 /* =========================================================
@@ -122,11 +123,11 @@
 
 .salary-page .salary-table thead th {
     padding: 13px 14px;
-    color: #64748b;
-    background: #f8fafc;
+    color: var(--hrms-muted-strong);
+    background: var(--hrms-line-soft);
     border-bottom: 1px solid var(--sl-border);
-    font-size: 10px;
-    font-weight: 700;
+    font-size: var(--hrms-text-2xs);
+    font-weight: var(--hrms-weight-bold);
     letter-spacing: 0.055em;
     text-transform: uppercase;
     white-space: nowrap;
@@ -135,15 +136,15 @@
 .salary-page .salary-table tbody td {
     padding: 14px;
     color: var(--sl-text);
-    border-bottom: 1px solid #edf1f5;
-    font-size: 13px;
-    font-weight: 500;
+    border-bottom: 1px solid var(--hrms-line-soft);
+    font-size: var(--hrms-text-sm);
+    font-weight: var(--hrms-weight-medium);
     vertical-align: middle;
     height: 64px;
 }
 
 .salary-page .salary-table tbody tr:hover td {
-    background: #f8fafc;
+    background: var(--hrms-line-soft);
 }
 
 .salary-page .salary-table-state {
@@ -157,7 +158,7 @@
     align-items: center;
     gap: 12px;
     color: var(--sl-text-secondary);
-    font-size: 12px;
+    font-size: var(--hrms-text-xs);
 }
 
 /* =========================================================
@@ -169,18 +170,18 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
-    min-height: 32px;
+    min-height: var(--hrms-control-height-sm);
     padding: 0 12px;
     border-radius: var(--sl-radius-md);
-    font-size: 12px;
-    font-weight: 600;
+    font-size: var(--hrms-text-xs);
+    font-weight: var(--hrms-weight-semibold);
     line-height: 1;
     white-space: nowrap;
-    transition: all 0.15s ease;
+    transition: background-color var(--hrms-transition-fast), border-color var(--hrms-transition-fast), color var(--hrms-transition-fast);
 }
 
 .salary-page .btn-salary-primary {
-    color: #fff;
+    color: var(--hrms-inverse);
     background: var(--sl-primary);
     border: 1px solid var(--sl-primary);
 }
@@ -198,17 +199,18 @@
 
 .salary-page .btn-salary-outline:hover {
     background: var(--sl-primary-soft);
-    border-color: #cbd5e1;
+    border-color: var(--hrms-line-strong);
 }
 
 .salary-page .btn-salary-outline.success {
-    color: #16734b;
-    border-color: #ccebd8;
-    background: #f0faf4;
+    color: var(--hrms-success-ink);
+    border-color: var(--hrms-success-line);
+    background: var(--hrms-success-soft);
 }
+
 .salary-page .btn-salary-outline.success:hover {
-    background: #e3f5ea;
-    border-color: #a9dfbf;
+    background: var(--hrms-success-soft);
+    border-color: var(--hrms-success-line);
 }
 
 .salary-page .btn-salary-outline > i,
@@ -224,9 +226,9 @@
     display: inline-flex;
     align-items: center;
     padding: 5px 9px;
-    border-radius: 999px;
-    font-size: 10px;
-    font-weight: 650;
+    border-radius: var(--hrms-radius-pill);
+    font-size: var(--hrms-text-2xs);
+    font-weight: var(--hrms-weight-semibold);
     letter-spacing: 0.005em;
 }
 .salary-page .badge-status.success { background: var(--sl-success-bg); color: var(--sl-success); }
@@ -235,9 +237,9 @@
    MODAL
    ========================================================= */
 .salary-page .salary-modal .modal-content {
-    border-radius: 14px;
+    border-radius: var(--sl-radius-lg);
     border: none;
-    box-shadow: 0 18px 55px rgba(16, 42, 67, 0.18);
+    box-shadow: var(--hrms-shadow-lg);
 }
 
 .salary-page .salary-modal .modal-header {
@@ -247,15 +249,15 @@
 }
 
 .salary-page .salary-modal .modal-title {
-    font-size: 18px;
-    font-weight: 700;
-    color: #111827;
+    font-size: var(--hrms-text-xl);
+    font-weight: var(--hrms-weight-bold);
+    color: var(--hrms-ink);
     margin-bottom: 4px;
 }
 
 .salary-page .salary-modal-subtitle {
     margin: 0;
-    font-size: 12px;
+    font-size: var(--hrms-text-xs);
     color: var(--sl-text-secondary);
 }
 
@@ -266,13 +268,13 @@
 /* Fix table styling inside the modal */
 .salary-page .salary-modal .table {
     margin-bottom: 0;
-    font-size: 12px;
+    font-size: var(--hrms-text-xs);
 }
 
 .salary-page .salary-modal .table th {
-    background: #f8fafc;
-    color: #64748b;
-    font-weight: 600;
+    background: var(--hrms-line-soft);
+    color: var(--hrms-muted-strong);
+    font-weight: var(--hrms-weight-semibold);
     border-bottom: 2px solid var(--sl-border);
     padding: 8px;
 }
@@ -290,7 +292,7 @@
 
 /* Summary Boxes inside modal */
 .salary-page .summary-box {
-    background: #f8fafc;
+    background: var(--hrms-line-soft);
     border: 1px solid var(--sl-border);
     border-radius: var(--sl-radius-md);
     padding: 12px;
@@ -298,27 +300,27 @@
 }
 
 .salary-page .summary-box .label {
-    font-size: 11px;
+    font-size: var(--hrms-text-2xs);
     color: var(--sl-text-secondary);
     margin-bottom: 4px;
 }
 
 .salary-page .summary-box .value {
-    font-size: 16px;
-    font-weight: 700;
+    font-size: var(--hrms-text-xl);
+    font-weight: var(--hrms-weight-bold);
     color: var(--sl-navy);
 }
 
 .salary-page .summary-box.success {
     background: var(--sl-success-bg);
-    border-color: #d5eddf;
+    border-color: var(--hrms-success-line);
 }
 .salary-page .summary-box.success .value { color: var(--sl-success); }
 
 /* =========================================================
    RESPONSIVE
    ========================================================= */
-@media (max-width: 767.98px) {
+@media (max-width: 768px) {
     .salary-page .salary-table tbody td {
         padding: 12px 10px;
     }

@@ -29,11 +29,19 @@
                     href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" />
 
 
+                <link rel="stylesheet" href="${pageContext.request.contextPath}/css/design-system/design-tokens.css">
+                <link rel="stylesheet" href="${pageContext.request.contextPath}/css/design-system/design-base.css">
+                <link rel="stylesheet" href="${pageContext.request.contextPath}/css/design-system/design-layout.css">
+                <link rel="stylesheet" href="${pageContext.request.contextPath}/css/design-system/design-components.css">
+                <link rel="stylesheet" href="${pageContext.request.contextPath}/css/design-system/design-utilities.css">
+                <link rel="stylesheet" href="${pageContext.request.contextPath}/css/design-system/design-responsive.css">
+
                 <link rel="stylesheet" href="${pageContext.request.contextPath}/css/layout.css">
                 <link rel="stylesheet" href="${pageContext.request.contextPath}/css/sidebar.css">
                 <link rel="stylesheet" href="${pageContext.request.contextPath}/css/header.css">
                 <link rel="stylesheet" href="${pageContext.request.contextPath}/css/toast.css">
                 <link rel="stylesheet" href="${pageContext.request.contextPath}/css/payroll.css">
+                <link rel="stylesheet" href="${pageContext.request.contextPath}/css/forms.css">
                 <c:if test="${not empty pageStyle}">
                     <link rel="stylesheet" href="${pageContext.request.contextPath}/css/${pageStyle}.css">
                 </c:if>
@@ -151,6 +159,7 @@
 
                 <!-- Utilities (must come before tasks.js) -->
                 <script src="${pageContext.request.contextPath}/js/utils/modalUtils.js"></script>
+                <script src="${pageContext.request.contextPath}/js/utils/ui-feedback.js"></script>
                 <script src="${pageContext.request.contextPath}/js/utils/apiClient.js"></script>
                 <script src="${pageContext.request.contextPath}/js/utils/axios.js"></script>
                 <script src="${pageContext.request.contextPath}/js/utils/exportToExcel.js"></script>
@@ -164,16 +173,6 @@
                 <c:if test="${not empty pageScript}">
                     <script src="${pageContext.request.contextPath}/js/${pageScript}.js"></script>
                 </c:if>
-                 <c:if test="${not empty pageStyle}">
-                    <link rel="stylesheet" href="${pageContext.request.contextPath}/css/${pageStyle}.css">
-                </c:if>
-
-
-
-                <!-- for overriding the already existing styles -->
-                // <!-- <link rel="stylesheet" href="${pageContext.request.contextPath}/css/design-system.css"> -->
-                <link rel="stylesheet" href="${pageContext.request.contextPath}/css/forms.css">
-
             </body>
 
             </html>

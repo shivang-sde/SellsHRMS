@@ -18,6 +18,46 @@
     <!-- Dynamic cards will be inserted here -->
   </div>
 
+  <!-- Leave Ledger — full breakdown by type -->
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-header bg-white border-bottom">
+    <div class="d-flex justify-content-between align-items-center">
+      <div>
+        <h5 class="mb-0">Leave Ledger</h5>
+        <small class="text-muted">Every approved leave, grouped by type — the source of truth for your balances</small>
+      </div>
+      <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25">
+        <i class="fa fa-info-circle me-1"></i>Auto-updated
+      </span>
+    </div>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-sm table-hover mb-0" id="leaveLedgerTable">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-3">Leave Type</th>
+            <th class="text-end">Opening</th>
+            <th class="text-end">Accrued</th>
+            <th class="text-end">Carried Fwd</th>
+            <th class="text-end">Encashed</th>
+            <th class="text-end">Used</th>
+            <th class="text-end pe-3">Available</th>
+          </tr>
+        </thead>
+        <tbody id="leaveLedgerBody">
+          <tr>
+            <td colspan="7" class="text-center py-3 text-muted">
+              <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+              Loading ledger...
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
   <!-- Leave Statistics -->
   <div class="row mb-4">
     <div class="col-md-3">
@@ -330,60 +370,43 @@
   </div>
 </div>
 
-<style>
-.stat-icon {
-  width: 48px;
-  height: 48px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 12px;
-  font-size: 20px;
-}
-
-.leave-balance-card {
-  transition: transform 0.2s;
-}
-
-.leave-balance-card:hover {
-  transform: translateY(-2px);
-}
-
-.badge-status {
-  padding: 6px 12px;
-  border-radius: 6px;
-  font-weight: 500;
-  font-size: 12px;
-}
-
-.table th {
-  font-weight: 600;
-  text-transform: uppercase;
-  font-size: 12px;
-  color: #6c757d;
-}
-
-.action-btn {
-  padding: 4px 8px;
-  font-size: 12px;
-  border-radius: 4px;
-}
-
-.modal {
-   
-    margin-bottom: 10vh;
-    z-index: 1100;
-}
-
-.leave-balance-card {
-  cursor: pointer;
-  transition: all 0.2s ease-in-out;
-  border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
-}
-.leave-balance-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
-}
-
-</style>
+<!-- Leave Type Breakdown Modal -->
+<div class="modal fade" id="leaveBreakdownModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title mb-0"><span id="breakdownLeaveTypeName"></span> — Leave Ledger</h5>
+          <small class="text-muted">Every leave of this type; only approved leaves reduce your balance</small>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-hover mb-0">
+            <thead class="table-light">
+              <tr>
+                <th class="ps-3">Date Range</th>
+                <th class="text-end">Days</th>
+                <th>Status</th>
+                <th class="pe-3">Applied On</th>
+              </tr>
+            </thead>
+            <tbody id="breakdownBody">
+              <tr>
+                <td colspan="4" class="text-center py-3 text-muted">Loading...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <small class="text-muted me-auto">
+          <i class="fa fa-info-circle me-1"></i>
+          If this does not match your available balance, use "Check with HR".
+        </small>
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>

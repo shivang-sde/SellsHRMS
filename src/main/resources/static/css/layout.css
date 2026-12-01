@@ -1,574 +1,24 @@
-
-/* =========================================================
-   SELLS HRMS — GLOBAL DESIGN SYSTEM
-   Theme: Corporate Blue / Cyan / Turquoise / Navy
-   Inspired by the HRMS login-page visual identity
-   Single source of truth for application-wide styling
-   ========================================================= */
-
-:root {
-  /* =======================================================
-     1. BRAND COLORS
-     ======================================================= */
-
-  --brand-blue: #078bd3;
-  --brand-blue-light: #38a9eb;
-  --brand-blue-dark: #056da9;
-
-  --brand-cyan: #20c6d2;
-  --brand-cyan-light: #65e1e7;
-  --brand-cyan-dark: #0da8b8;
-
-  --brand-turquoise: #19c7be;
-  --brand-turquoise-light: #51ded2;
-  --brand-turquoise-dark: #0b9f99;
-
-  --brand-navy: #0b2f5b;
-  --brand-navy-light: #164777;
-  --brand-navy-dark: #071f3d;
-
-  /* Primary action colors */
-  --primary: var(--brand-blue);
-  --primary-hover: var(--brand-blue-dark);
-  --primary-active: #045b91;
-  --primary-foreground: #ffffff;
-
-  --secondary: var(--brand-cyan);
-  --secondary-hover: var(--brand-cyan-dark);
-  --secondary-foreground: #ffffff;
-
-  --accent-brand: var(--brand-turquoise);
-  --accent-brand-hover: var(--brand-turquoise-dark);
-
-  /* =======================================================
-     2. BLUE COLOR SCALE
-     ======================================================= */
-
-  --blue-50: #eff8ff;
-  --blue-100: #dff1ff;
-  --blue-200: #b9e3ff;
-  --blue-300: #83ceff;
-  --blue-400: #45b4f5;
-  --blue-500: #078bd3;
-  --blue-600: #0678ba;
-  --blue-700: #05649c;
-  --blue-800: #084f78;
-  --blue-900: #0b3c5e;
-  --blue-950: #082943;
-
-  /* =======================================================
-     3. CYAN COLOR SCALE
-     ======================================================= */
-
-  --cyan-50: #edfcfd;
-  --cyan-100: #d2f7fa;
-  --cyan-200: #a9eef3;
-  --cyan-300: #72e0e9;
-  --cyan-400: #35cdd9;
-  --cyan-500: #20c6d2;
-  --cyan-600: #0da8b8;
-  --cyan-700: #108694;
-  --cyan-800: #146c78;
-  --cyan-900: #155967;
-
-  /* =======================================================
-     4. TURQUOISE COLOR SCALE
-     ======================================================= */
-
-  --teal-50: #edfcfa;
-  --teal-100: #d0f8f1;
-  --teal-200: #a4eee3;
-  --teal-300: #6be0d2;
-  --teal-400: #35d2c3;
-  --teal-500: #19c7be;
-  --teal-600: #0b9f99;
-  --teal-700: #0c807c;
-  --teal-800: #106663;
-  --teal-900: #125452;
-
-  /* =======================================================
-     5. NAVY COLOR SCALE
-     ======================================================= */
-
-  --navy-50: #f0f6fc;
-  --navy-100: #dceafa;
-  --navy-200: #bfd8f1;
-  --navy-300: #91bce5;
-  --navy-400: #5d98d3;
-  --navy-500: #3777bd;
-  --navy-600: #245c9d;
-  --navy-700: #164777;
-  --navy-800: #0b2f5b;
-  --navy-900: #092748;
-  --navy-950: #071f3d;
-
-  /* =======================================================
-     6. NEUTRAL COLORS
-     Neutral support colors, not the brand identity.
-     ======================================================= */
-
-  --neutral-0: #ffffff;
-  --neutral-50: #f8fafc;
-  --neutral-100: #f1f5f9;
-  --neutral-200: #e2e8f0;
-  --neutral-300: #cbd5e1;
-  --neutral-400: #94a3b8;
-  --neutral-500: #64748b;
-  --neutral-600: #475569;
-  --neutral-700: #334155;
-  --neutral-800: #1e293b;
-  --neutral-900: #0f172a;
-  --neutral-950: #020617;
-
-  /* =======================================================
-     7. SEMANTIC COLORS
-     ======================================================= */
-
-  --background: #f4faff;
-  --foreground: var(--navy-900);
-
-  --card: #ffffff;
-  --card-foreground: var(--navy-900);
-
-  --popover: #ffffff;
-  --popover-foreground: var(--navy-900);
-
-  --muted: var(--blue-50);
-  --muted-foreground: var(--neutral-500);
-
-  --accent: var(--blue-100);
-  --accent-foreground: var(--navy-800);
-
-  --border: #dceaf5;
-  --input: #cbdfee;
-  --ring: var(--brand-blue);
-
-  /* =======================================================
-     8. SURFACES
-     ======================================================= */
-
-  --surface: #ffffff;
-  --surface-muted: #f4faff;
-  --surface-subtle: #edf7ff;
-  --surface-blue: #e7f4ff;
-  --surface-cyan: #e9fbfc;
-  --surface-teal: #e9faf7;
-
-  --surface-hover: #eaf5ff;
-  --surface-active: #d9edfc;
-
-  --surface-dark: var(--navy-800);
-  --surface-dark-hover: var(--navy-700);
-
-  /* =======================================================
-     9. TEXT COLORS
-     ======================================================= */
-
-  --text-primary: var(--navy-900);
-  --text-secondary: var(--neutral-700);
-  --text-muted: var(--neutral-500);
-  --text-subtle: var(--neutral-400);
-  --text-inverse: #ffffff;
-
-  --text-brand: var(--brand-blue);
-  --text-brand-dark: var(--brand-navy);
-
-  /* =======================================================
-     10. GRADIENTS
-     Shared visual language across the application.
-     ======================================================= */
-
-  --gradient-brand: linear-gradient(
-    135deg,
-    #078bd3 0%,
-    #20c6d2 55%,
-    #19c7be 100%
-  );
-
-  --gradient-blue: linear-gradient(
-    135deg,
-    #078bd3 0%,
-    #45b4f5 100%
-  );
-
-  --gradient-cyan: linear-gradient(
-    135deg,
-    #20c6d2 0%,
-    #19c7be 100%
-  );
-
-  --gradient-navy: linear-gradient(
-    135deg,
-    #0b2f5b 0%,
-    #164777 100%
-  );
-
-  --gradient-soft: linear-gradient(
-    135deg,
-    #eff8ff 0%,
-    #e5f7ff 55%,
-    #e9fbfc 100%
-  );
-
-  --gradient-sidebar: linear-gradient(
-    180deg,
-    #0b2f5b 0%,
-    #092748 100%
-  );
-
-  /* =======================================================
-     11. STATUS COLORS
-     ======================================================= */
-
-  --success: #16a34a;
-  --success-hover: #15803d;
-  --success-background: #f0fdf4;
-  --success-border: #bbf7d0;
-  --success-foreground: #166534;
-
-  --warning: #d97706;
-  --warning-hover: #b45309;
-  --warning-background: #fffbeb;
-  --warning-border: #fde68a;
-  --warning-foreground: #92400e;
-
-  --danger: #dc2626;
-  --danger-hover: #b91c1c;
-  --danger-background: #fef2f2;
-  --danger-border: #fecaca;
-  --danger-foreground: #991b1b;
-
-  --info: var(--brand-blue);
-  --info-hover: var(--brand-blue-dark);
-  --info-background: var(--blue-50);
-  --info-border: var(--blue-200);
-  --info-foreground: var(--blue-800);
-
-  /* =======================================================
-     12. BORDERS & DIVIDERS
-     ======================================================= */
-
-  --border-subtle: #edf3f8;
-  --border-default: #dceaf5;
-  --border-strong: #bfd8e9;
-  --border-brand: var(--brand-blue);
-  --border-focus: var(--brand-blue);
-
-  /* =======================================================
-     13. SHADOWS
-     ======================================================= */
-
-  --shadow-xs: 0 1px 2px rgba(11, 47, 91, 0.04);
-  --shadow-sm: 0 2px 5px rgba(11, 47, 91, 0.06);
-  --shadow-md: 0 4px 12px rgba(11, 47, 91, 0.08);
-  --shadow-lg: 0 10px 25px rgba(11, 47, 91, 0.11);
-  --shadow-xl: 0 20px 40px rgba(11, 47, 91, 0.15);
-
-  --shadow-brand: 0 4px 14px rgba(7, 139, 211, 0.22);
-  --shadow-focus: 0 0 0 4px rgba(7, 139, 211, 0.13);
-
-  /* =======================================================
-     14. BORDER RADIUS
-     ======================================================= */
-
-  --radius-none: 0;
-  --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
-  --radius: 0.75rem;
-  --radius-lg: 1rem;
-  --radius-xl: 1.25rem;
-  --radius-2xl: 1.5rem;
-  --radius-full: 9999px;
-
-  /* =======================================================
-     15. SPACING
-     ======================================================= */
-
-  --spacing-1: 0.25rem;
-  --spacing-2: 0.5rem;
-  --spacing-3: 0.75rem;
-  --spacing-4: 1rem;
-  --spacing-5: 1.25rem;
-  --spacing-6: 1.5rem;
-  --spacing-8: 2rem;
-  --spacing-10: 2.5rem;
-  --spacing-12: 3rem;
-
-  /* =======================================================
-     16. TYPOGRAPHY
-     ======================================================= */
-
-  --font-family: 'Manrope', -apple-system, BlinkMacSystemFont,
-    'Segoe UI', sans-serif;
-
-  --font-size-xs: 0.75rem;
-  --font-size-sm: 0.875rem;
-  --font-size-base: 1rem;
-  --font-size-md: 0.9375rem;
-  --font-size-lg: 1.125rem;
-  --font-size-xl: 1.25rem;
-  --font-size-2xl: 1.5rem;
-  --font-size-3xl: 1.875rem;
-
-  --font-weight-normal: 400;
-  --font-weight-medium: 500;
-  --font-weight-semibold: 600;
-  --font-weight-bold: 700;
-
-  --line-height-tight: 1.25;
-  --line-height-normal: 1.5;
-  --line-height-relaxed: 1.625;
-
-  --overlay: rgba(7, 31, 61, 0.52);
-  --surface-elevated: #ffffff;
-  --border-radius-control: var(--radius-sm);
-  --border-radius-card: var(--radius);
-  --border-radius-dialog: var(--radius-lg);
-  --font-size-page-title: 1.75rem;
-  --letter-spacing-label: 0.035em;
-
-  /* =======================================================
-     17. LAYOUT DIMENSIONS
-     ======================================================= */
-
-  --header-height: 64px;
-  --sidebar-width: 220px;
-  --sidebar-collapsed-width: 70px;
-
-  --content-padding: 1.5rem;
-  --content-padding-mobile: 1rem;
-
-  /* =======================================================
-     18. TRANSITIONS
-     ======================================================= */
-
-  --transition-fast: 0.15s ease;
-  --transition-normal: 0.2s ease;
-  --transition-slow: 0.3s ease;
-
-  --transition-timing: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-
-  /* =======================================================
-     19. Z-INDEX LAYERS
-     ======================================================= */
-
-  --z-base: 1;
-  --z-dropdown: 1000;
-  --z-sticky: 1020;
-  --z-fixed: 1030;
-  --z-header: 1040;
-  --z-sidebar: 1050;
-  /* Mobile drawer overlay: must sit above sticky header (--z-header)
-     but BELOW the sidebar so the drawer stays above the overlay. */
-  --z-overlay: 1045;
-  --z-modal: 1070;
-  --z-popover: 1080;
-  --z-tooltip: 1090;
-  --z-toast: 1100;
-}
-
-
-/* =========================================================
-   GLOBAL RESET
-   ========================================================= */
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-
-/* =========================================================
-   GLOBAL TYPOGRAPHY
-   ========================================================= */
-
+/* ==========================================================================
+   SELLSHRMS — APPLICATION SHELL
+   Structural layout only. Visual values come from the global design system
+   (css/design-system/design-tokens.css). Component styling lives in
+   design-components.css; page styling lives in page stylesheets.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Root scroll behaviour
+   -------------------------------------------------------------------------- */
 body.hrms-app {
   margin: 0;
   padding: 0;
   min-height: 100dvh;
-  font-family: var(--font-family);
-  font-size: var(--font-size-base);
-  font-weight: var(--font-weight-normal);
-  line-height: var(--line-height-normal);
-  background-color: var(--background);
-  color: var(--foreground);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
   overflow-y: hidden;
 }
 
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: -0.02em;
-  color: var(--foreground);
-}
-
-.skip-link {
-  position: fixed;
-  top: var(--spacing-2);
-  left: var(--spacing-2);
-  z-index: var(--z-toast);
-  padding: var(--spacing-3) var(--spacing-4);
-  color: var(--text-inverse);
-  background: var(--navy-950);
-  border-radius: var(--radius-sm);
-  transform: translateY(-150%);
-  transition: transform var(--transition-fast);
-}
-
-.skip-link:focus {
-  transform: translateY(0);
-  color: var(--text-inverse);
-}
-
-
-/* =========================================================
-   FORM LABELS & CONTROLS
-   ========================================================= */
-
-.form-label {
-  display: block;
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-  color: var(--text-secondary);
-  margin-bottom: var(--spacing-2);
-}
-
-.form-control,
-.form-select {
-  border: 1px solid var(--input);
-  border-radius: var(--radius);
-  padding: var(--spacing-3) var(--spacing-4);
-  font-family: inherit;
-  font-size: var(--font-size-md);
-  color: var(--foreground);
-  background-color: var(--surface);
-  transition: border-color var(--transition-timing),
-    box-shadow var(--transition-timing),
-    background-color var(--transition-timing);
-}
-
-.form-control:focus,
-.form-select:focus {
-  outline: none;
-  border-color: var(--ring);
-  box-shadow: var(--shadow-focus);
-  background-color: var(--surface);
-}
-
-.form-control::placeholder {
-  color: var(--text-subtle);
-}
-
-
-/* =========================================================
-   TABLES
-   ========================================================= */
-
-.table-responsive {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  overflow-x: auto;
-}
-
-.table {
-  width: 100%;
-  margin-bottom: 0;
-  border-collapse: collapse;
-}
-
-.table thead th {
-  padding: var(--spacing-4) var(--spacing-5);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-bold);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-muted);
-  background: var(--surface-blue);
-  border-bottom: 1px solid var(--border);
-  text-align: left;
-  vertical-align: middle;
-}
-
-.table tbody td {
-  padding: var(--spacing-4) var(--spacing-5);
-  font-size: var(--font-size-md);
-  color: var(--text-secondary);
-  border-bottom: 1px solid var(--border-subtle);
-  vertical-align: middle;
-}
-
-.table tbody tr:last-child td {
-  border-bottom: none;
-}
-
-.table-hover tbody tr:hover {
-  background-color: var(--surface-hover);
-}
-
-
-/* =========================================================
-   BUTTONS
-   ========================================================= */
-
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--spacing-2);
-  padding: 0.625rem var(--spacing-5);
-  border-radius: var(--radius);
-  font-family: inherit;
-  font-size: var(--font-size-md);
-  font-weight: var(--font-weight-semibold);
-  transition: background-color var(--transition-timing),
-    border-color var(--transition-timing),
-    color var(--transition-timing),
-    box-shadow var(--transition-timing),
-    transform var(--transition-timing);
-}
-
-.btn-primary {
-  color: var(--primary-foreground);
-  background: var(--gradient-blue);
-  border-color: var(--primary);
-}
-
-.btn-primary:hover {
-  color: var(--primary-foreground);
-  background: var(--primary-hover);
-  border-color: var(--primary-hover);
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-brand);
-}
-
-.btn-outline-secondary,
-.btn-ghost {
-  color: var(--text-secondary);
-  background-color: transparent;
-  border: 1px solid var(--border);
-}
-
-.btn-outline-secondary:hover,
-.btn-ghost:hover {
-  color: var(--brand-blue-dark);
-  background-color: var(--surface-hover);
-  border-color: var(--border-strong);
-}
-
-
-/* =========================================================
-   APPLICATION LAYOUT
-   ========================================================= */
-
+/* --------------------------------------------------------------------------
+   Shell
+   -------------------------------------------------------------------------- */
 .hrms-wrapper {
   display: flex;
   width: 100%;
@@ -579,16 +29,16 @@ h6 {
   display: flex;
   flex: 1;
   flex-direction: column;
-  width: calc(100% - var(--sidebar-width));
-  margin-left: var(--sidebar-width);
+  width: calc(100% - var(--hrms-sidebar-width));
+  margin-left: var(--hrms-sidebar-width);
   min-width: 0;
-  transition: margin-left var(--transition-timing),
-    width var(--transition-timing);
+  transition: margin-left var(--hrms-transition-slow),
+    width var(--hrms-transition-slow);
 }
 
 .hrms-viewport.collapsed {
-  width: calc(100% - var(--sidebar-collapsed-width));
-  margin-left: var(--sidebar-collapsed-width);
+  width: calc(100% - var(--hrms-sidebar-collapsed));
+  margin-left: var(--hrms-sidebar-collapsed);
 }
 
 .hrms-main {
@@ -597,203 +47,51 @@ h6 {
   flex-direction: column;
   min-height: 0;
   overflow-y: auto;
-  background-color: var(--surface-muted);
+  background-color: var(--hrms-canvas);
 }
 
 .hrms-content {
   flex: 1;
   min-width: 0;
-  padding: var(--content-padding);
+  padding: var(--hrms-content-padding);
+  animation: hrms-page-in var(--hrms-motion-entrance);
 }
 
 .hrms-footer {
-  color: var(--text-muted);
-  background-color: var(--surface);
-  border-top: 1px solid var(--border);
+  color: var(--hrms-muted);
+  background-color: var(--hrms-surface);
+  border-top: 1px solid var(--hrms-line);
+  font-size: var(--hrms-text-xs);
 }
 
-/* =========================================================
-   SHARED COMPONENT STATES
-   ========================================================= */
-
-.btn:focus-visible,
-.dropdown-toggle:focus-visible,
-button:focus-visible,
-a:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
+.hrms-footer .container-fluid {
+  color: var(--hrms-muted);
 }
 
-.btn:active {
-  transform: translateY(1px);
+/* --------------------------------------------------------------------------
+   Skip link
+   -------------------------------------------------------------------------- */
+.skip-link {
+  position: fixed;
+  top: var(--hrms-space-2);
+  left: var(--hrms-space-2);
+  z-index: var(--hrms-z-toast);
+  padding: var(--hrms-space-2) var(--hrms-space-4);
+  color: var(--hrms-inverse);
+  background: var(--hrms-ink);
+  border-radius: var(--hrms-radius-sm);
+  transform: translateY(-150%);
+  transition: transform var(--hrms-transition-fast);
 }
 
-.btn:disabled,
-.btn.disabled {
-  opacity: 0.58;
-  box-shadow: none;
-  cursor: not-allowed;
-  transform: none;
+.skip-link:focus {
+  transform: translateY(0);
+  color: var(--hrms-inverse);
 }
 
-.btn-secondary {
-  color: var(--text-primary);
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-}
-
-.btn-secondary:hover,
-.btn-secondary:focus {
-  color: var(--brand-blue-dark);
-  background: var(--surface-blue);
-  border-color: var(--brand-blue-light);
-}
-
-.btn-danger {
-  background: var(--danger);
-  border-color: var(--danger);
-}
-
-.btn-danger:hover {
-  background: var(--danger-hover);
-  border-color: var(--danger-hover);
-}
-
-.btn-success {
-  background: var(--success);
-  border-color: var(--success);
-}
-
-.btn-success:hover {
-  background: var(--success-hover);
-  border-color: var(--success-hover);
-}
-
-.card,
-.hrms-card {
-  border: 1px solid var(--border);
-  border-radius: var(--border-radius-card);
-  background: var(--surface-elevated);
-  box-shadow: var(--shadow-xs);
-}
-
-.card-header {
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-}
-
-.modal-content {
-  border: 1px solid var(--border);
-  border-radius: var(--border-radius-dialog);
-  box-shadow: var(--shadow-xl);
-}
-
-.dropdown-menu {
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-lg);
-}
-
-.badge {
-  border-radius: var(--radius-sm);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.01em;
-}
-
-.alert {
-  border-radius: var(--radius-md);
-}
-
-.page-header,
-.dashboard-header,
-.dash-section__heading {
-  align-items: center;
-}
-
-.dashboard-wrapper {
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 1.75rem;
-  background: transparent;
-  min-height: calc(100dvh - var(--header-height));
-}
-
-.dashboard-wrapper .dashboard-header {
-  margin-bottom: 1.5rem;
-}
-
-.dashboard-wrapper .header-content h1 {
-  font-size: var(--font-size-page-title);
-  line-height: var(--line-height-tight);
-  letter-spacing: -0.035em;
-}
-
-.dashboard-wrapper .header-content p {
-  color: var(--text-muted);
-}
-
-.dashboard-wrapper .kpi-grid {
-  gap: var(--spacing-4);
-  margin-bottom: 1.75rem;
-}
-
-.dashboard-wrapper .kpi-card {
-  min-height: 112px;
-  border-radius: var(--border-radius-card);
-  border-color: var(--border);
-  box-shadow: var(--shadow-xs);
-}
-
-.dashboard-wrapper .kpi-card:hover {
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow-md);
-  transform: translateY(-2px);
-}
-
-.dashboard-wrapper .quick-actions-card,
-.dashboard-wrapper .actions-grid {
-  border-radius: var(--border-radius-card);
-}
-
-.dashboard-wrapper .btn-action {
-  border-radius: var(--border-radius-control);
-}
-
-.hrms-dashboard-sections {
-  background: transparent;
-  padding: 0;
-}
-
-.dashboard-card.kpi-style {
-  border-radius: var(--border-radius-card);
-  border-color: var(--border);
-  box-shadow: var(--shadow-xs);
-}
-
-.card-header-kpi {
-  border-radius: var(--border-radius-card) var(--border-radius-card) 0 0;
-  background: var(--surface);
-  border-bottom-color: var(--border-subtle);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    scroll-behavior: auto !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-}
-
-
-/* =========================================================
-   RESPONSIVE LAYOUT
-   ========================================================= */
-
+/* --------------------------------------------------------------------------
+   Responsive shell
+   -------------------------------------------------------------------------- */
 @media (max-width: 992px) {
   .hrms-viewport,
   .hrms-viewport.collapsed {
@@ -802,10 +100,10 @@ textarea:focus-visible {
   }
 
   .hrms-content {
-    padding: var(--content-padding-mobile);
+    padding: var(--hrms-content-padding-sm);
   }
 
   .hrms-main {
-    background-color: var(--background);
+    background-color: var(--hrms-canvas);
   }
 }

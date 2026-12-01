@@ -12,7 +12,7 @@
     background-color: var(--card);
     border: 1px solid var(--border) !important;
     border-radius: var(--radius) !important;
-    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05) !important;
+    box-shadow: var(--hrms-shadow-xs) !important;
     margin-bottom: 1.25rem;
 }
 
@@ -63,11 +63,11 @@
 .form-control:focus,
 .form-select:focus {
     border-color: var(--zinc-900) !important;
-    box-shadow: 0 0 0 2px rgba(24, 24, 27, 0.05) !important;
+    box-shadow: var(--hrms-focus-ring) !important;
 }
 
 .form-control::placeholder {
-    color: var(--zinc-300);
+    color: var(--hrms-muted);
 }
 
 /* Section Grouping */
@@ -83,7 +83,7 @@
 }
 
 .required-dot {
-    color: #ef4444;
+    color: var(--hrms-danger);
     margin-left: 2px;
 }
 
@@ -100,7 +100,7 @@
 
 /* Utility Helpers */
 .text-muted {
-    color: var(--zinc-400) !important;
+    color: var(--hrms-muted) !important;
 }
 
 .form-text {

@@ -37,15 +37,21 @@ $(document).ready(function () {
     // Load attendance
     function loadTodayAttendance() {
         const selectedDate = $('#attendanceDate').val();
+        const tableBody = $('#attendanceTableBody');
+        const tableWrapper = document.querySelector('.attendance-table-wrapper');
 
-        $('#attendanceTableBody').html(`
-            <tr>
-                <td colspan="10" class="text-center">
-                    <div class="spinner-border text-primary"></div>
-                    <p class="mt-2 text-muted">Loading attendance...</p>
-                </td>
-            </tr>
-        `);
+        // Preserve already-loaded rows during a refresh; use shaped skeletons
+        // only for the first load when there is nothing to preserve.
+        if (allAttendance.length && window.hrmsUI) {
+            window.hrmsUI.setSectionLoading(tableWrapper, true, {
+                label: 'Refreshing attendance'
+            });
+        } else {
+            tableBody.attr('aria-busy', 'true');
+            tableBody.html(window.hrmsUI
+                ? window.hrmsUI.skeletonRows(6, 10)
+                : '<tr><td colspan="10" class="text-center text-muted">Loading attendance...</td></tr>');
+        }
 
         let url = `/api/attendance/today/org/${orgId}`;
         if (selectedDate && selectedDate !== todayStr) {
@@ -56,11 +62,15 @@ $(document).ready(function () {
             url: url,
             method: 'GET',
             success: function (data) {
+                if (window.hrmsUI) window.hrmsUI.setSectionLoading(tableWrapper, false);
+                tableBody.removeAttr('aria-busy');
                 allAttendance = data;
                 updateSummaryCards(data);
                 filterAttendance();
             },
             error: function (xhr) {
+                if (window.hrmsUI) window.hrmsUI.setSectionLoading(tableWrapper, false);
+                tableBody.removeAttr('aria-busy');
                 showToast('error', 'No attendance record found for today');
                 $('#attendanceTableBody').html(`
                     <tr>
@@ -416,6 +426,9 @@ $(document).ready(function () {
             }
         }
 
+        const saveButton = document.getElementById('btnSaveAttendance');
+        if (window.hrmsUI) window.hrmsUI.setButtonLoading(saveButton, true);
+
         $.ajax({
             url: `/api/attendance/update`,
             method: "PUT",
@@ -429,6 +442,9 @@ $(document).ready(function () {
             error: function (xhr) {
                 const msg = xhr.responseJSON?.message || "Failed to update attendance";
                 showToast("error", msg);
+            },
+            complete: function () {
+                if (window.hrmsUI) window.hrmsUI.setButtonLoading(saveButton, false);
             }
         });
     }

@@ -1,23 +1,32 @@
-/* leave.css */
+/* ==========================================================================
+   SELLSHRMS — LEAVE CARDS
+   Token-based page component.
+   ========================================================================== */
+
 .leave-card {
-  border: 1px solid #e5e7eb;
-  border-radius: 10px;
-  transition: all 0.2s ease;
+  border: 1px solid var(--hrms-line);
+  border-radius: var(--hrms-radius-lg);
+  background: var(--hrms-surface);
+  transition: border-color var(--hrms-transition), box-shadow var(--hrms-transition);
   cursor: pointer;
 }
+
 .leave-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+  border-color: var(--hrms-line-strong);
+  box-shadow: var(--hrms-shadow-md);
 }
+
 .leave-card h5 {
-  font-weight: 600;
-  color: #2563eb;
+  font-weight: var(--hrms-weight-semibold);
+  color: var(--hrms-ink);
 }
+
 .leave-card .stat {
-  font-size: 14px;
-  color: #64748b;
+  font-size: var(--hrms-text-sm);
+  color: var(--hrms-muted);
 }
+
 @media (max-width: 768px) {
-  .leave-card { margin-bottom: 1rem; }
-  .leave-card h5 { font-size: 16px; }
+  .leave-card { margin-bottom: var(--hrms-space-4); }
+  .leave-card h5 { font-size: var(--hrms-text-xl); }
 }

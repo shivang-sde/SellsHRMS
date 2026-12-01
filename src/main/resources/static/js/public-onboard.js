@@ -1,6 +1,6 @@
 
 /**
- * Sellspark HRMS — Public Organisation Onboarding
+ * HRMS — Public Organisation Onboarding
  *
  * Existing API contracts preserved:
  * GET  /api/public/prefix/{prefix}

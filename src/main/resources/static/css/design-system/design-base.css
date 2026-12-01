@@ -1,0 +1,154 @@
+/* ==========================================================================
+   SELLSHRMS DESIGN SYSTEM — BASE
+   Typography, surfaces, links, focus and shared primitives.
+   Scoped to the application shell so Bootstrap and auth pages keep working.
+   ========================================================================== */
+
+body.hrms-app {
+  margin: 0;
+  min-height: 100dvh;
+  font-family: var(--hrms-font-sans);
+  font-size: var(--hrms-text-md);
+  font-weight: var(--hrms-weight-regular);
+  line-height: var(--hrms-leading-normal);
+  color: var(--hrms-ink);
+  background-color: var(--hrms-canvas);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body.hrms-app h1,
+body.hrms-app h2,
+body.hrms-app h3,
+body.hrms-app h4,
+body.hrms-app h5,
+body.hrms-app h6 {
+  margin-top: 0;
+  font-weight: var(--hrms-weight-semibold);
+  letter-spacing: var(--hrms-tracking-tight);
+  color: var(--hrms-ink);
+}
+
+body.hrms-app h1 { font-size: var(--hrms-text-4xl); line-height: var(--hrms-leading-tight); }
+body.hrms-app h2 { font-size: var(--hrms-text-3xl); line-height: var(--hrms-leading-tight); }
+body.hrms-app h3 { font-size: var(--hrms-text-2xl); line-height: var(--hrms-leading-snug); }
+body.hrms-app h4 { font-size: var(--hrms-text-xl); line-height: var(--hrms-leading-snug); }
+body.hrms-app h5 { font-size: var(--hrms-text-lg); line-height: var(--hrms-leading-snug); }
+body.hrms-app h6 { font-size: var(--hrms-text-sm); line-height: var(--hrms-leading-snug); }
+
+/* Bootstrap contextual text containers must carry through to headings,
+   otherwise the base heading colour wins on dark coloured cards. */
+body.hrms-app .text-white h1,
+body.hrms-app .text-white h2,
+body.hrms-app .text-white h3,
+body.hrms-app .text-white h4,
+body.hrms-app .text-white h5,
+body.hrms-app .text-white h6 {
+  color: var(--hrms-inverse);
+}
+
+body.hrms-app p {
+  margin-top: 0;
+  margin-bottom: var(--hrms-space-3);
+}
+
+body.hrms-app small,
+body.hrms-app .small {
+  font-size: var(--hrms-text-xs);
+}
+
+/* Anchor foregrounds come from Bootstrap's --bs-link-color-rgb (set to ink in
+   design-tokens) and from component rules. Do not set a global `a { color }`
+   here: it outranks .btn/.nav-link/.dropdown-item and made anchor buttons and
+   sidebar links render dark-on-dark. */
+body.hrms-app a {
+  text-decoration: none;
+  transition: color var(--hrms-transition-fast);
+}
+
+body.hrms-app strong,
+body.hrms-app b {
+  font-weight: var(--hrms-weight-semibold);
+}
+
+body.hrms-app hr {
+  border: 0;
+  border-top: 1px solid var(--hrms-line);
+  opacity: 1;
+}
+
+body.hrms-app ::selection {
+  background: var(--hrms-ink);
+  color: var(--hrms-inverse);
+}
+
+body.hrms-app :focus-visible {
+  outline: 2px solid var(--hrms-ink);
+  outline-offset: 2px;
+}
+
+body.hrms-app .form-control:focus-visible,
+body.hrms-app .form-select:focus-visible,
+body.hrms-app .btn:focus-visible {
+  outline: none;
+}
+
+/* Text helpers already used across JSPs */
+body.hrms-app .text-muted-foreground { color: var(--hrms-muted) !important; }
+body.hrms-app .text-foreground { color: var(--hrms-ink) !important; }
+body.hrms-app .text-faint { color: var(--hrms-faint) !important; }
+
+/* Muted surfaces used by legacy markup */
+body.hrms-app .bg-surface { background-color: var(--hrms-surface) !important; }
+body.hrms-app .bg-surface-soft { background-color: var(--hrms-surface-soft) !important; }
+
+/* Scrollbars — subtle, consistent */
+body.hrms-app * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--hrms-line-strong) transparent;
+}
+
+body.hrms-app *::-webkit-scrollbar { width: 8px; height: 8px; }
+body.hrms-app *::-webkit-scrollbar-track { background: transparent; }
+body.hrms-app *::-webkit-scrollbar-thumb {
+  background: var(--hrms-line-strong);
+  border-radius: var(--hrms-radius-pill);
+}
+body.hrms-app *::-webkit-scrollbar-thumb:hover { background: var(--hrms-faint); }
+
+@media (prefers-reduced-motion: reduce) {
+  /* Decorative motion is removed. Loading spinners are excluded because they
+     communicate an essential in-progress state. */
+  body.hrms-app *:not(.hrms-spinner):not(.spinner-border),
+  body.hrms-app *::before,
+  body.hrms-app *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  body.hrms-app .hrms-skeleton::after {
+    display: none;
+  }
+
+  body.hrms-app .hrms-content,
+  body.hrms-app .hrms-page,
+  body.hrms-app .hrms-animate-in,
+  body.hrms-app .modal.show .modal-content,
+  body.hrms-app .dropdown-menu.show,
+  body.hrms-app .invalid-feedback,
+  body.hrms-app .hrms-page-loading {
+    animation: none !important;
+  }
+
+  body.hrms-app .hrms-panel-interactive:hover,
+  body.hrms-app .hrms-panel-interactive:focus-within,
+  body.hrms-app .card.hrms-card-interactive:hover,
+  body.hrms-app .card.hrms-card-interactive:focus-within,
+  body.hrms-app a.hrms-kpi:hover,
+  body.hrms-app a.hrms-kpi:focus-visible,
+  body.hrms-app .btn:active:not(:disabled):not(.disabled):not(.is-loading) {
+    transform: none !important;
+  }
+}

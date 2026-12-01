@@ -1,8 +1,14 @@
 axios.defaults.baseURL = window.APP.CONTEXT_PATH;
 axios.defaults.headers.common["Content-Type"] = "application/json";
 
-function showLoader() { $("#globalLoader").fadeIn(150); }
-function hideLoader() { $("#globalLoader").fadeOut(150); }
+function showLoader() {
+    if (window.hrmsUI) { window.hrmsUI.beginRequest(); return; }
+    $("#globalLoader").fadeIn(150);
+}
+function hideLoader() {
+    if (window.hrmsUI) { window.hrmsUI.endRequest(); return; }
+    $("#globalLoader").fadeOut(150);
+}
 
 
 

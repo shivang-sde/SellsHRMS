@@ -1,215 +1,44 @@
-
-/* ================================================
-   SELLS HRMS — GLOBAL FORM DESIGN SYSTEM
-   Blue • Cyan • Turquoise • Navy
-   Shared tokens from layout.css
-   ================================================ */
-
-
-/* =================================================
-   FORM LABELS
-   ================================================= */
-
-.form-label {
-    font-size: var(--font-size-xs);
-    font-weight: var(--font-weight-semibold);
-    color: var(--text-secondary);
-    margin-bottom: var(--spacing-2);
-    display: inline-block;
-    letter-spacing: var(--letter-spacing-label);
-}
-
-
-/* =================================================
-   INPUTS & SELECTS
-   ================================================= */
-
-.form-control,
-.form-select {
-    min-height: 40px;
-    padding: 0.5rem 0.75rem;
-    font-size: var(--font-size-sm);
-    height: auto;
-    border: 1px solid var(--input);
-    border-radius: var(--border-radius-control);
-    background-color: var(--surface);
-    color: var(--foreground);
-    transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background-color var(--transition-fast);
-}
-
-
-/* =================================================
-   FOCUS STATES
-   ================================================= */
-
-.form-control:focus,
-.form-select:focus {
-    outline: none;
-    border-color: var(--ring);
-    box-shadow: var(--shadow-focus);
-    background-color: var(--surface);
-}
-
-
-/* =================================================
-   PLACEHOLDERS
-   ================================================= */
-
-.form-control::placeholder {
-    color: var(--text-subtle) !important;
-    font-size: 0.8125rem;
-}
-
-
-/* =================================================
-   DISABLED STATES
-   ================================================= */
-
-.form-control:disabled,
-.form-select:disabled {
-    background-color: var(--surface) !important;
-    color: var(--text-subtle) !important;
-    cursor: not-allowed;
-}
-
-
-/* =================================================
-   REQUIRED INDICATOR
-   ================================================= */
-
-.required-dot {
-    color: var(--danger);
-    margin-left: 2px;
-    font-weight: bold;
-}
-
-
-/* =================================================
-   FIELD HELPER TEXT
-   ================================================= */
-
-.form-text {
-    font-size: 0.75rem !important;
-    color: var(--text-subtle) !important;
-    margin-top: 0.25rem !important;
-}
-
-
-/* =================================================
-   CHECKBOXES & RADIOS
-   ================================================= */
-
-.form-check-input {
-    border-color: var(--border-strong) !important;
-    cursor: pointer;
-}
-
-.form-check-input:checked {
-    background-color: var(--brand-blue) !important;
-    border-color: var(--brand-blue) !important;
-}
-
-.form-check-input:focus {
-    border-color: var(--brand-blue) !important;
-    box-shadow: var(--shadow-focus) !important;
-}
-
-.form-check-label {
-    font-size: 0.875rem;
-    color: var(--text-primary);
-    cursor: pointer;
-}
-
-
-/* =================================================
-   SECTION GROUPING TITLE
-   ================================================= */
+/* ==========================================================================
+   SELLSHRMS — FORM COMPATIBILITY LAYER
+   Global field styling lives in css/design-system/design-components.css.
+   This file keeps only layout helpers and legacy hooks.
+   ========================================================================== */
 
 .form-group-title {
-    font-size: 0.6875rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--text-subtle);
-    font-weight: 700;
-    margin-bottom: 0.875rem;
-    padding-bottom: 0.25rem;
-    border-bottom: 1px solid var(--border);
-    display: block;
+  display: block;
+  margin-bottom: var(--hrms-space-3);
+  padding-bottom: var(--hrms-space-1);
+  font-size: var(--hrms-text-2xs);
+  font-weight: var(--hrms-weight-bold);
+  letter-spacing: var(--hrms-tracking-label);
+  text-transform: uppercase;
+  color: var(--hrms-muted);
+  border-bottom: 1px solid var(--hrms-line);
 }
-
-
-/* =================================================
-   COMPACT FORM ROW GUTTERS
-   ================================================= */
-
-.row.g-compact {
-    --bs-gutter-x: 1.25rem !important;
-    --bs-gutter-y: 1.25rem !important;
-}
-
-
-/* =================================================
-   FORM CARDS
-   ================================================= */
-
-.card {
-    background-color: var(--card) !important;
-    border: 1px solid var(--border) !important;
-    border-radius: var(--radius) !important;
-    box-shadow: var(--shadow-sm) !important;
-    margin-bottom: 1.5rem;
-    overflow: hidden;
-}
-
-.card-header {
-    padding: 0.75rem 1.25rem !important;
-    background-color: var(--surface) !important;
-    border-bottom: 1px solid var(--border) !important;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-}
-
-.card-header h5 {
-    margin: 0;
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: var(--text-primary);
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.card-header i {
-    color: var(--brand-cyan);
-    font-size: 0.875rem;
-}
-
-.card-body {
-    padding: 1.25rem 1.5rem !important;
-}
-
-
-/* =================================================
-   NUMBER INPUT — REMOVE SPIN BUTTONS
-   ================================================= */
-
-input::-webkit-outer-spin-button,
-input::-webkit-inner-spin-button {
-    -webkit-appearance: none;
-    margin: 0;
-}
-
-input[type=number] {
-    -moz-appearance: textfield;
-}
-
-
-/* =================================================
-   FORM LAYOUT CONTAINER
-   ================================================= */
 
 .compact-form-container {
-    max-width: 1100px;
-    margin: 0 auto;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.row.g-compact {
+  --bs-gutter-x: 1.25rem;
+  --bs-gutter-y: 1.25rem;
+}
+
+.required-dot {
+  margin-left: 2px;
+  color: var(--hrms-danger);
+  font-weight: var(--hrms-weight-bold);
+}
+
+/* Keep numeric inputs compact */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
 }

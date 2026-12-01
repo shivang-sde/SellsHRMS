@@ -60,14 +60,16 @@
 
     clear(container);
     const items = Array.isArray(section && section.items) ? section.items : [];
-    setCount(countId, items.length);
 
     if (section && section.status === "error") {
+      setCount(countId, "—");
       showMessage(container,
         section.message || "Unable to load this section.", true);
       showRetry(container);
       return;
     }
+
+    setCount(countId, items.length);
 
     if (!items.length) {
       showMessage(container,
@@ -112,7 +114,11 @@
       errors.push(announcementsSection.message || "Unable to load announcements.");
     }
 
-    setCount("eventsCount", entries.length);
+    if (entries.length) {
+      setCount("eventsCount", entries.length);
+    } else {
+      setCount("eventsCount", errors.length ? "—" : 0);
+    }
 
     if (entries.length) {
       const list = element("ul", "list-group list-group-flush small");
@@ -232,7 +238,19 @@
       { status: "error", message: "Unable to load dashboard data.", items: [] });
   }
 
+  function showInitialSkeletons() {
+    if (!window.hrmsUI) return;
+    ["birthdaysContainer", "anniversaryContainer", "holidayContainer",
+      "remindersContainer"].forEach(function (id) {
+      var container = document.getElementById(id);
+      if (container) container.innerHTML = window.hrmsUI.skeletonList(3);
+    });
+    var events = document.getElementById("eventsContainer");
+    if (events) events.innerHTML = window.hrmsUI.skeletonList(4, false);
+  }
+
   async function loadDashboard() {
+    showInitialSkeletons();
     try {
       const contextPath = (window.APP && window.APP.CONTEXT_PATH) || "";
       const response = await fetch(contextPath + "/api/dashboard/me", {

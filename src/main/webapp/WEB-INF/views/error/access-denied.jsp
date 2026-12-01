@@ -13,7 +13,7 @@
     <a href="/" class="btn btn-outline-secondary px-4">
       <i class="fa-solid fa-house me-2"></i>Dashboard
     </a>
-    <a href="mailto:admin@yourcompany.com" class="btn btn-warning px-4 text-white">
+    <a href="mailto:admin@yourcompany.com" class="btn btn-warning px-4">
       <i class="fa-solid fa-paper-plane me-2"></i>Request Access
     </a>
   </div>

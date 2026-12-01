@@ -5,7 +5,7 @@
 
 <c:set var="pageTitle" value="Today's Attendance" scope="request" />
 <c:set var="pageScript" value="orgadmin/attendance" scope="request" />
-<c:set var="pageStyle" value="attendance" scope="request" />
+<c:set var="pageStyle" value="orgadmin/attendance" scope="request" />
 
 <div class="attendance-page">
 

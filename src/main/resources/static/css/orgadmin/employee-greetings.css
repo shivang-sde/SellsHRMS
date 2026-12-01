@@ -1,7 +1,7 @@
 .greetings-page {
     display: grid;
     gap: 1.25rem;
-    color: #253047;
+    color: var(--hrms-ink);
 }
 
 .greetings-header,
@@ -17,7 +17,7 @@
 .greetings-header h1 {
     margin: 0;
     font-size: clamp(1.5rem, 2.4vw, 2rem);
-    font-weight: 750;
+    font-weight: var(--hrms-weight-bold);
     letter-spacing: -0.035em;
 }
 
@@ -25,7 +25,7 @@
 .greetings-section-heading p {
     max-width: 62ch;
     margin: 0.35rem 0 0;
-    color: #647084;
+    color: var(--hrms-muted);
 }
 
 .greetings-dashboard {
@@ -37,16 +37,16 @@
 .greetings-metric {
     min-width: 0;
     padding: 1rem;
-    border: 1px solid #dde4ec;
-    border-radius: 0.65rem;
-    background: #fff;
+    border: 1px solid var(--hrms-line);
+    border-radius: var(--hrms-radius-lg);
+    background: var(--hrms-surface);
 }
 
 .greetings-metric span {
     display: block;
-    color: #69758a;
-    font-size: 0.78rem;
-    font-weight: 650;
+    color: var(--hrms-muted);
+    font-size: var(--hrms-text-xs);
+    font-weight: var(--hrms-weight-semibold);
 }
 
 .greetings-metric strong {
@@ -58,27 +58,27 @@
 }
 
 .greetings-metric-attention {
-    border-left: 3px solid #c36a2d;
+    border-left: 3px solid var(--hrms-warning);
 }
 
 .greetings-section {
     overflow: hidden;
-    border: 1px solid #dfe5ec;
-    border-radius: 0.75rem;
-    background: #fff;
+    border: 1px solid var(--hrms-line);
+    border-radius: var(--hrms-radius-xl);
+    background: var(--hrms-surface);
 }
 
 .greetings-section-heading {
     display: block;
     padding: 1rem 1.15rem;
-    border-bottom: 1px solid #e6eaf0;
+    border-bottom: 1px solid var(--hrms-line-soft);
 }
 
 .greetings-section-heading h2,
 .greetings-gallery-heading h3 {
     margin: 0;
-    font-size: 1.05rem;
-    font-weight: 700;
+    font-size: var(--hrms-text-xl);
+    font-weight: var(--hrms-weight-bold);
 }
 
 .greetings-section-heading p {
@@ -90,7 +90,7 @@
     grid-template-columns: minmax(0, 1fr) 12rem;
     gap: 0.75rem;
     padding: 0.9rem 1.15rem;
-    border-bottom: 1px solid #edf0f4;
+    border-bottom: 1px solid var(--hrms-line-soft);
 }
 
 .greetings-card-grid {
@@ -106,10 +106,10 @@
     min-width: 0;
     min-height: 17rem;
     padding: 1.1rem;
-    border: 1px solid #dfe5ec;
-    border-radius: 0.65rem;
-    background: #fff;
-    box-shadow: 0 7px 20px rgb(37 48 71 / 5%);
+    border: 1px solid var(--hrms-line);
+    border-radius: var(--hrms-radius-lg);
+    background: var(--hrms-surface);
+    box-shadow: var(--hrms-shadow-xs);
 }
 
 .greetings-card-top {
@@ -120,43 +120,43 @@
 }
 
 .greetings-category {
-    color: #647084;
-    font-size: 0.75rem;
-    font-weight: 700;
+    color: var(--hrms-muted);
+    font-size: var(--hrms-text-xs);
+    font-weight: var(--hrms-weight-bold);
     text-transform: uppercase;
     letter-spacing: 0.055em;
 }
 
 .greetings-status {
-    border: 1px solid #dfe5ec;
-    border-radius: 999px;
+    border: 1px solid var(--hrms-line);
+    border-radius: var(--hrms-radius-pill);
     padding: 0.22rem 0.55rem;
-    font-size: 0.72rem;
-    font-weight: 700;
+    font-size: var(--hrms-text-2xs);
+    font-weight: var(--hrms-weight-bold);
 }
 
 .greetings-status.is-enabled {
-    border-color: #acd0bd;
-    background: #edf7f1;
-    color: #21734a;
+    border-color: var(--hrms-success-line);
+    background: var(--hrms-success-soft);
+    color: var(--hrms-success-ink);
 }
 
 .greetings-status.is-disabled {
-    background: #f4f6f8;
-    color: #69758a;
+    background: var(--hrms-surface-sunken);
+    color: var(--hrms-muted);
 }
 
 .greetings-occasion-card h3 {
     margin: 0.85rem 0 0.35rem;
-    font-size: 1.1rem;
-    font-weight: 750;
+    font-size: var(--hrms-text-xl);
+    font-weight: var(--hrms-weight-bold);
 }
 
 .greetings-occasion-card > p {
     min-height: 2.7rem;
     margin: 0;
-    color: #69758a;
-    font-size: 0.875rem;
+    color: var(--hrms-muted);
+    font-size: var(--hrms-text-sm);
 }
 
 .greetings-card-details {
@@ -168,19 +168,19 @@
 
 .greetings-card-details div {
     min-width: 0;
-    border-top: 1px solid #edf0f4;
+    border-top: 1px solid var(--hrms-line-soft);
     padding-top: 0.55rem;
 }
 
 .greetings-card-details dt {
-    color: #7b8797;
-    font-size: 0.7rem;
+    color: var(--hrms-muted);
+    font-size: var(--hrms-text-2xs);
 }
 
 .greetings-card-details dd {
     margin: 0.15rem 0 0;
-    font-size: 0.82rem;
-    font-weight: 650;
+    font-size: var(--hrms-text-sm);
+    font-weight: var(--hrms-weight-semibold);
     overflow-wrap: anywhere;
 }
 
@@ -203,14 +203,14 @@
 
 .greetings-empty {
     padding: 1.5rem;
-    color: #647084;
+    color: var(--hrms-muted);
     text-align: center;
 }
 
 .greetings-skeleton {
     height: 6rem;
-    border-radius: 0.55rem;
-    background: #eef2f6;
+    border-radius: var(--hrms-radius-md);
+    background: var(--hrms-surface-sunken);
 }
 
 .greetings-gallery {
@@ -237,8 +237,8 @@
     min-height: 9rem;
     padding: 1rem;
     overflow: hidden;
-    border: 1px solid #dfe5ec;
-    border-radius: 0.65rem;
+    border: 1px solid var(--hrms-line);
+    border-radius: var(--hrms-radius-lg);
     text-align: left;
 }
 
@@ -252,7 +252,7 @@
 
 .greetings-template-card strong {
     margin-top: 2.5rem;
-    font-size: 0.9rem;
+    font-size: var(--hrms-text-md);
 }
 
 .greetings-template-card small {
@@ -264,14 +264,14 @@
     width: fit-content;
     border-bottom: 2px solid currentColor;
     padding-bottom: 0.2rem;
-    font-size: 0.72rem;
-    font-weight: 750;
+    font-size: var(--hrms-text-2xs);
+    font-weight: var(--hrms-weight-bold);
     text-transform: uppercase;
 }
 
 .greetings-template-card.is-selected {
-    outline: 3px solid rgb(75 114 184 / 25%);
-    border-color: #4b72b8;
+    outline: 3px solid var(--hrms-line-strong);
+    border-color: var(--hrms-ink);
 }
 
 .gallery-diwali { background: #fff4df; color: #7b2d12; }
@@ -293,9 +293,9 @@
 .greetings-designer-preview {
     min-width: 0;
     padding: 1rem;
-    border: 1px solid #dfe5ec;
-    border-radius: 0.65rem;
-    background: #fff;
+    border: 1px solid var(--hrms-line);
+    border-radius: var(--hrms-radius-lg);
+    background: var(--hrms-surface);
 }
 
 .greetings-placeholder-buttons {
@@ -314,9 +314,9 @@
 
 .greetings-variable-group h4 {
     margin: 0 0 0.35rem;
-    color: #647084;
-    font-size: 0.72rem;
-    font-weight: 750;
+    color: var(--hrms-muted);
+    font-size: var(--hrms-text-2xs);
+    font-weight: var(--hrms-weight-bold);
     letter-spacing: 0.045em;
     text-transform: uppercase;
 }
@@ -331,27 +331,27 @@
     display: grid;
     gap: 0.1rem;
     padding: 0.38rem 0.5rem;
-    border: 1px solid #dfe5ec;
-    border-radius: 0.4rem;
-    background: #fff;
-    color: #253047;
+    border: 1px solid var(--hrms-line);
+    border-radius: var(--hrms-radius-sm);
+    background: var(--hrms-surface);
+    color: var(--hrms-ink);
     text-align: left;
 }
 
 .greetings-variable-button:hover,
 .greetings-variable-button:focus-visible {
-    border-color: #4b72b8;
-    background: #f5f8fd;
+    border-color: var(--hrms-ink);
+    background: var(--hrms-line-soft);
 }
 
 .greetings-variable-button span {
-    font-size: 0.72rem;
-    font-weight: 650;
+    font-size: var(--hrms-text-2xs);
+    font-weight: var(--hrms-weight-semibold);
 }
 
 .greetings-variable-button code {
-    color: #596a84;
-    font-size: 0.68rem;
+    color: var(--hrms-muted);
+    font-size: var(--hrms-text-2xs);
 }
 
 .greetings-rich-toolbar {
@@ -364,17 +364,17 @@
 .greetings-rich-editor {
     min-height: 12rem;
     overflow: auto;
-    background: #fff;
+    background: var(--hrms-surface);
 }
 
 .greetings-rich-editor[contenteditable="false"] {
-    background: #f4f6f8;
+    background: var(--hrms-surface-sunken);
 }
 
 .greetings-rich-editor:focus {
     outline: 0;
-    border-color: #4b72b8;
-    box-shadow: 0 0 0 0.2rem rgb(75 114 184 / 18%);
+    border-color: var(--hrms-ink);
+    box-shadow: var(--hrms-focus-ring);
 }
 
 .greetings-rich-editor img {
@@ -383,12 +383,12 @@
 
 .greetings-html-editor {
     min-height: 14rem;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 0.82rem;
+    font-family: var(--hrms-font-mono);
+    font-size: var(--hrms-text-sm);
 }
 
 .greetings-designer-preview {
-    background: #edf1f6;
+    background: var(--hrms-surface-sunken);
 }
 
 .greetings-preview-toolbar {
@@ -397,18 +397,18 @@
 
 .greetings-sample-label {
     margin: 0.75rem 0;
-    color: #69758a;
-    font-size: 0.78rem;
+    color: var(--hrms-muted);
+    font-size: var(--hrms-text-xs);
 }
 
 .greetings-preview-subject {
     margin-top: 0.75rem;
     padding: 0.7rem 0.85rem;
-    border: 1px solid #dfe5ec;
+    border: 1px solid var(--hrms-line);
     border-bottom: 0;
-    border-radius: 0.55rem 0.55rem 0 0;
-    background: #f8fafc;
-    font-weight: 650;
+    border-radius: var(--hrms-radius-md) var(--hrms-radius-md) 0 0;
+    background: var(--hrms-surface-soft);
+    font-weight: var(--hrms-weight-semibold);
 }
 
 .greetings-preview-shell {
@@ -428,9 +428,9 @@
     display: block;
     width: 100%;
     height: 22rem;
-    border: 1px solid #dfe5ec;
-    border-radius: 0 0 0.55rem 0.55rem;
-    background: #fff;
+    border: 1px solid var(--hrms-line);
+    border-radius: 0 0 var(--hrms-radius-md) var(--hrms-radius-md);
+    background: var(--hrms-surface);
 }
 
 .greetings-template-actions {
@@ -445,8 +445,8 @@
 .greetings-page .form-select:focus,
 .greetings-page .btn:focus-visible,
 .greetings-page .form-check-input:focus {
-    border-color: #4b72b8;
-    box-shadow: 0 0 0 0.2rem rgb(75 114 184 / 18%);
+    border-color: var(--hrms-ink);
+    box-shadow: var(--hrms-focus-ring);
 }
 
 .greetings-page .btn {

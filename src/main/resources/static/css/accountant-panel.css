@@ -1,11 +1,19 @@
+/* ==========================================================================
+   SELLSHRMS — ACCOUNTANT PANEL
+   ========================================================================== */
+
 .sticky-toolbar {
-    position: sticky;
-    top: 70px;
-    /* below your header */
-    z-index: 1030;
-    border-left: 4px solid #0d6efd;
+  position: sticky;
+  top: calc(var(--hrms-header-height) + 0.5rem);
+  z-index: var(--hrms-z-sticky);
+
+  background: var(--hrms-surface);
+  border: 1px solid var(--hrms-line);
+  border-left: 3px solid var(--hrms-ink);
+  border-radius: var(--hrms-radius-md);
+  padding: var(--hrms-space-2);
 }
 
 .sticky-toolbar .btn {
-    white-space: nowrap;
+  white-space: nowrap;
 }

@@ -1,0 +1,57 @@
+/* ==========================================================================
+   SELLSHRMS DESIGN SYSTEM — UTILITIES
+   Small, semantic helpers only. Bootstrap utilities remain the default.
+   ========================================================================== */
+
+/* Dark-header compatibility hook used by legacy notification cards. */
+body.hrms-app .bg-primary-hrms {
+  background-color: var(--hrms-ink) !important;
+  color: var(--hrms-inverse) !important;
+}
+
+body.hrms-app .bg-primary-hrms h1,
+body.hrms-app .bg-primary-hrms h2,
+body.hrms-app .bg-primary-hrms h3,
+body.hrms-app .bg-primary-hrms h4,
+body.hrms-app .bg-primary-hrms h5,
+body.hrms-app .bg-primary-hrms h6,
+body.hrms-app .bg-primary-hrms .card-title {
+  color: inherit;
+}
+
+.hrms-muted { color: var(--hrms-muted) !important; }
+.hrms-faint { color: var(--hrms-faint) !important; }
+.hrms-ink { color: var(--hrms-ink) !important; }
+.hrms-nowrap { white-space: nowrap; }
+.hrms-truncate {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hrms-divider {
+  height: 1px;
+  margin: var(--hrms-space-3) 0;
+  background: var(--hrms-line);
+  border: 0;
+}
+.hrms-mt-0 { margin-top: 0 !important; }
+.hrms-mb-0 { margin-bottom: 0 !important; }
+.hrms-mb-2 { margin-bottom: var(--hrms-space-2) !important; }
+.hrms-mb-3 { margin-bottom: var(--hrms-space-3) !important; }
+.hrms-mb-4 { margin-bottom: var(--hrms-space-4) !important; }
+.hrms-w-100 { width: 100% !important; }
+.hrms-text-xs { font-size: var(--hrms-text-xs) !important; }
+.hrms-text-sm { font-size: var(--hrms-text-sm) !important; }
+.hrms-text-md { font-size: var(--hrms-text-md) !important; }
+.hrms-text-lg { font-size: var(--hrms-text-lg) !important; }
+.hrms-font-semibold { font-weight: var(--hrms-weight-semibold) !important; }
+.hrms-font-bold { font-weight: var(--hrms-weight-bold) !important; }
+
+@media (max-width: 768px) {
+  .hrms-hide-mobile { display: none !important; }
+}
+
+@media (min-width: 769px) {
+  .hrms-show-mobile { display: none !important; }
+}

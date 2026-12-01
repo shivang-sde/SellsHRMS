@@ -1,32 +1,36 @@
-/* custom.css - small UI polish */
+/* ==========================================================================
+   SELLSHRMS — SMALL UI POLISH
+   Legacy compatibility only; global styles live in css/design-system/.
+   ========================================================================== */
+
 body {
-    font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--hrms-font-sans);
 }
 
 .navbar-brand-text {
-    font-weight: 600;
-    font-size: 1.05rem;
+  font-weight: var(--hrms-weight-semibold);
+  font-size: 1.05rem;
 }
 
 .small-box {
-    border-radius: 12px;
+  border-radius: var(--hrms-radius-lg);
 }
 
 .table th,
 .table td {
-    vertical-align: middle !important;
+  vertical-align: middle !important;
 }
 
 .card .card-header {
-    background: transparent;
-    border-bottom: 1px solid #e9ecef;
+  background: transparent;
+  border-bottom: 1px solid var(--hrms-line);
 }
 
 .login-box .card,
 .register-box .card {
-    border-radius: 12px;
+  border-radius: var(--hrms-radius-xl);
 }
 
 .btn-primary {
-    border-radius: 8px;
+  border-radius: var(--hrms-radius-sm);
 }

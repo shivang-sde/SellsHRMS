@@ -1,0 +1,1329 @@
+/* ==========================================================================
+   SELLSHRMS DESIGN SYSTEM — COMPONENTS
+   Buttons, forms, tables, cards, badges, alerts, modals, dropdowns, tabs,
+   pagination, lists, progress and shared states.
+   Bootstrap 5 compatible. All values resolve to design tokens.
+   ========================================================================== */
+
+/* ==========================================================================
+   BUTTONS
+   ========================================================================== */
+body.hrms-app .btn {
+  --bs-btn-padding-x: 0.85rem;
+  --bs-btn-padding-y: 0.45rem;
+  --bs-btn-font-size: var(--hrms-text-sm);
+  --bs-btn-font-weight: var(--hrms-weight-semibold);
+  --bs-btn-border-radius: var(--hrms-radius-sm);
+  --bs-btn-focus-box-shadow: var(--hrms-focus-ring);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: var(--hrms-control-height);
+  line-height: 1.2;
+  border-width: 1px;
+  box-shadow: none;
+  transition: background-color var(--hrms-motion-fast), border-color var(--hrms-motion-fast),
+    color var(--hrms-motion-fast), box-shadow var(--hrms-motion-fast),
+    transform var(--hrms-motion-fast);
+}
+
+body.hrms-app .btn i {
+  font-size: 0.8em;
+}
+
+body.hrms-app .btn:hover {
+  transform: none;
+}
+
+body.hrms-app .btn:active:not(:disabled):not(.disabled):not(.is-loading) {
+  transform: translateY(1px);
+}
+
+body.hrms-app .btn:focus-visible {
+  outline: none;
+  box-shadow: var(--hrms-focus-ring);
+}
+
+body.hrms-app .btn-primary {
+  --bs-btn-color: var(--hrms-inverse);
+  --bs-btn-bg: var(--hrms-ink);
+  --bs-btn-border-color: var(--hrms-ink);
+  --bs-btn-hover-color: var(--hrms-inverse);
+  --bs-btn-hover-bg: var(--zinc-800);
+  --bs-btn-hover-border-color: var(--zinc-800);
+  --bs-btn-active-color: var(--hrms-inverse);
+  --bs-btn-active-bg: var(--zinc-950);
+  --bs-btn-active-border-color: var(--zinc-950);
+  --bs-btn-disabled-color: var(--hrms-ink-2);
+  --bs-btn-disabled-bg: var(--hrms-line-strong);
+  --bs-btn-disabled-border-color: var(--hrms-line-strong);
+}
+
+body.hrms-app .btn-secondary,
+body.hrms-app .btn-outline-secondary {
+  --bs-btn-color: var(--hrms-ink-2);
+  --bs-btn-bg: var(--hrms-surface);
+  --bs-btn-border-color: var(--hrms-line);
+  --bs-btn-hover-color: var(--hrms-ink);
+  --bs-btn-hover-bg: var(--hrms-surface-soft);
+  --bs-btn-hover-border-color: var(--hrms-line-strong);
+  --bs-btn-active-color: var(--hrms-ink);
+  --bs-btn-active-bg: var(--hrms-line-soft);
+  --bs-btn-active-border-color: var(--hrms-line-strong);
+  --bs-btn-disabled-color: var(--hrms-muted-strong);
+  --bs-btn-disabled-bg: var(--hrms-surface);
+  --bs-btn-disabled-border-color: var(--hrms-line);
+}
+
+body.hrms-app .btn-outline-primary {
+  --bs-btn-color: var(--hrms-ink);
+  --bs-btn-border-color: var(--hrms-line-strong);
+  --bs-btn-bg: transparent;
+  --bs-btn-hover-color: var(--hrms-inverse);
+  --bs-btn-hover-bg: var(--hrms-ink);
+  --bs-btn-hover-border-color: var(--hrms-ink);
+  --bs-btn-active-bg: var(--zinc-950);
+  --bs-btn-active-border-color: var(--zinc-950);
+}
+
+body.hrms-app .btn-light {
+  --bs-btn-color: var(--hrms-ink-2);
+  --bs-btn-bg: var(--hrms-line-soft);
+  --bs-btn-border-color: var(--hrms-line-soft);
+  --bs-btn-hover-color: var(--hrms-ink);
+  --bs-btn-hover-bg: var(--hrms-line);
+  --bs-btn-hover-border-color: var(--hrms-line);
+}
+
+body.hrms-app .btn-dark {
+  --bs-btn-color: var(--hrms-inverse);
+  --bs-btn-bg: var(--hrms-ink);
+  --bs-btn-border-color: var(--hrms-ink);
+  --bs-btn-hover-color: var(--hrms-inverse);
+  --bs-btn-hover-bg: var(--zinc-800);
+  --bs-btn-hover-border-color: var(--zinc-800);
+  --bs-btn-active-color: var(--hrms-inverse);
+  --bs-btn-active-bg: var(--zinc-950);
+  --bs-btn-active-border-color: var(--zinc-950);
+  --bs-btn-disabled-color: var(--hrms-inverse);
+}
+
+body.hrms-app .btn-info {
+  --bs-btn-color: var(--hrms-info-ink);
+  --bs-btn-bg: var(--hrms-info-soft);
+  --bs-btn-border-color: var(--hrms-info-line);
+  --bs-btn-hover-color: var(--hrms-info-ink);
+  --bs-btn-hover-bg: var(--hrms-info-line);
+  --bs-btn-hover-border-color: var(--hrms-info-line);
+  --bs-btn-active-color: var(--hrms-inverse);
+  --bs-btn-active-bg: var(--hrms-info);
+  --bs-btn-active-border-color: var(--hrms-info);
+}
+
+body.hrms-app .btn-outline-info {
+  --bs-btn-color: var(--hrms-info-ink);
+  --bs-btn-border-color: var(--hrms-info-line);
+  --bs-btn-hover-color: var(--hrms-inverse);
+  --bs-btn-hover-bg: var(--hrms-info);
+  --bs-btn-hover-border-color: var(--hrms-info);
+}
+
+body.hrms-app .btn-outline-warning {
+  --bs-btn-color: var(--hrms-warning-ink);
+  --bs-btn-border-color: var(--hrms-warning-line);
+  --bs-btn-hover-color: var(--hrms-warning-ink);
+  --bs-btn-hover-bg: var(--hrms-warning-line);
+  --bs-btn-hover-border-color: var(--hrms-warning-line);
+}
+
+body.hrms-app .btn-danger {
+  --bs-btn-color: var(--hrms-inverse);
+  --bs-btn-bg: var(--hrms-danger);
+  --bs-btn-border-color: var(--hrms-danger);
+  --bs-btn-hover-color: var(--hrms-inverse);
+  --bs-btn-hover-bg: var(--hrms-danger-ink);
+  --bs-btn-hover-border-color: var(--hrms-danger-ink);
+  --bs-btn-active-bg: var(--hrms-danger-ink);
+  --bs-btn-active-border-color: var(--hrms-danger-ink);
+}
+
+body.hrms-app .btn-outline-danger {
+  --bs-btn-color: var(--hrms-danger);
+  --bs-btn-border-color: var(--hrms-danger-line);
+  --bs-btn-hover-color: var(--hrms-inverse);
+  --bs-btn-hover-bg: var(--hrms-danger);
+  --bs-btn-hover-border-color: var(--hrms-danger);
+}
+
+body.hrms-app .btn-success {
+  --bs-btn-color: var(--hrms-inverse);
+  --bs-btn-bg: var(--hrms-success);
+  --bs-btn-border-color: var(--hrms-success);
+  --bs-btn-hover-color: var(--hrms-inverse);
+  --bs-btn-hover-bg: var(--hrms-success-ink);
+  --bs-btn-hover-border-color: var(--hrms-success-ink);
+}
+
+body.hrms-app .btn-outline-success {
+  --bs-btn-color: var(--hrms-success);
+  --bs-btn-border-color: var(--hrms-success-line);
+  --bs-btn-hover-color: var(--hrms-inverse);
+  --bs-btn-hover-bg: var(--hrms-success);
+  --bs-btn-hover-border-color: var(--hrms-success);
+}
+
+body.hrms-app .btn-warning {
+  --bs-btn-color: var(--hrms-warning-ink);
+  --bs-btn-bg: var(--hrms-warning-soft);
+  --bs-btn-border-color: var(--hrms-warning-line);
+  --bs-btn-hover-color: var(--hrms-warning-ink);
+  --bs-btn-hover-bg: var(--hrms-warning-line);
+  --bs-btn-hover-border-color: var(--hrms-warning-line);
+}
+
+body.hrms-app .btn-link {
+  --bs-btn-color: var(--hrms-ink);
+  --bs-btn-hover-color: var(--zinc-950);
+  --bs-btn-font-weight: var(--hrms-weight-semibold);
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  text-decoration: none;
+}
+
+body.hrms-app .btn-link:hover {
+  text-decoration: underline;
+}
+
+body.hrms-app .btn-sm {
+  --bs-btn-padding-x: 0.6rem;
+  --bs-btn-padding-y: 0.3rem;
+  --bs-btn-font-size: var(--hrms-text-xs);
+  min-height: var(--hrms-control-height-sm);
+  gap: 0.3rem;
+}
+
+body.hrms-app .btn-lg {
+  --bs-btn-padding-x: 1.1rem;
+  --bs-btn-padding-y: 0.6rem;
+  --bs-btn-font-size: var(--hrms-text-md);
+  min-height: var(--hrms-control-height-lg);
+}
+
+body.hrms-app .btn-icon {
+  width: var(--hrms-control-height);
+  min-width: var(--hrms-control-height);
+  padding: 0;
+}
+
+body.hrms-app .btn-icon.btn-sm {
+  width: var(--hrms-control-height-sm);
+  min-width: var(--hrms-control-height-sm);
+}
+
+body.hrms-app .btn:disabled,
+body.hrms-app .btn.disabled {
+  opacity: 1;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+body.hrms-app .btn.is-loading {
+  pointer-events: none;
+  opacity: 1;
+  cursor: progress;
+}
+
+body.hrms-app .btn-group > .btn {
+  min-height: var(--hrms-control-height);
+}
+
+/* ==========================================================================
+   FORMS
+   ========================================================================== */
+body.hrms-app .form-label {
+  display: inline-block;
+  margin-bottom: 0.35rem;
+  font-size: var(--hrms-text-xs);
+  font-weight: var(--hrms-weight-semibold);
+  letter-spacing: 0.01em;
+  color: var(--hrms-ink-2);
+}
+
+body.hrms-app .form-control,
+body.hrms-app .form-select {
+  min-height: var(--hrms-control-height);
+  padding: 0.42rem 0.7rem;
+  font-family: inherit;
+  font-size: var(--hrms-text-sm);
+  font-weight: var(--hrms-weight-regular);
+  line-height: 1.35;
+  color: var(--hrms-ink);
+  background-color: var(--hrms-surface);
+  border: 1px solid var(--hrms-line-strong);
+  border-radius: var(--hrms-radius-sm);
+  box-shadow: none;
+  transition: border-color var(--hrms-transition), box-shadow var(--hrms-transition);
+}
+
+body.hrms-app .form-control::placeholder {
+  color: var(--hrms-muted);
+  opacity: 1;
+}
+
+body.hrms-app .form-control:focus,
+body.hrms-app .form-select:focus {
+  color: var(--hrms-ink);
+  background-color: var(--hrms-surface);
+  border-color: var(--hrms-ink);
+  box-shadow: var(--hrms-focus-ring);
+  outline: none;
+}
+
+body.hrms-app .form-control:disabled,
+body.hrms-app .form-select:disabled,
+body.hrms-app .form-control[readonly] {
+  color: var(--hrms-muted-strong);
+  background-color: var(--hrms-line-soft);
+  border-color: var(--hrms-line);
+  opacity: 1;
+}
+
+body.hrms-app textarea.form-control {
+  min-height: 5.5rem;
+  height: auto;
+  resize: vertical;
+}
+
+body.hrms-app .form-control-sm,
+body.hrms-app .form-select-sm {
+  min-height: var(--hrms-control-height-sm);
+  padding: 0.25rem 0.55rem;
+  font-size: var(--hrms-text-xs);
+  border-radius: var(--hrms-radius-sm);
+}
+
+body.hrms-app .form-control-lg,
+body.hrms-app .form-select-lg {
+  min-height: var(--hrms-control-height-lg);
+  padding: 0.55rem 0.85rem;
+  font-size: var(--hrms-text-md);
+}
+
+body.hrms-app .form-text {
+  margin-top: 0.3rem;
+  font-size: var(--hrms-text-2xs);
+  color: var(--hrms-muted);
+}
+
+body.hrms-app .form-check {
+  min-height: 1.1rem;
+  margin-bottom: 0.4rem;
+}
+
+body.hrms-app .form-check-input {
+  width: 0.95rem;
+  height: 0.95rem;
+  margin-top: 0.18rem;
+  background-color: var(--hrms-surface);
+  border: 1px solid var(--hrms-line-strong);
+  box-shadow: none;
+  cursor: pointer;
+}
+
+body.hrms-app .form-check-input:checked {
+  background-color: var(--hrms-ink);
+  border-color: var(--hrms-ink);
+}
+
+body.hrms-app .form-check-input:focus {
+  border-color: var(--hrms-ink);
+  box-shadow: var(--hrms-focus-ring);
+}
+
+body.hrms-app .form-check-label {
+  font-size: var(--hrms-text-sm);
+  color: var(--hrms-ink-2);
+  cursor: pointer;
+}
+
+body.hrms-app .form-switch .form-check-input {
+  width: 2rem;
+  height: 1.05rem;
+  border-radius: var(--hrms-radius-pill);
+}
+
+body.hrms-app .form-switch .form-check-input:checked {
+  background-color: var(--hrms-ink);
+  border-color: var(--hrms-ink);
+}
+
+body.hrms-app .input-group-text {
+  font-size: var(--hrms-text-xs);
+  color: var(--hrms-muted-strong);
+  background-color: var(--hrms-line-soft);
+  border: 1px solid var(--hrms-line-strong);
+  border-radius: var(--hrms-radius-sm);
+}
+
+body.hrms-app .input-group > :not(:first-child) {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+body.hrms-app .form-control.is-invalid,
+body.hrms-app .form-select.is-invalid {
+  border-color: var(--hrms-danger);
+}
+
+body.hrms-app .form-control.is-invalid:focus,
+body.hrms-app .form-select.is-invalid:focus {
+  border-color: var(--hrms-danger);
+  box-shadow: var(--hrms-focus-ring-danger);
+}
+
+body.hrms-app .invalid-feedback {
+  font-size: var(--hrms-text-2xs);
+  color: var(--hrms-danger);
+  animation: hrms-feedback-in var(--hrms-motion-fast);
+}
+
+@keyframes hrms-feedback-in {
+  from { opacity: 0; transform: translateY(-2px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+body.hrms-app .is-valid {
+  border-color: var(--hrms-success);
+}
+
+body.hrms-app .required-dot,
+body.hrms-app .required {
+  color: var(--hrms-danger);
+  margin-left: 2px;
+  font-weight: var(--hrms-weight-bold);
+}
+
+body.hrms-app .form-group {
+  margin-bottom: var(--hrms-space-3);
+}
+
+body.hrms-app input[type="file"].form-control {
+  padding: 0.3rem 0.45rem;
+}
+
+body.hrms-app input[type="file"].form-control::file-selector-button {
+  margin: -0.3rem 0.6rem -0.3rem -0.45rem;
+  padding: 0.45rem 0.7rem;
+  font-size: var(--hrms-text-xs);
+  font-weight: var(--hrms-weight-semibold);
+  color: var(--hrms-ink-2);
+  background: var(--hrms-line-soft);
+  border: 0;
+  border-right: 1px solid var(--hrms-line);
+  border-radius: 0;
+}
+
+body.hrms-app .form-group-title {
+  display: block;
+  margin-bottom: var(--hrms-space-3);
+  padding-bottom: var(--hrms-space-1);
+  font-size: var(--hrms-text-2xs);
+  font-weight: var(--hrms-weight-bold);
+  letter-spacing: var(--hrms-tracking-label);
+  text-transform: uppercase;
+  color: var(--hrms-muted);
+  border-bottom: 1px solid var(--hrms-line);
+}
+
+/* ==========================================================================
+   TABLES
+   ========================================================================== */
+body.hrms-app .table {
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--hrms-ink-2);
+  --bs-table-border-color: var(--hrms-line-soft);
+  width: 100%;
+  margin-bottom: 0;
+  font-size: var(--hrms-text-sm);
+  color: var(--hrms-ink-2);
+  vertical-align: middle;
+}
+
+body.hrms-app .table > :not(caption) > * > * {
+  padding: 0.7rem 0.8rem;
+  background-color: transparent;
+  border-bottom-width: 1px;
+  box-shadow: none;
+}
+
+body.hrms-app .table thead th {
+  padding-top: 0.6rem;
+  padding-bottom: 0.6rem;
+  font-size: var(--hrms-text-2xs);
+  font-weight: var(--hrms-weight-bold);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--hrms-muted);
+  background-color: var(--hrms-surface-soft);
+  border-bottom: 1px solid var(--hrms-line);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+body.hrms-app .table tbody td {
+  color: var(--hrms-ink-2);
+  border-bottom: 1px solid var(--hrms-line-soft);
+  vertical-align: middle;
+  transition: background-color var(--hrms-motion-fast), color var(--hrms-motion-fast);
+}
+
+body.hrms-app .table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+body.hrms-app .table-hover > tbody > tr:hover > * {
+  --bs-table-accent-bg: var(--hrms-surface-soft);
+  color: var(--hrms-ink);
+}
+
+body.hrms-app .table > tbody > tr.table-active > * {
+  --bs-table-accent-bg: var(--hrms-line-soft);
+  color: var(--hrms-ink);
+}
+
+body.hrms-app .table-responsive {
+  border: var(--hrms-border);
+  border-radius: var(--hrms-radius-lg);
+  background: var(--hrms-surface);
+}
+
+body.hrms-app .table-responsive > .table {
+  margin-bottom: 0;
+}
+
+body.hrms-app .table-sm > :not(caption) > * > * {
+  padding: 0.4rem 0.55rem;
+}
+
+/* DataTables integration */
+body.hrms-app .dataTables_wrapper {
+  font-size: var(--hrms-text-sm);
+  color: var(--hrms-ink-2);
+}
+
+body.hrms-app .dataTables_wrapper .dataTables_length,
+body.hrms-app .dataTables_wrapper .dataTables_filter,
+body.hrms-app .dataTables_wrapper .dataTables_info,
+body.hrms-app .dataTables_wrapper .dataTables_paginate {
+  font-size: var(--hrms-text-xs);
+  color: var(--hrms-muted);
+}
+
+body.hrms-app .dataTables_wrapper .dataTables_filter input,
+body.hrms-app .dataTables_wrapper .dataTables_length select {
+  min-height: var(--hrms-control-height-sm);
+  margin-left: 0.35rem;
+  padding: 0.25rem 0.5rem;
+  font-size: var(--hrms-text-xs);
+  color: var(--hrms-ink);
+  background-color: var(--hrms-surface);
+  border: 1px solid var(--hrms-line-strong);
+  border-radius: var(--hrms-radius-sm);
+}
+
+body.hrms-app .dataTables_wrapper .dataTables_paginate .paginate_button {
+  padding: 0.25rem 0.5rem;
+  margin-left: 2px;
+  color: var(--hrms-ink-2) !important;
+  border: 1px solid transparent;
+  border-radius: var(--hrms-radius-sm);
+}
+
+body.hrms-app .dataTables_wrapper .dataTables_paginate .paginate_button.current {
+  color: var(--hrms-inverse) !important;
+  background: var(--hrms-ink);
+  border-color: var(--hrms-ink);
+}
+
+body.hrms-app .dataTables_wrapper .dataTables_paginate .paginate_button:hover {
+  color: var(--hrms-ink) !important;
+  background: var(--hrms-line-soft);
+  border-color: var(--hrms-line);
+}
+
+body.hrms-app table.dataTable thead .sorting,
+body.hrms-app table.dataTable thead .sorting_asc,
+body.hrms-app table.dataTable thead .sorting_desc {
+  cursor: pointer;
+}
+
+/* ==========================================================================
+   CARDS / PANELS
+   ========================================================================== */
+body.hrms-app .card {
+  --bs-card-border-color: var(--hrms-line);
+  --bs-card-border-radius: var(--hrms-radius-xl);
+  --bs-card-inner-border-radius: calc(var(--hrms-radius-xl) - 1px);
+  --bs-card-bg: var(--hrms-surface);
+  --bs-card-cap-bg: var(--hrms-surface);
+  background-color: var(--hrms-surface);
+  border: var(--hrms-border);
+  border-radius: var(--hrms-radius-xl);
+  box-shadow: var(--hrms-shadow-xs);
+  overflow: hidden;
+  transition: border-color var(--hrms-motion-fast), box-shadow var(--hrms-motion-fast),
+    transform var(--hrms-motion-fast);
+}
+
+/* Opt-in only: informational cards stay calm. */
+body.hrms-app .card.hrms-card-interactive:hover,
+body.hrms-app .card.hrms-card-interactive:focus-within {
+  border-color: var(--hrms-line-strong);
+  box-shadow: var(--hrms-hover-shadow);
+  transform: translateY(var(--hrms-hover-lift));
+}
+
+body.hrms-app .card-header {
+  padding: 0.8rem 1.1rem;
+  background-color: var(--hrms-surface);
+  border-bottom: 1px solid var(--hrms-line);
+  font-weight: var(--hrms-weight-semibold);
+}
+
+body.hrms-app .card-header h1,
+body.hrms-app .card-header h2,
+body.hrms-app .card-header h3,
+body.hrms-app .card-header h4,
+body.hrms-app .card-header h5,
+body.hrms-app .card-header h6 {
+  margin: 0;
+  font-size: var(--hrms-text-sm);
+  font-weight: var(--hrms-weight-semibold);
+  letter-spacing: -0.01em;
+}
+
+body.hrms-app .card-body {
+  padding: 1.1rem 1.2rem;
+}
+
+body.hrms-app .card-footer {
+  padding: 0.7rem 1.1rem;
+  background-color: var(--hrms-surface-soft);
+  border-top: 1px solid var(--hrms-line);
+}
+
+body.hrms-app .card-title {
+  margin-bottom: var(--hrms-space-2);
+  font-size: var(--hrms-text-lg);
+  font-weight: var(--hrms-weight-bold);
+  letter-spacing: -0.01em;
+}
+
+body.hrms-app .card-subtitle {
+  font-size: var(--hrms-text-xs);
+  color: var(--hrms-muted);
+}
+
+/* ==========================================================================
+   BADGES / STATUS
+   ========================================================================== */
+body.hrms-app .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.5rem;
+  font-size: var(--hrms-text-2xs);
+  font-weight: var(--hrms-weight-semibold);
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  color: var(--hrms-ink-2);
+  background-color: var(--hrms-line-soft);
+  border: 1px solid transparent;
+  border-radius: var(--hrms-radius-pill);
+}
+
+body.hrms-app .badge-neutral { color: var(--hrms-ink-2); background: var(--hrms-line-soft); border-color: var(--hrms-line); }
+body.hrms-app .badge-success { color: var(--hrms-success-ink); background: var(--hrms-success-soft); border-color: var(--hrms-success-line); }
+body.hrms-app .badge-warning { color: var(--hrms-warning-ink); background: var(--hrms-warning-soft); border-color: var(--hrms-warning-line); }
+body.hrms-app .badge-danger { color: var(--hrms-danger-ink); background: var(--hrms-danger-soft); border-color: var(--hrms-danger-line); }
+body.hrms-app .badge-info { color: var(--hrms-info-ink); background: var(--hrms-info-soft); border-color: var(--hrms-info-line); }
+
+body.hrms-app .badge.bg-success { color: var(--hrms-success-ink) !important; background: var(--hrms-success-soft) !important; border-color: var(--hrms-success-line); }
+body.hrms-app .badge.bg-warning { color: var(--hrms-warning-ink) !important; background: var(--hrms-warning-soft) !important; border-color: var(--hrms-warning-line); }
+body.hrms-app .badge.bg-danger { color: var(--hrms-danger-ink) !important; background: var(--hrms-danger-soft) !important; border-color: var(--hrms-danger-line); }
+body.hrms-app .badge.bg-info { color: var(--hrms-info-ink) !important; background: var(--hrms-info-soft) !important; border-color: var(--hrms-info-line); }
+body.hrms-app .badge.bg-secondary { color: var(--hrms-ink-2) !important; background: var(--hrms-line-soft) !important; border-color: var(--hrms-line); }
+
+/* Shared status hooks */
+body.hrms-app .status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.5rem;
+  font-size: var(--hrms-text-2xs);
+  font-weight: var(--hrms-weight-semibold);
+  border: 1px solid transparent;
+  border-radius: var(--hrms-radius-pill);
+  white-space: nowrap;
+}
+
+body.hrms-app .status-active,
+body.hrms-app .status-approved,
+body.hrms-app .status-completed,
+body.hrms-app .status-present,
+body.hrms-app .status-paid {
+  color: var(--hrms-success-ink);
+  background: var(--hrms-success-soft);
+  border-color: var(--hrms-success-line);
+}
+
+body.hrms-app .status-pending,
+body.hrms-app .status-in-progress,
+body.hrms-app .status-processing,
+body.hrms-app .status-on-leave,
+body.hrms-app .status-unpaid {
+  color: var(--hrms-warning-ink);
+  background: var(--hrms-warning-soft);
+  border-color: var(--hrms-warning-line);
+}
+
+body.hrms-app .status-rejected,
+body.hrms-app .status-overdue,
+body.hrms-app .status-absent,
+body.hrms-app .status-failed {
+  color: var(--hrms-danger-ink);
+  background: var(--hrms-danger-soft);
+  border-color: var(--hrms-danger-line);
+}
+
+body.hrms-app .status-draft,
+body.hrms-app .status-inactive {
+  color: var(--hrms-muted-strong);
+  background: var(--hrms-line-soft);
+  border-color: var(--hrms-line);
+}
+
+/* ==========================================================================
+   ALERTS
+   ========================================================================== */
+body.hrms-app .alert {
+  padding: 0.7rem 0.9rem;
+  font-size: var(--hrms-text-sm);
+  color: var(--hrms-ink-2);
+  background: var(--hrms-surface-soft);
+  border: 1px solid var(--hrms-line);
+  border-radius: var(--hrms-radius-md);
+  animation: hrms-fade-in var(--hrms-motion-base);
+}
+
+body.hrms-app .alert-success { color: var(--hrms-success-ink); background: var(--hrms-success-soft); border-color: var(--hrms-success-line); }
+body.hrms-app .alert-warning { color: var(--hrms-warning-ink); background: var(--hrms-warning-soft); border-color: var(--hrms-warning-line); }
+body.hrms-app .alert-danger { color: var(--hrms-danger-ink); background: var(--hrms-danger-soft); border-color: var(--hrms-danger-line); }
+body.hrms-app .alert-info { color: var(--hrms-info-ink); background: var(--hrms-info-soft); border-color: var(--hrms-info-line); }
+
+body.hrms-app .alert-heading {
+  font-size: var(--hrms-text-sm);
+  font-weight: var(--hrms-weight-semibold);
+}
+
+/* ==========================================================================
+   MODALS
+   ========================================================================== */
+body.hrms-app .modal-content {
+  border: var(--hrms-border);
+  border-radius: var(--hrms-radius-xl);
+  box-shadow: var(--hrms-shadow-xl);
+}
+
+body.hrms-app .modal.show .modal-content {
+  animation: hrms-modal-in var(--hrms-motion-base);
+}
+
+body.hrms-app .dropdown-menu.show {
+  animation: hrms-menu-in var(--hrms-motion-fast);
+}
+
+@keyframes hrms-modal-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes hrms-menu-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+body.hrms-app .modal-header {
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--hrms-line);
+}
+
+body.hrms-app .modal-title {
+  font-size: var(--hrms-text-lg);
+  font-weight: var(--hrms-weight-bold);
+  letter-spacing: -0.01em;
+}
+
+body.hrms-app .modal-body {
+  padding: 1.25rem;
+  font-size: var(--hrms-text-sm);
+}
+
+body.hrms-app .modal-footer {
+  padding: 0.85rem 1.25rem;
+  gap: var(--hrms-space-2);
+  border-top: 1px solid var(--hrms-line);
+}
+
+body.hrms-app .modal-backdrop.show {
+  opacity: 0.45;
+}
+
+body.hrms-app .btn-close {
+  --bs-btn-close-focus-shadow: var(--hrms-focus-ring);
+  opacity: 0.55;
+}
+
+body.hrms-app .btn-close:hover {
+  opacity: 0.85;
+}
+
+/* Custom overlay modal used by the shared layout */
+body.hrms-app .modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--hrms-z-modal);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: var(--hrms-space-4);
+  background: var(--overlay);
+}
+
+body.hrms-app .modal-overlay.active,
+body.hrms-app .modal-overlay.show {
+  display: flex;
+}
+
+body.hrms-app .modal-box {
+  width: 100%;
+  max-width: 26rem;
+  padding: var(--hrms-space-6);
+  background: var(--hrms-surface);
+  border: var(--hrms-border);
+  border-radius: var(--hrms-radius-xl);
+  box-shadow: var(--hrms-shadow-xl);
+}
+
+/* ==========================================================================
+   DROPDOWNS
+   ========================================================================== */
+body.hrms-app .dropdown-menu {
+  min-width: 11rem;
+  margin-top: 0.35rem !important;
+  padding: 0.3rem;
+  font-size: var(--hrms-text-sm);
+  color: var(--hrms-ink-2);
+  background-color: var(--hrms-surface);
+  border: var(--hrms-border);
+  border-radius: var(--hrms-radius-lg);
+  box-shadow: var(--hrms-shadow-md);
+}
+
+body.hrms-app .dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  font-size: var(--hrms-text-sm);
+  font-weight: var(--hrms-weight-medium);
+  color: var(--hrms-ink-2);
+  border-radius: var(--hrms-radius-sm);
+  transition: background-color var(--hrms-motion-fast), color var(--hrms-motion-fast);
+}
+
+body.hrms-app .dropdown-item:hover,
+body.hrms-app .dropdown-item:focus {
+  color: var(--hrms-ink);
+  background-color: var(--hrms-line-soft);
+}
+
+body.hrms-app .dropdown-item.active,
+body.hrms-app .dropdown-item:active {
+  color: var(--hrms-ink);
+  background-color: var(--hrms-line);
+}
+
+body.hrms-app .dropdown-item.text-danger {
+  color: var(--hrms-danger) !important;
+}
+
+body.hrms-app .dropdown-item i {
+  width: 1rem;
+  color: var(--hrms-faint);
+  text-align: center;
+}
+
+body.hrms-app .dropdown-header {
+  padding: 0.4rem 0.6rem;
+  font-size: 0.65rem;
+  font-weight: var(--hrms-weight-bold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--hrms-muted);
+}
+
+body.hrms-app .dropdown-divider {
+  margin: 0.3rem 0;
+  border-top-color: var(--hrms-line);
+}
+
+/* ==========================================================================
+   TABS / PILLS
+   ========================================================================== */
+body.hrms-app .nav-tabs {
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--hrms-line);
+}
+
+body.hrms-app .nav-tabs .nav-link {
+  padding: 0.55rem 0.8rem;
+  font-size: var(--hrms-text-sm);
+  font-weight: var(--hrms-weight-semibold);
+  color: var(--hrms-muted);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  transition: color var(--hrms-motion-fast), border-color var(--hrms-motion-fast),
+    background-color var(--hrms-motion-fast);
+}
+
+body.hrms-app .nav-tabs .nav-link:hover {
+  color: var(--hrms-ink);
+  border-bottom-color: var(--hrms-line-strong);
+}
+
+body.hrms-app .nav-tabs .nav-link.active {
+  color: var(--hrms-ink);
+  background: transparent;
+  border-bottom-color: var(--hrms-ink);
+}
+
+body.hrms-app .nav-pills {
+  gap: 0.25rem;
+}
+
+body.hrms-app .nav-pills .nav-link {
+  padding: 0.45rem 0.8rem;
+  font-size: var(--hrms-text-sm);
+  font-weight: var(--hrms-weight-semibold);
+  color: var(--hrms-muted);
+  border-radius: var(--hrms-radius-sm);
+  transition: color var(--hrms-motion-fast), background-color var(--hrms-motion-fast);
+}
+
+body.hrms-app .nav-pills .nav-link:hover {
+  color: var(--hrms-ink);
+  background: var(--hrms-line-soft);
+}
+
+body.hrms-app .nav-pills .nav-link.active {
+  color: var(--hrms-inverse);
+  background: var(--hrms-ink);
+}
+
+/* ==========================================================================
+   PAGINATION
+   ========================================================================== */
+body.hrms-app .pagination {
+  --bs-pagination-font-size: var(--hrms-text-xs);
+  --bs-pagination-color: var(--hrms-ink-2);
+  --bs-pagination-bg: var(--hrms-surface);
+  --bs-pagination-border-color: var(--hrms-line);
+  --bs-pagination-hover-color: var(--hrms-ink);
+  --bs-pagination-hover-bg: var(--hrms-line-soft);
+  --bs-pagination-hover-border-color: var(--hrms-line);
+  --bs-pagination-focus-box-shadow: var(--hrms-focus-ring);
+  --bs-pagination-active-color: var(--hrms-inverse);
+  --bs-pagination-active-bg: var(--hrms-ink);
+  --bs-pagination-active-border-color: var(--hrms-ink);
+  --bs-pagination-disabled-color: var(--hrms-muted);
+  --bs-pagination-disabled-bg: var(--hrms-surface);
+  --bs-pagination-disabled-border-color: var(--hrms-line);
+  gap: 2px;
+}
+
+body.hrms-app .page-link {
+  min-width: 1.9rem;
+  padding: 0.3rem 0.5rem;
+  text-align: center;
+  border-radius: var(--hrms-radius-sm);
+  transition: background-color var(--hrms-motion-fast), border-color var(--hrms-motion-fast),
+    color var(--hrms-motion-fast), box-shadow var(--hrms-motion-fast);
+}
+
+/* ==========================================================================
+   LIST GROUP
+   ========================================================================== */
+body.hrms-app .list-group {
+  border-radius: var(--hrms-radius-lg);
+}
+
+body.hrms-app .list-group-item {
+  padding: 0.65rem 0.8rem;
+  font-size: var(--hrms-text-sm);
+  color: var(--hrms-ink-2);
+  background-color: transparent;
+  border-color: var(--hrms-line-soft);
+  transition: background-color var(--hrms-motion-fast), color var(--hrms-motion-fast);
+}
+
+body.hrms-app .list-group-item.active {
+  color: var(--hrms-ink);
+  background-color: var(--hrms-line-soft);
+  border-color: var(--hrms-line);
+}
+
+body.hrms-app .list-group-item-action:hover,
+body.hrms-app .list-group-item-action:focus {
+  color: var(--hrms-ink);
+  background-color: var(--hrms-surface-soft);
+}
+
+/* ==========================================================================
+   PROGRESS
+   ========================================================================== */
+body.hrms-app .progress {
+  height: 0.4rem;
+  background-color: var(--hrms-line-soft);
+  border-radius: var(--hrms-radius-pill);
+}
+
+body.hrms-app .progress-bar {
+  background-color: var(--hrms-ink);
+}
+
+body.hrms-app .progress-bar.bg-success { background-color: var(--hrms-success) !important; }
+body.hrms-app .progress-bar.bg-warning { background-color: var(--hrms-warning) !important; }
+body.hrms-app .progress-bar.bg-danger { background-color: var(--hrms-danger) !important; }
+
+/* ==========================================================================
+   BREADCRUMB
+   ========================================================================== */
+body.hrms-app .breadcrumb {
+  margin-bottom: 0;
+  font-size: var(--hrms-text-xs);
+  color: var(--hrms-muted);
+}
+
+body.hrms-app .breadcrumb-item + .breadcrumb-item::before {
+  color: var(--hrms-faint);
+}
+
+body.hrms-app .breadcrumb-item.active {
+  color: var(--hrms-ink-2);
+}
+
+/* ==========================================================================
+   AVATARS
+   ========================================================================== */
+.hrms-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  font-size: var(--hrms-text-2xs);
+  font-weight: var(--hrms-weight-bold);
+  color: var(--hrms-ink-2);
+  background: var(--hrms-line-soft);
+  border-radius: var(--hrms-radius-pill);
+  overflow: hidden;
+}
+
+.hrms-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hrms-avatar-sm { width: 1.6rem; height: 1.6rem; font-size: 0.6rem; }
+.hrms-avatar-lg { width: 2.6rem; height: 2.6rem; font-size: var(--hrms-text-xs); }
+
+/* ==========================================================================
+   EMPTY / LOADING / ERROR STATES
+   ========================================================================== */
+.hrms-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--hrms-space-8) var(--hrms-space-4);
+  text-align: center;
+}
+
+.hrms-state-icon {
+  margin-bottom: var(--hrms-space-2);
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--hrms-faint);
+}
+
+.hrms-state-title {
+  margin: 0 0 var(--hrms-space-1);
+  font-size: var(--hrms-text-sm);
+  font-weight: var(--hrms-weight-semibold);
+  color: var(--hrms-ink-2);
+}
+
+.hrms-state-text {
+  margin: 0;
+  max-width: 34rem;
+  font-size: var(--hrms-text-xs);
+  color: var(--hrms-muted);
+}
+
+.hrms-state.is-error .hrms-state-icon,
+.hrms-state.is-error .hrms-state-title {
+  color: var(--hrms-danger);
+}
+
+.hrms-state.is-compact {
+  padding: var(--hrms-space-4) var(--hrms-space-2);
+}
+
+.hrms-retry {
+  margin-top: var(--hrms-space-2);
+  padding: 0;
+  font-size: var(--hrms-text-xs);
+  font-weight: var(--hrms-weight-semibold);
+  color: var(--hrms-info);
+  background: transparent;
+  border: 0;
+}
+
+.hrms-retry:hover {
+  text-decoration: underline;
+}
+
+/* --------------------------------------------------------------------------
+   LOADING PRIMITIVES
+   One skeleton, spinner and overlay language for every module.
+   -------------------------------------------------------------------------- */
+
+.hrms-skeleton {
+  position: relative;
+  min-height: 0.85rem;
+  overflow: hidden;
+  background: var(--hrms-line-soft);
+  border-radius: var(--hrms-radius-sm);
+}
+
+.hrms-skeleton::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -45%;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.62),
+    transparent
+  );
+  transform: translateX(0);
+  animation: hrms-skeleton-shimmer var(--hrms-skeleton-duration)
+    var(--hrms-ease-linear) infinite;
+}
+
+@keyframes hrms-skeleton-shimmer {
+  to { transform: translateX(330%); }
+}
+
+.hrms-skeleton-text { display: block; height: 0.7rem; }
+.hrms-skeleton-text-sm { display: block; height: 0.55rem; }
+.hrms-skeleton-title { display: block; width: 42%; height: 1rem; }
+.hrms-skeleton-circle { border-radius: 50%; }
+.hrms-skeleton-line-80 { width: 80%; }
+.hrms-skeleton-line-60 { width: 60%; }
+.hrms-skeleton-line-40 { width: 40%; }
+
+.hrms-skeleton-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 1.1rem 1.2rem;
+  background: var(--hrms-surface);
+  border: var(--hrms-border);
+  border-radius: var(--hrms-radius-xl);
+}
+
+.hrms-skeleton-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-height: 5.5rem;
+  padding: var(--hrms-space-4);
+  background: var(--hrms-surface);
+  border: var(--hrms-border);
+  border-radius: var(--hrms-radius-xl);
+}
+
+.hrms-skeleton-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.hrms-skeleton-list-item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.hrms-skeleton-list-lines {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.hrms-skeleton-table-row td {
+  padding-top: 0.72rem !important;
+  padding-bottom: 0.72rem !important;
+}
+
+.hrms-skeleton-table-row .hrms-skeleton { width: 72%; }
+.hrms-skeleton-table-row td:nth-child(2n) .hrms-skeleton { width: 58%; }
+.hrms-skeleton-table-row td:last-child .hrms-skeleton { width: 46%; }
+
+/* Spinner: essential-state motion, so it remains visible under reduced motion. */
+.hrms-spinner {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: hrms-spin 0.7s var(--hrms-ease-linear) infinite;
+}
+
+.hrms-spinner-sm { width: 0.8rem; height: 0.8rem; border-width: 2px; }
+.hrms-spinner-lg { width: 1.5rem; height: 1.5rem; border-width: 2.5px; }
+
+@keyframes hrms-spin {
+  to { transform: rotate(360deg); }
+}
+
+body.hrms-app .spinner-border {
+  color: var(--hrms-ink);
+  border-width: 2px;
+}
+
+body.hrms-app .spinner-border.text-primary {
+  /* Bootstrap's text-primary utility is !important by design. */
+  color: var(--hrms-ink) !important;
+}
+
+/* Stabilised button loading. Text remains readable while the request runs. */
+body.hrms-app .btn.is-loading,
+body.hrms-app .btn-primary-hrms.is-loading,
+body.hrms-app .btn-secondary-hrms.is-loading {
+  cursor: progress;
+  pointer-events: none;
+}
+
+body.hrms-app .btn.is-loading .hrms-spinner,
+body.hrms-app .btn-primary-hrms.is-loading .hrms-spinner,
+body.hrms-app .btn-secondary-hrms.is-loading .hrms-spinner {
+  width: 0.85em;
+  height: 0.85em;
+}
+
+/* Section overlay: keeps existing content visible while it refreshes. */
+.hrms-loading-host {
+  position: relative;
+}
+
+.hrms-loading-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  visibility: hidden;
+  opacity: 0;
+  background: rgba(255, 255, 255, 0.58);
+  border-radius: inherit;
+  transition: opacity var(--hrms-motion-fast), visibility 0s linear
+    var(--hrms-duration-fast);
+}
+
+.hrms-loading-host.is-loading > .hrms-loading-overlay {
+  visibility: visible;
+  opacity: 1;
+  transition-delay: 0s;
+}
+
+.hrms-loading-label {
+  font-size: var(--hrms-text-xs);
+  font-weight: var(--hrms-weight-semibold);
+  color: var(--hrms-ink-2);
+}
+
+/* Whole-page overlay, used only when an operation genuinely blocks the page. */
+body.hrms-app .hrms-page-loading {
+  position: fixed;
+  inset: 0;
+  z-index: var(--hrms-z-overlay);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  background: rgba(250, 250, 250, 0.62);
+  animation: hrms-fade-in var(--hrms-motion-fast);
+}
+
+/* Non-blocking request bar for global AJAX/fetch feedback. */
+.hrms-request-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: var(--hrms-z-tooltip);
+  width: 100%;
+  height: 2px;
+  pointer-events: none;
+  opacity: 0;
+  background: var(--hrms-ink);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--hrms-motion-base), opacity var(--hrms-motion-fast);
+}
+
+.hrms-request-progress.is-active { opacity: 1; }
+
+.hrms-visually-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+@keyframes hrms-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

@@ -12,7 +12,7 @@
     <title>Login | SellsHRMS</title>
 
     <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap"
           rel="stylesheet">
 
     <!-- Font Awesome -->
@@ -23,16 +23,19 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
           rel="stylesheet">
 
+    <link rel="stylesheet"
+          href="${pageContext.request.contextPath}/css/design-system/design-tokens.css">
+
     <style>
         :root {
-            --primary: #2563eb;
-            --primary-dark: #1d4ed8;
-            --primary-light: #eff6ff;
-            --navy: #102b50;
-            --text: #172b4d;
-            --muted: #64748b;
-            --border: #e2e8f0;
-            --surface: #ffffff;
+            --primary: var(--hrms-ink);
+            --primary-dark: var(--zinc-800);
+            --primary-light: var(--hrms-line-soft);
+            --navy: var(--hrms-ink);
+            --text: var(--hrms-ink);
+            --muted: var(--hrms-muted);
+            --border: var(--hrms-line);
+            --surface: var(--hrms-surface);
         }
 
         * {
@@ -47,9 +50,9 @@
             margin: 0;
             min-height: 100vh;
             min-height: 100svh;
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            font-family: var(--hrms-font-sans);
             color: var(--text);
-            background: #f8fafc;
+            background: var(--hrms-canvas);
         }
 
         /* =========================================
@@ -62,7 +65,7 @@
             min-height: 100vh;
             min-height: 100svh;
             overflow: hidden;
-            background: #fff;
+            background: var(--surface);
         }
 
         /* =========================================
@@ -80,7 +83,7 @@
             align-items: center;
             padding: clamp(30px, 5vw, 80px);
             overflow: hidden;
-            background: #eaf5ff;
+            background: var(--hrms-surface-soft);
         }
 
         .hero-illustration {
@@ -104,10 +107,10 @@
             z-index: -1;
             background: linear-gradient(
                 90deg,
-                rgba(240, 248, 255, 0.97) 0%,
-                rgba(240, 248, 255, 0.91) 32%,
-                rgba(240, 248, 255, 0.53) 57%,
-                rgba(240, 248, 255, 0.05) 100%
+                rgba(250, 250, 250, 0.97) 0%,
+                rgba(250, 250, 250, 0.91) 32%,
+                rgba(250, 250, 250, 0.53) 57%,
+                rgba(250, 250, 250, 0.05) 100%
             );
         }
 
@@ -142,15 +145,15 @@
             gap: 9px;
             padding: 9px 15px;
             margin-bottom: 23px;
-            border: 1px solid rgba(37, 99, 235, 0.15);
-            border-radius: 50px;
+            border: 1px solid var(--hrms-line);
+            border-radius: var(--hrms-radius-pill);
             background: rgba(255, 255, 255, 0.78);
             color: var(--primary-dark);
-            font-size: 11px;
-            font-weight: 700;
+            font-size: var(--hrms-text-2xs);
+            font-weight: var(--hrms-weight-bold);
             letter-spacing: 0.06em;
             text-transform: uppercase;
-            box-shadow: 0 5px 20px rgba(30, 64, 175, 0.06);
+            box-shadow: var(--hrms-shadow-sm);
         }
 
         .hero-title {
@@ -158,7 +161,7 @@
             margin: 0 0 17px;
             color: var(--navy);
             font-size: clamp(34px, 3.4vw, 53px);
-            font-weight: 800;
+            font-weight: var(--hrms-weight-extrabold);
             line-height: 1.12;
             letter-spacing: -2px;
         }
@@ -166,10 +169,10 @@
         .hero-subtitle {
             max-width: 390px;
             margin: 0;
-            color: #425c7c;
-            font-size: 15px;
+            color: var(--hrms-ink-2);
+            font-size: var(--hrms-text-lg);
             line-height: 1.8;
-            font-weight: 500;
+            font-weight: var(--hrms-weight-medium);
         }
 
         .hero-features {
@@ -188,14 +191,14 @@
             align-items: flex-start;
             gap: 9px;
             padding: 12px;
-            border: 1px solid rgba(255, 255, 255, 0.8);
-            border-radius: 13px;
+            border: 1px solid var(--hrms-line);
+            border-radius: var(--hrms-radius-lg);
             background: rgba(255, 255, 255, 0.69);
             backdrop-filter: blur(10px);
-            color: #24466f;
-            font-size: 10px;
+            color: var(--hrms-ink-2);
+            font-size: var(--hrms-text-2xs);
             line-height: 1.4;
-            font-weight: 650;
+            font-weight: var(--hrms-weight-semibold);
         }
 
         .hero-feature i {
@@ -209,12 +212,12 @@
             gap: 9px;
             margin-top: 28px;
             padding: 11px 17px;
-            border-radius: 50px;
+            border-radius: var(--hrms-radius-pill);
             background: var(--primary);
-            color: #fff;
-            font-size: 11px;
-            font-weight: 650;
-            box-shadow: 0 8px 20px rgba(37, 99, 235, 0.2);
+            color: var(--hrms-inverse);
+            font-size: var(--hrms-text-2xs);
+            font-weight: var(--hrms-weight-semibold);
+            box-shadow: var(--hrms-shadow-md);
         }
 
         /* =========================================
@@ -235,9 +238,9 @@
             padding: 40px;
             position: relative;
             z-index: 2;
-            background: #fff;
-            border-left: 1px solid #edf1f7;
-            box-shadow: -12px 0 40px rgba(15, 23, 42, 0.035);
+            background: var(--surface);
+            border-left: 1px solid var(--hrms-line-soft);
+            box-shadow: var(--hrms-shadow-md);
         }
 
         .login-container-inner {
@@ -286,13 +289,13 @@
             font-size: 29px;
             line-height: 1.3;
             letter-spacing: -1px;
-            font-weight: 750;
+            font-weight: var(--hrms-weight-bold);
         }
 
         .login-header p {
             margin: 0;
-            color: #8491a5;
-            font-size: 13px;
+            color: var(--hrms-muted);
+            font-size: var(--hrms-text-sm);
             line-height: 1.7;
         }
 
@@ -301,20 +304,20 @@
         .form-label {
             display: block;
             margin-bottom: 9px;
-            color: #34445c;
-            font-size: 13px;
-            font-weight: 650;
+            color: var(--hrms-ink-2);
+            font-size: var(--hrms-text-sm);
+            font-weight: var(--hrms-weight-semibold);
         }
 
         .form-control {
             width: 100%;
-            min-height: 49px;
+            min-height: var(--hrms-control-height-lg);
             padding: 12px 15px;
             border: 1px solid var(--border);
-            border-radius: 10px;
-            background: #fbfdff;
+            border-radius: var(--hrms-radius-sm);
+            background: var(--hrms-surface-soft);
             color: var(--text);
-            font-size: 13px;
+            font-size: var(--hrms-text-sm);
             box-shadow: none;
             transition: border-color 0.2s ease,
                         box-shadow 0.2s ease,
@@ -322,13 +325,13 @@
         }
 
         .form-control::placeholder {
-            color: #a2afbf;
+            color: var(--hrms-muted);
         }
 
         .form-control:focus {
-            border-color: #4385f5;
-            background: #fff;
-            box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.10);
+            border-color: var(--hrms-ink);
+            background: var(--surface);
+            box-shadow: var(--hrms-focus-ring);
             outline: none;
         }
 
@@ -348,7 +351,7 @@
             padding: 6px;
             border: none;
             background: transparent;
-            color: #8491a5;
+            color: var(--hrms-faint);
             cursor: pointer;
             font-size: 15px;
         }
@@ -369,8 +372,8 @@
 
         .login-options a {
             color: var(--primary);
-            font-size: 12px;
-            font-weight: 650;
+            font-size: var(--hrms-text-xs);
+            font-weight: var(--hrms-weight-semibold);
             text-decoration: none;
         }
 
@@ -382,7 +385,7 @@
 
         .btn-login {
             width: 100%;
-            min-height: 49px;
+            min-height: var(--hrms-control-height-lg);
             display: flex;
             justify-content: center;
             align-items: center;
@@ -390,21 +393,21 @@
             margin-top: 5px;
             padding: 12px 18px;
             border: 1px solid var(--primary);
-            border-radius: 10px;
-            background: linear-gradient(110deg, #2563eb, #397df4);
-            color: #fff;
-            font-size: 14px;
-            font-weight: 700;
-            box-shadow: 0 7px 16px rgba(37, 99, 235, 0.17);
-            transition: all 0.2s ease;
+            border-radius: var(--hrms-radius-sm);
+            background: var(--hrms-ink);
+            color: var(--hrms-inverse);
+            font-size: var(--hrms-text-md);
+            font-weight: var(--hrms-weight-bold);
+            box-shadow: var(--hrms-shadow-sm);
+            transition: background-color var(--hrms-transition), border-color var(--hrms-transition), box-shadow var(--hrms-transition), transform var(--hrms-transition);
         }
 
         .btn-login:hover:not(:disabled) {
             border-color: var(--primary-dark);
-            background: linear-gradient(110deg, #1d4ed8, #2563eb);
+            background: var(--zinc-800);
             transform: translateY(-1px);
-            box-shadow: 0 9px 22px rgba(37, 99, 235, 0.23);
-            color: #fff;
+            box-shadow: var(--hrms-shadow-md);
+            color: var(--hrms-inverse);
         }
 
         .btn-login:active:not(:disabled) {
@@ -412,7 +415,11 @@
         }
 
         .btn-login:disabled {
-            opacity: 0.7;
+            opacity: 1;
+            color: var(--hrms-ink-2);
+            background: var(--hrms-line-strong);
+            border-color: var(--hrms-line-strong);
+            box-shadow: none;
             cursor: not-allowed;
         }
 
@@ -434,9 +441,9 @@
 
         #otpLoginPanel {
             padding: 22px;
-            border: 1px solid #e5edf8;
-            border-radius: 14px;
-            background: #f8fbff;
+            border: 1px solid var(--hrms-line);
+            border-radius: var(--hrms-radius-xl);
+            background: var(--hrms-surface-soft);
         }
 
         #otpLoginPanel h3 {
@@ -445,15 +452,15 @@
 
         #otpCode {
             text-align: center;
-            font-size: 21px;
-            font-weight: 750;
+            font-size: var(--hrms-text-2xl);
+            font-weight: var(--hrms-weight-bold);
             letter-spacing: 0.35em;
             font-variant-numeric: tabular-nums;
         }
 
         #resendOtpBtn,
         #cancelOtpBtn {
-            font-size: 12px;
+            font-size: var(--hrms-text-xs);
         }
 
         #resendOtpBtn:not(:disabled) {
@@ -465,17 +472,17 @@
         .form-footer {
             margin-top: 28px;
             text-align: center;
-            font-size: 12px;
+            font-size: var(--hrms-text-xs);
         }
 
         .form-footer p {
             margin: 0;
-            color: #8995a6;
+            color: var(--hrms-muted);
         }
 
         .form-footer a {
             color: var(--primary);
-            font-weight: 650;
+            font-weight: var(--hrms-weight-semibold);
             text-decoration: none;
         }
 
@@ -488,15 +495,15 @@
         .alert {
             padding: 12px 14px;
             margin-bottom: 18px;
-            border-radius: 10px;
-            font-size: 12px;
+            border-radius: var(--hrms-radius-md);
+            font-size: var(--hrms-text-xs);
         }
 
         /* Forgot password modal */
 
         #forgotPasswordModal .modal-content {
             border: none;
-            border-radius: 16px !important;
+            border-radius: var(--hrms-radius-xl) !important;
         }
 
         #forgotPasswordModal .btn-dark {
@@ -530,9 +537,9 @@
             .auth-hero::before {
                 background: linear-gradient(
                     90deg,
-                    rgba(240, 248, 255, 0.97),
-                    rgba(240, 248, 255, 0.83) 55%,
-                    rgba(240, 248, 255, 0.24)
+                    rgba(250, 250, 250, 0.97),
+                    rgba(250, 250, 250, 0.83) 55%,
+                    rgba(250, 250, 250, 0.24)
                 );
             }
 
@@ -580,7 +587,7 @@
                 min-height: auto;
                 padding: 45px 25px 55px;
                 border-left: none;
-                border-top: 1px solid #edf1f7;
+                border-top: 1px solid var(--hrms-line-soft);
                 box-shadow: none;
             }
 
@@ -599,7 +606,7 @@
 
         @media (max-width: 575px) {
             body {
-                background: #fff;
+                background: var(--surface);
             }
 
             .auth-wrapper {
@@ -621,9 +628,9 @@
             .auth-hero::before {
                 background: linear-gradient(
                     90deg,
-                    rgba(232, 244, 255, 0.94),
-                    rgba(232, 244, 255, 0.76) 55%,
-                    rgba(232, 244, 255, 0.12)
+                    rgba(250, 250, 250, 0.94),
+                    rgba(250, 250, 250, 0.76) 55%,
+                    rgba(250, 250, 250, 0.12)
                 );
             }
 
@@ -700,11 +707,11 @@
             }
 
             .form-control {
-                min-height: 47px;
+                min-height: var(--hrms-control-height-lg);
             }
 
             .btn-login {
-                min-height: 48px;
+                min-height: var(--hrms-control-height-lg);
             }
 
             .form-footer {
@@ -898,7 +905,7 @@
 
             <!-- Organization Logo -->
 
-            <div class="brand-logo">
+            <!-- <div class="brand-logo">
 
                 <c:choose>
                     <c:when test="${not empty orgLogo}">
@@ -912,7 +919,7 @@
                     </c:otherwise>
                 </c:choose>
 
-            </div>
+            </div> -->
 
 
             <!-- Login Heading -->
@@ -1216,8 +1223,7 @@
                     type="button"
                     class="btn btn-dark px-4 py-2"
                     id="submitForgot"
-                    style="border-radius: 10px; font-weight: 600;"
-                >
+                                        style="border-radius: var(--hrms-radius-sm); font-weight: 600;">
                     Send Reset Link
                 </button>
 

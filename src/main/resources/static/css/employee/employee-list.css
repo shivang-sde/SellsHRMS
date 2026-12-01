@@ -1,46 +1,50 @@
-/* Employee list: grouped, scannable table */
+/* ==========================================================================
+   SELLSHRMS — EMPLOYEE LIST
+   Migrated to the global design system.
+   ========================================================================== */
+
 #employeeTable {
   min-width: 820px;
   margin-bottom: 0;
 }
 
 #employeeTable thead th {
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-size: var(--hrms-text-2xs);
+  font-weight: var(--hrms-weight-bold);
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--text-muted, #6b7280);
+  color: var(--hrms-muted);
   white-space: nowrap;
 }
 
 #employeeTable tbody td {
-  padding-top: 0.85rem;
-  padding-bottom: 0.85rem;
+  padding-top: var(--hrms-space-3);
+  padding-bottom: var(--hrms-space-3);
 }
 
 /* Identity */
 .emp-identity {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--hrms-space-3);
   min-width: 190px;
 }
 
 .emp-avatar {
   position: relative;
   flex: none;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
+  width: 2.375rem;
+  height: 2.375rem;
+  border-radius: var(--hrms-radius-pill);
   overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--surface-blue, #e7f4ff);
-  border: 1px solid var(--border, #dceaf5);
-  color: var(--text-brand, #0b74c4);
-  font-size: 0.78rem;
-  font-weight: 700;
+  background: var(--hrms-line-soft);
+  border: var(--hrms-border);
+  color: var(--hrms-ink-2);
+  font-size: var(--hrms-text-xs);
+  font-weight: var(--hrms-weight-bold);
   letter-spacing: 0.02em;
 }
 
@@ -55,7 +59,7 @@
 .emp-identity-text {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
+  gap: 0.1rem;
   min-width: 0;
 }
 
@@ -65,28 +69,28 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 600;
+  font-weight: var(--hrms-weight-semibold);
   line-height: 1.25;
-  color: var(--text-primary, #0f172a);
+  color: var(--hrms-ink);
   text-decoration: none;
 }
 
 .emp-name:hover {
-  color: var(--text-brand, #0b74c4);
+  color: var(--hrms-ink);
   text-decoration: underline;
 }
 
 .emp-code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.72rem;
-  color: var(--text-muted, #6b7280);
+  font-family: var(--hrms-font-mono);
+  font-size: var(--hrms-text-xs);
+  color: var(--hrms-muted);
 }
 
 /* Stacked / secondary information */
 .emp-stack {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.1rem;
   min-width: 0;
 }
 
@@ -96,25 +100,25 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.84rem;
-  font-weight: 600;
+  font-size: var(--hrms-text-sm);
+  font-weight: var(--hrms-weight-semibold);
   line-height: 1.25;
-  color: var(--text-primary, #0f172a);
+  color: var(--hrms-ink);
 }
 
 .emp-contact,
 .emp-meta {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: var(--hrms-space-1);
   min-width: 0;
-  font-size: 0.78rem;
-  color: var(--text-muted, #6b7280);
+  font-size: var(--hrms-text-xs);
+  color: var(--hrms-muted);
   text-decoration: none;
 }
 
 .emp-contact {
-  color: var(--text-secondary, #475569);
+  color: var(--hrms-ink-2);
 }
 
 .emp-contact i,
@@ -122,7 +126,7 @@
   flex: none;
   width: 12px;
   text-align: center;
-  font-size: 0.7rem;
+  font-size: var(--hrms-text-xs);
   opacity: 0.75;
 }
 
@@ -136,7 +140,7 @@
 
 a.emp-contact:hover,
 a.emp-meta:hover {
-  color: var(--text-brand, #0b74c4);
+  color: var(--hrms-ink);
 }
 
 /* Employment */
@@ -144,26 +148,26 @@ a.emp-meta:hover {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.3rem;
+  gap: var(--hrms-space-1);
 }
 
 .emp-badges {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem;
+  gap: var(--hrms-space-2);
 }
 
 .emp-status {
-  font-weight: 600;
+  font-weight: var(--hrms-weight-semibold);
 }
 
 .emp-status::before {
   content: "";
   display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-right: 0.35rem;
+  width: 0.375rem;
+  height: 0.375rem;
+  margin-right: var(--hrms-space-1);
   border-radius: 50%;
   background: currentColor;
   vertical-align: middle;
@@ -172,13 +176,13 @@ a.emp-meta:hover {
 .emp-type {
   display: inline-flex;
   align-items: center;
-  padding: 0.18rem 0.5rem;
-  border: 1px solid var(--border, #dceaf5);
-  border-radius: 999px;
-  background: var(--surface-subtle, #edf7ff);
-  color: var(--text-secondary, #475569);
-  font-size: 0.7rem;
-  font-weight: 600;
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--hrms-line);
+  border-radius: var(--hrms-radius-pill);
+  background: var(--hrms-line-soft);
+  color: var(--hrms-muted);
+  font-size: var(--hrms-text-xs);
+  font-weight: var(--hrms-weight-semibold);
   white-space: nowrap;
 }
 
@@ -186,43 +190,44 @@ a.emp-meta:hover {
 .emp-actions {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: var(--hrms-space-1);
 }
 
 .emp-action-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 1.875rem;
+  height: 1.875rem;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--hrms-radius-sm);
   background: transparent;
-  color: var(--text-muted, #6b7280);
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  color: var(--hrms-muted);
+  transition: background var(--hrms-transition-fast),
+    border-color var(--hrms-transition-fast), color var(--hrms-transition-fast);
 }
 
 .emp-action-btn:hover {
-  background: var(--surface-hover, #eaf5ff);
-  border-color: var(--border, #dceaf5);
-  color: var(--text-brand, #0b74c4);
+  background: var(--hrms-line-soft);
+  border-color: var(--hrms-line);
+  color: var(--hrms-ink);
 }
 
 .emp-action-btn.is-danger:hover {
-  background: #fef2f2;
-  border-color: #fecaca;
-  color: #dc2626;
+  background: var(--hrms-danger-soft);
+  border-color: var(--hrms-danger-line);
+  color: var(--hrms-danger);
 }
 
 .emp-action-btn.is-success:hover {
-  background: #f0fdf4;
-  border-color: #bbf7d0;
-  color: #16a34a;
+  background: var(--hrms-success-soft);
+  border-color: var(--hrms-success-line);
+  color: var(--hrms-success);
 }
 
 .emp-action-btn:focus-visible {
-  outline: 2px solid var(--border-focus, #0b74c4);
+  outline: 2px solid var(--hrms-ink);
   outline-offset: 2px;
 }
 
@@ -230,20 +235,20 @@ a.emp-meta:hover {
 .emp-empty {
   padding: 2.5rem 1rem;
   text-align: center;
-  color: var(--text-muted, #6b7280);
+  color: var(--hrms-muted);
 }
 
 .emp-empty i {
   display: block;
-  margin-bottom: 0.5rem;
+  margin-bottom: var(--hrms-space-2);
   font-size: 1.5rem;
-  color: var(--text-subtle, #94a3b8);
+  color: var(--hrms-faint);
 }
 
 .emp-empty-sub {
-  margin-top: 0.15rem;
-  font-size: 0.8rem;
-  color: var(--text-subtle, #94a3b8);
+    margin-top: var(--hrms-space-1);
+    font-size: var(--hrms-text-xs);
+    color: var(--hrms-muted);
 }
 
 @media (max-width: 767.98px) {

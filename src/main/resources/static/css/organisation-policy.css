@@ -4,23 +4,26 @@
    ============================================================ */
 
 :root {
-  --policy-slate-50: #f8fafc;
-  --policy-slate-100: #f1f5f9;
-  --policy-slate-200: #e2e8f0;
-  --policy-slate-300: #cbd5e1;
-  --policy-slate-400: #94a3b8;
-  --policy-slate-500: #64748b;
-  --policy-slate-600: #475569;
-  --policy-slate-700: #334155;
-  --policy-slate-800: #1e293b;
-  --policy-slate-900: #0f172a;
+  --policy-slate-50: var(--zinc-50);
+  --policy-slate-100: var(--zinc-100);
+  --policy-slate-200: var(--zinc-200);
+  --policy-slate-300: var(--zinc-300);
+  --policy-slate-400: var(--zinc-400);
+  --policy-slate-500: var(--zinc-500);
+  --policy-slate-600: var(--zinc-600);
+  --policy-slate-700: var(--zinc-700);
+  --policy-slate-800: var(--zinc-800);
+  --policy-slate-900: var(--zinc-900);
 
-  --policy-primary: #2563eb;
-  --policy-primary-soft: #eff6ff;
-  --policy-sky: #0284c7;
-  --policy-sky-soft: #f0f9ff;
-  --policy-success: #059669;
-  --policy-success-soft: #ecfdf5;
+  --policy-primary: var(--hrms-ink);
+  --policy-primary-soft: var(--hrms-line-soft);
+  --policy-sky: var(--hrms-info);
+  --policy-sky-soft: var(--hrms-info-soft);
+  --policy-success: var(--hrms-success);
+  --policy-success-soft: var(--hrms-success-soft);
+
+  --policy-radius-control: var(--hrms-radius-sm);
+  --policy-radius-card: var(--hrms-radius-xl);
 }
 
 .text-slate-700 { color: var(--policy-slate-700) !important; }
@@ -30,59 +33,59 @@
 
 /* ── Main Policy Card ──────────────────────────────────────── */
 .policy-card {
-  border: 1px solid var(--policy-slate-200) !important;
-  background: #ffffff;
+  border: 1px solid var(--hrms-line) !important;
+  background: var(--hrms-surface);
 }
 
 .policy-card .card-header {
-  background: #ffffff;
-  border-bottom: 1px solid var(--policy-slate-100) !important;
+  background: var(--hrms-surface);
+  border-bottom: 1px solid var(--hrms-line-soft) !important;
 }
 
 /* ── Section Blocks ────────────────────────────────────────── */
 .policy-section {
-  background: var(--policy-slate-50);
-  border: 1px solid var(--policy-slate-200);
-  border-radius: 1rem;
+  background: var(--hrms-surface-soft);
+  border: 1px solid var(--hrms-line);
+  border-radius: var(--policy-radius-card);
   padding: 1.5rem;
-  transition: border-color 0.2s ease, background-color 0.2s ease;
+  transition: border-color var(--hrms-transition), background-color var(--hrms-transition);
 }
 
 .policy-section:hover {
-  border-color: var(--policy-slate-300);
+  border-color: var(--hrms-line-strong);
 }
 
 /* ── Form Controls & Input Groups ──────────────────────────── */
 .policy-section .form-control,
 .policy-section .form-select {
-  border-radius: 0.65rem;
-  border: 1px solid var(--policy-slate-200);
-  padding: 0.55rem 0.85rem;
-  font-size: 0.875rem;
-  color: var(--policy-slate-800);
-  background-color: #ffffff;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  border-radius: var(--policy-radius-control);
+  border: 1px solid var(--hrms-line-strong);
+  padding: 0.42rem 0.7rem;
+  font-size: var(--hrms-text-sm);
+  color: var(--hrms-ink);
+  background-color: var(--hrms-surface);
+  transition: border-color var(--hrms-transition), box-shadow var(--hrms-transition);
 }
 
 .policy-section .form-control:focus,
 .policy-section .form-select:focus {
   border-color: var(--policy-primary);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  box-shadow: var(--hrms-focus-ring);
   outline: none;
 }
 
 .policy-section .input-group {
-  border-radius: 0.65rem;
+  border-radius: var(--policy-radius-control);
   overflow: hidden;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  box-shadow: var(--hrms-shadow-xs);
 }
 
 .policy-section .input-group-text {
-  background-color: var(--policy-slate-100);
-  border: 1px solid var(--policy-slate-200);
-  color: var(--policy-slate-600);
-  font-size: 0.8rem;
-  font-weight: 600;
+  background-color: var(--hrms-line-soft);
+  border: 1px solid var(--hrms-line);
+  color: var(--hrms-muted);
+  font-size: var(--hrms-text-xs);
+  font-weight: var(--hrms-weight-semibold);
   padding: 0 0.75rem;
 }
 
@@ -100,9 +103,9 @@
 
 /* ── Week Off Chips ────────────────────────────────────────── */
 .week-off-checkbox + .btn-outline-primary {
-  border-color: var(--policy-slate-300);
-  color: var(--policy-slate-700);
-  background-color: #ffffff;
+  border-color: var(--hrms-line-strong);
+  color: var(--hrms-ink-2);
+  background-color: var(--hrms-surface);
   transition: all 0.18s ease;
 }
 
@@ -113,10 +116,10 @@
 }
 
 .week-off-checkbox:checked + .btn-outline-primary {
-  background-color: var(--policy-slate-900);
-  border-color: var(--policy-slate-900);
-  color: #ffffff;
-  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.15);
+  background-color: var(--hrms-ink);
+  border-color: var(--hrms-ink);
+  color: var(--hrms-inverse);
+  box-shadow: var(--hrms-shadow-sm);
 }
 
 /* ── OTP Switch Accent ─────────────────────────────────────── */
@@ -127,12 +130,12 @@
 
 /* ── Read-Only View Mode (.form-disabled-mode) ─────────────── */
 .form-disabled-mode .policy-section {
-  background-color: #ffffff;
-  border-color: var(--policy-slate-100);
+  background-color: var(--hrms-surface);
+  border-color: var(--hrms-line-soft);
 }
 
 .form-disabled-mode .policy-section:hover {
-  border-color: var(--policy-slate-200);
+  border-color: var(--hrms-line);
 }
 
 .form-disabled-mode .form-control:disabled,
@@ -140,8 +143,8 @@
 .form-disabled-mode textarea:disabled {
   background-color: transparent;
   border-color: transparent;
-  color: var(--policy-slate-900);
-  font-weight: 600;
+  color: var(--hrms-ink);
+  font-weight: var(--hrms-weight-semibold);
   padding-left: 0;
   box-shadow: none;
   opacity: 1;
@@ -161,7 +164,7 @@
 .form-disabled-mode .input-group-text {
   background-color: transparent;
   border-color: transparent;
-  color: var(--policy-slate-500);
+  color: var(--hrms-muted);
   padding-left: 0.25rem;
 }
 
@@ -172,16 +175,16 @@
 
 .form-disabled-mode .week-off-checkbox:checked + .btn-outline-primary {
   background-color: var(--policy-primary-soft);
-  border-color: #bfdbfe;
+  border-color: var(--hrms-info-line);
   color: var(--policy-primary);
   box-shadow: none;
   cursor: default;
 }
 
 /* ── Responsive ────────────────────────────────────────────── */
-@media (max-width: 767.98px) {
+@media (max-width: 768px) {
   .policy-section {
     padding: 1.15rem;
-    border-radius: 0.85rem;
+    border-radius: var(--hrms-radius-md);
   }
 }

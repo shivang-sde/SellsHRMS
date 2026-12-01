@@ -11,10 +11,15 @@ const apiClient = {
       headers: { "Content-Type": "application/json", ...options.headers },
       ...options,
     };
-    const response = await fetch(this.baseURL + endpoint, config);
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || "Request failed");
-    return data.data;
+    if (window.hrmsUI) window.hrmsUI.beginRequest();
+    try {
+      const response = await fetch(this.baseURL + endpoint, config);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Request failed");
+      return data.data;
+    } finally {
+      if (window.hrmsUI) window.hrmsUI.endRequest();
+    }
   },
   get(endpoint) {
     return this.request(endpoint, { method: "GET" });
@@ -36,6 +41,7 @@ const apiClient = {
   },
   // File upload with FormData
   async upload(endpoint, formData) {
+    if (window.hrmsUI) window.hrmsUI.beginRequest();
     try {
       const response = await fetch(this.baseURL + endpoint, {
         method: "POST",
@@ -51,6 +57,8 @@ const apiClient = {
       console.error("Upload Error:", error);
       showToast("error", error.message || "Upload failed");
       throw error;
+    } finally {
+      if (window.hrmsUI) window.hrmsUI.endRequest();
     }
   },
 };

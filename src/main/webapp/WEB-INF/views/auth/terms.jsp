@@ -6,25 +6,26 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Terms and Conditions | Sellspark HRMS</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/plugins/bootstrap/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="/css/design-system/design-tokens.css" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
     <style>
         body {
-            font-family: 'Inter', sans-serif;
-            background-color: #f8f9fa;
-            color: #333;
+            font-family: var(--hrms-font-sans);
+            background-color: var(--hrms-canvas);
+            color: var(--hrms-ink-2);
             line-height: 1.6;
         }
         .terms-header {
-            background-color: #2c3e50;
-            color: white;
+            background-color: var(--hrms-ink);
+            color: var(--hrms-inverse);
             padding: 40px 0;
             text-align: center;
             margin-bottom: 40px;
         }
         .terms-header h1 {
-            font-weight: 700;
+            font-weight: var(--hrms-weight-bold);
             margin-bottom: 10px;
         }
         .terms-header p {
@@ -34,60 +35,60 @@
         .terms-container {
             max-width: 900px;
             margin: 0 auto 50px auto;
-            background: white;
-            border-radius: 10px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            background: var(--hrms-surface);
+            border-radius: var(--hrms-radius-xl);
+            box-shadow: var(--hrms-shadow-sm);
             padding: 40px;
         }
         .terms-section {
             margin-bottom: 30px;
         }
         .terms-section h2 {
-            font-size: 1.4rem;
-            color: #1a252f;
-            border-bottom: 2px solid #ecf0f1;
+            font-size: var(--hrms-text-3xl);
+            color: var(--hrms-ink);
+            border-bottom: 2px solid var(--hrms-line-soft);
             padding-bottom: 10px;
             margin-bottom: 20px;
-            font-weight: 600;
+            font-weight: var(--hrms-weight-semibold);
             display: flex;
             align-items: center;
         }
         .terms-section h2 i {
             margin-right: 10px;
-            color: #3498db;
+            color: var(--hrms-muted);
         }
         .terms-section p {
             margin-bottom: 15px;
-            color: #555;
+            color: var(--hrms-ink-2);
         }
         .terms-section ul {
             margin-bottom: 15px;
-            color: #555;
+            color: var(--hrms-ink-2);
         }
         .terms-section ul li {
             margin-bottom: 8px;
         }
         .highlight-box {
-            background-color: #f1f8ff;
-            border-left: 4px solid #3498db;
+            background-color: var(--hrms-line-soft);
+            border-left: 4px solid var(--hrms-ink);
             padding: 15px;
-            border-radius: 4px;
+            border-radius: var(--hrms-radius-sm);
             margin-bottom: 20px;
         }
         .btn-back {
             display: inline-flex;
             align-items: center;
             padding: 10px 20px;
-            background-color: #ecf0f1;
-            color: #2c3e50;
+            background-color: var(--hrms-line-soft);
+            color: var(--hrms-ink);
             text-decoration: none;
-            border-radius: 5px;
-            font-weight: 500;
-            transition: all 0.3s;
+            border-radius: var(--hrms-radius-sm);
+            font-weight: var(--hrms-weight-medium);
+            transition: background-color var(--hrms-transition);
         }
         .btn-back:hover {
-            background-color: #bdc3c7;
-            color: #2c3e50;
+            background-color: var(--hrms-line);
+            color: var(--hrms-ink);
         }
         .btn-back i {
             margin-right: 8px;

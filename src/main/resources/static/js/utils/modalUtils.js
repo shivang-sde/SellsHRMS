@@ -136,9 +136,27 @@ function showToast(message, type = 'info', duration = 3000) {
     }, duration);
 }
 
-// Loading Spinner
+// Loading Spinner — delegates to the shared UI feedback helper when present.
+const loadingTargets = [];
 const loadingUtils = {
     show(target = 'body') {
+        if (window.hrmsUI) {
+            const openModal = document.querySelector('.modal.show .modal-content');
+            const usePage = target === 'body' && !openModal;
+            const key = usePage ? '__page__' : (openModal && target === 'body' ? openModal : target);
+
+            if (usePage) {
+                window.hrmsUI.setPageLoading(true, { label: 'Loading' });
+            } else {
+                window.hrmsUI.setSectionLoading(key, true, { label: 'Loading' });
+            }
+            loadingTargets.push(key);
+            return;
+        }
+
+        // Fallback for standalone pages that do not load the design system.
+        const host = document.querySelector(target);
+        if (!host) return;
         const spinner = document.createElement('div');
         spinner.className = 'loading-overlay';
         spinner.innerHTML = `
@@ -147,10 +165,21 @@ const loadingUtils = {
             </div>
         `;
         spinner.id = 'globalLoadingSpinner';
-        document.querySelector(target).appendChild(spinner);
+        host.appendChild(spinner);
     },
 
     hide() {
+        if (window.hrmsUI) {
+            const key = loadingTargets.pop();
+            if (!key) return;
+            if (key === '__page__') {
+                window.hrmsUI.setPageLoading(false);
+            } else {
+                window.hrmsUI.setSectionLoading(key, false);
+            }
+            return;
+        }
+
         const spinner = document.getElementById('globalLoadingSpinner');
         if (spinner) spinner.remove();
     }

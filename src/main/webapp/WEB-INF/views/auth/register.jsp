@@ -7,18 +7,26 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>Register Super Admin | SellsHRMS</title>
         <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+        <link rel="stylesheet" href="${pageContext.request.contextPath}/css/design-system/design-tokens.css">
         <style>
             body {
-                background-color: #f8f9fa;
+                background-color: var(--hrms-canvas);
+                color: var(--hrms-ink);
+                font-family: var(--hrms-font-sans);
             }
 
             .register-container {
                 max-width: 500px;
                 margin-top: 10vh;
                 padding: 30px;
-                box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
-                border-radius: 0.5rem;
-                background-color: white;
+                box-shadow: var(--hrms-shadow-md);
+                border-radius: var(--hrms-radius-xl);
+                background-color: var(--hrms-surface);
+            }
+
+            .register-container .btn-success {
+                background-color: var(--hrms-success);
+                border-color: var(--hrms-success);
             }
         </style>
     </head>

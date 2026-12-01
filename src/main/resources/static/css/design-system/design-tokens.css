@@ -1,0 +1,409 @@
+/* ==========================================================================
+   SELLSHRMS DESIGN TOKENS
+   Single source of truth for the application visual language.
+   Reference: HR Command Centre (zinc/slate neutrals, restrained semantics).
+   Loaded before every other stylesheet.
+   ========================================================================== */
+
+:root {
+  /* ------------------------------------------------------------------
+     Neutral palette (zinc / slate)
+     ------------------------------------------------------------------ */
+  --hrms-ink: #18181b;
+  --hrms-ink-2: #3f3f46;
+  --hrms-muted: #71717a;
+  --hrms-muted-strong: #52525b;
+  --hrms-faint: #a1a1aa;
+  --hrms-line: #e4e4e7;
+  --hrms-line-soft: #f4f4f5;
+  --hrms-line-strong: #d4d4d8;
+  --hrms-surface: #ffffff;
+  --hrms-surface-soft: #fafafa;
+  --hrms-surface-sunken: #f4f4f5;
+  --hrms-canvas: #fafafa;
+  --hrms-inverse: #ffffff;
+  --hrms-inverse-soft: #e4e4e7;
+
+  /* ------------------------------------------------------------------
+     Semantic colours (restrained)
+     ------------------------------------------------------------------ */
+  --hrms-success: #15803d;
+  --hrms-success-soft: #f0fdf4;
+  --hrms-success-line: #bbf7d0;
+  --hrms-success-ink: #166534;
+
+  --hrms-warning: #b45309;
+  --hrms-warning-soft: #fffbeb;
+  --hrms-warning-line: #fde68a;
+  --hrms-warning-ink: #92400e;
+
+  --hrms-info: #1d4ed8;
+  --hrms-info-soft: #eff6ff;
+  --hrms-info-line: #bfdbfe;
+  --hrms-info-ink: #1e40af;
+
+  --hrms-danger: #b91c1c;
+  --hrms-danger-soft: #fef2f2;
+  --hrms-danger-line: #fecaca;
+  --hrms-danger-ink: #991b1b;
+
+  /* ------------------------------------------------------------------
+     Typography
+     ------------------------------------------------------------------ */
+  --hrms-font-sans: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    Roboto, sans-serif;
+  --hrms-font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas,
+    monospace;
+
+  --hrms-text-2xs: 0.6875rem; /* 11px — eyebrows, metadata */
+  --hrms-text-xs: 0.75rem;    /* 12px — labels, table meta */
+  --hrms-text-sm: 0.8125rem;  /* 13px — body / controls */
+  --hrms-text-md: 0.875rem;   /* 14px — body */
+  --hrms-text-lg: 0.9375rem;  /* 15px — section titles */
+  --hrms-text-xl: 1.0625rem;  /* 17px — card titles */
+  --hrms-text-2xl: 1.25rem;   /* 20px — page titles */
+  --hrms-text-3xl: 1.5rem;    /* 24px */
+  --hrms-text-4xl: 1.75rem;   /* 28px */
+
+  --hrms-weight-regular: 400;
+  --hrms-weight-medium: 500;
+  --hrms-weight-semibold: 600;
+  --hrms-weight-bold: 700;
+  --hrms-weight-extrabold: 800;
+
+  --hrms-leading-tight: 1.2;
+  --hrms-leading-snug: 1.35;
+  --hrms-leading-normal: 1.5;
+  --hrms-tracking-tight: -0.02em;
+  --hrms-tracking-label: 0.07em;
+
+  /* ------------------------------------------------------------------
+     Spacing scale (4px base)
+     ------------------------------------------------------------------ */
+  --hrms-space-0: 0;
+  --hrms-space-1: 0.25rem;  /* 4px */
+  --hrms-space-2: 0.5rem;   /* 8px */
+  --hrms-space-3: 0.75rem;  /* 12px */
+  --hrms-space-4: 1rem;     /* 16px */
+  --hrms-space-5: 1.25rem;  /* 20px */
+  --hrms-space-6: 1.5rem;   /* 24px */
+  --hrms-space-8: 2rem;     /* 32px */
+  --hrms-space-10: 2.5rem;  /* 40px */
+  --hrms-space-12: 3rem;    /* 48px */
+
+  /* ------------------------------------------------------------------
+     Radii
+     ------------------------------------------------------------------ */
+  --hrms-radius-xs: 0.25rem;
+  --hrms-radius-sm: 0.375rem;  /* 6px — controls */
+  --hrms-radius-md: 0.5rem;    /* 8px */
+  --hrms-radius-lg: 0.625rem;  /* 10px — menus, inner panels */
+  --hrms-radius-xl: 0.875rem;  /* 14px — cards */
+  --hrms-radius-pill: 9999px;
+
+  /* ------------------------------------------------------------------
+     Borders / shadows
+     ------------------------------------------------------------------ */
+  --hrms-border: 1px solid var(--hrms-line);
+  --hrms-border-strong: 1px solid var(--hrms-line-strong);
+
+  --hrms-shadow-xs: 0 1px 2px rgba(9, 9, 11, 0.04);
+  --hrms-shadow-sm: 0 1px 3px rgba(9, 9, 11, 0.06);
+  --hrms-shadow-md: 0 6px 18px rgba(9, 9, 11, 0.07);
+  --hrms-shadow-lg: 0 12px 32px rgba(9, 9, 11, 0.1);
+  --hrms-shadow-xl: 0 24px 48px rgba(9, 9, 11, 0.14);
+  --hrms-focus-ring: 0 0 0 2px var(--hrms-surface), 0 0 0 4px var(--hrms-ink);
+  --hrms-focus-ring-danger: 0 0 0 2px var(--hrms-surface), 0 0 0 4px var(--hrms-danger);
+
+  /* ------------------------------------------------------------------
+     Controls / layout
+     ------------------------------------------------------------------ */
+  --hrms-control-height: 2.25rem;      /* 36px */
+  --hrms-control-height-sm: 1.875rem;  /* 30px */
+  --hrms-control-height-lg: 2.625rem;  /* 42px */
+  --hrms-header-height: 3.75rem;       /* 60px */
+  --hrms-sidebar-width: 14.5rem;       /* 232px */
+  --hrms-sidebar-collapsed: 4.25rem;   /* 68px */
+  --hrms-content-max: 1440px;
+  --hrms-content-padding: 1.5rem;
+  --hrms-content-padding-sm: 1rem;
+
+  /* ------------------------------------------------------------------
+     Motion
+     Restrained, functional motion. Durations stay short so the UI feels
+     responsive; easing is predictable rather than playful.
+     ------------------------------------------------------------------ */
+  --hrms-duration-instant: 80ms;
+  --hrms-duration-fast: 120ms;
+  --hrms-duration-base: 180ms;
+  --hrms-duration-slow: 240ms;
+  --hrms-duration-slower: 320ms;
+
+  --hrms-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --hrms-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --hrms-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --hrms-ease-linear: linear;
+
+  --hrms-motion-fast: var(--hrms-duration-fast) var(--hrms-ease-standard);
+  --hrms-motion-base: var(--hrms-duration-base) var(--hrms-ease-standard);
+  --hrms-motion-slow: var(--hrms-duration-slow) var(--hrms-ease-standard);
+  --hrms-motion-entrance: var(--hrms-duration-base) var(--hrms-ease-out);
+
+  --hrms-hover-lift: -1px;
+  --hrms-hover-shadow: var(--hrms-shadow-md);
+  --hrms-loading-reveal-delay: 160ms;
+  --hrms-skeleton-duration: 1.4s;
+
+  /* Legacy motion aliases consumed by existing page stylesheets. */
+  --hrms-transition-fast: var(--hrms-motion-fast);
+  --hrms-transition: var(--hrms-motion-base);
+  --hrms-transition-slow: var(--hrms-motion-slow);
+
+  /* ------------------------------------------------------------------
+     Z-index layers (documented, aligned with existing shell)
+     ------------------------------------------------------------------ */
+  --hrms-z-dropdown: 1000;
+  --hrms-z-sticky: 1020;
+  --hrms-z-header: 1040;
+  --hrms-z-overlay: 1045;
+  --hrms-z-sidebar: 1050;
+  --hrms-z-modal: 1070;
+  --hrms-z-popover: 1080;
+  --hrms-z-tooltip: 1090;
+  --hrms-z-toast: 1100;
+
+  /* ------------------------------------------------------------------
+     Breakpoints (documentation — use the same values in media queries)
+     1200px large desktop / 992px laptop / 768px tablet / 576px mobile
+     ------------------------------------------------------------------ */
+
+  /* ------------------------------------------------------------------
+     Legacy aliases
+     Existing pages consume these names. They resolve to the design
+     tokens so older stylesheets inherit the global visual language.
+     ------------------------------------------------------------------ */
+  --brand-blue: var(--hrms-ink);
+  --brand-blue-light: var(--hrms-ink-2);
+  --brand-blue-dark: #27272a;
+  --brand-cyan: var(--hrms-muted);
+  --brand-cyan-light: var(--hrms-faint);
+  --brand-cyan-dark: var(--hrms-ink-2);
+  --brand-turquoise: var(--hrms-muted);
+  --brand-turquoise-light: var(--hrms-faint);
+  --brand-turquoise-dark: var(--hrms-ink-2);
+  --brand-navy: var(--hrms-ink);
+  --brand-navy-light: var(--hrms-ink-2);
+  --brand-navy-dark: #09090b;
+
+  --primary: var(--hrms-ink);
+  --primary-hover: #27272a;
+  --primary-active: #09090b;
+  --primary-foreground: var(--hrms-inverse);
+  --secondary: var(--hrms-ink-2);
+  --secondary-hover: var(--hrms-ink);
+  --secondary-foreground: var(--hrms-inverse);
+  --accent-brand: var(--hrms-ink-2);
+  --accent-brand-hover: var(--hrms-ink);
+
+  --background: var(--hrms-canvas);
+  --foreground: var(--hrms-ink);
+  --card: var(--hrms-surface);
+  --card-foreground: var(--hrms-ink);
+  --popover: var(--hrms-surface);
+  --popover-foreground: var(--hrms-ink);
+  --muted: var(--hrms-line-soft);
+  --muted-foreground: var(--hrms-muted);
+  --accent: var(--hrms-line-soft);
+  --accent-foreground: var(--hrms-ink);
+  --border: var(--hrms-line);
+  --input: var(--hrms-line-strong);
+  --ring: var(--hrms-ink);
+
+  --surface: var(--hrms-surface);
+  --surface-muted: var(--hrms-canvas);
+  --surface-subtle: var(--hrms-line-soft);
+  --surface-blue: var(--hrms-line-soft);
+  --surface-cyan: var(--hrms-line-soft);
+  --surface-teal: var(--hrms-line-soft);
+  --surface-hover: var(--hrms-line-soft);
+  --surface-active: var(--hrms-line);
+  --surface-dark: var(--hrms-ink);
+  --surface-dark-hover: #27272a;
+  --surface-elevated: var(--hrms-surface);
+
+  --text-primary: var(--hrms-ink);
+  --text-secondary: var(--hrms-ink-2);
+  --text-muted: var(--hrms-muted);
+  --text-subtle: var(--hrms-faint);
+  --text-inverse: var(--hrms-inverse);
+  --text-brand: var(--hrms-ink);
+  --text-brand-dark: var(--hrms-ink);
+
+  /* Neutral scales used by legacy page stylesheets */
+  --zinc-50: #fafafa;
+  --zinc-100: #f4f4f5;
+  --zinc-200: #e4e4e7;
+  --zinc-300: #d4d4d8;
+  --zinc-400: #a1a1aa;
+  --zinc-500: #71717a;
+  --zinc-600: #52525b;
+  --zinc-700: #3f3f46;
+  --zinc-800: #27272a;
+  --zinc-900: #18181b;
+  --zinc-950: #09090b;
+
+  --slate-50: var(--zinc-50);
+  --slate-100: var(--zinc-100);
+  --slate-200: var(--zinc-200);
+  --slate-300: var(--zinc-300);
+  --slate-400: var(--zinc-400);
+  --slate-500: var(--zinc-500);
+  --slate-600: var(--zinc-600);
+  --slate-700: var(--zinc-700);
+  --slate-800: var(--zinc-800);
+  --slate-900: var(--zinc-900);
+
+  --blue-50: #eff6ff;
+  --blue-100: #dbeafe;
+  --blue-200: #bfdbfe;
+  --blue-500: #3b82f6;
+  --blue-700: #1d4ed8;
+  --blue-800: #1e40af;
+
+  --cyan-50: var(--zinc-100);
+  --cyan-700: var(--zinc-700);
+  --teal-50: var(--zinc-100);
+  --teal-200: var(--zinc-200);
+  --teal-700: var(--zinc-700);
+  --navy-700: var(--zinc-700);
+  --navy-800: var(--zinc-800);
+  --navy-900: var(--zinc-900);
+
+  --success: var(--hrms-success);
+  --success-hover: #166534;
+  --success-background: var(--hrms-success-soft);
+  --success-border: var(--hrms-success-line);
+  --success-foreground: var(--hrms-success-ink);
+  --warning: var(--hrms-warning);
+  --warning-hover: #92400e;
+  --warning-background: var(--hrms-warning-soft);
+  --warning-border: var(--hrms-warning-line);
+  --warning-foreground: var(--hrms-warning-ink);
+  --danger: var(--hrms-danger);
+  --danger-hover: #991b1b;
+  --danger-background: var(--hrms-danger-soft);
+  --danger-border: var(--hrms-danger-line);
+  --danger-foreground: var(--hrms-danger-ink);
+  --info: var(--hrms-info);
+  --info-hover: #1e40af;
+  --info-background: var(--hrms-info-soft);
+  --info-border: var(--hrms-info-line);
+  --info-foreground: var(--hrms-info-ink);
+
+  --border-subtle: var(--hrms-line-soft);
+  --border-default: var(--hrms-line);
+  --border-strong: var(--hrms-line-strong);
+  --border-brand: var(--hrms-ink);
+  --border-focus: var(--hrms-ink);
+
+  --shadow-xs: var(--hrms-shadow-xs);
+  --shadow-sm: var(--hrms-shadow-sm);
+  --shadow-md: var(--hrms-shadow-md);
+  --shadow-lg: var(--hrms-shadow-lg);
+  --shadow-xl: var(--hrms-shadow-xl);
+  --shadow-brand: var(--hrms-shadow-md);
+  --shadow-focus: var(--hrms-focus-ring);
+
+  --radius-none: 0;
+  --radius-sm: var(--hrms-radius-sm);
+  --radius-md: var(--hrms-radius-md);
+  --radius: var(--hrms-radius-lg);
+  --radius-lg: var(--hrms-radius-xl);
+  --radius-xl: 1.25rem;
+  --radius-2xl: 1.5rem;
+  --radius-full: var(--hrms-radius-pill);
+  --border-radius-control: var(--hrms-radius-sm);
+  --border-radius-card: var(--hrms-radius-xl);
+  --border-radius-dialog: var(--hrms-radius-xl);
+
+  --spacing-1: var(--hrms-space-1);
+  --spacing-2: var(--hrms-space-2);
+  --spacing-3: var(--hrms-space-3);
+  --spacing-4: var(--hrms-space-4);
+  --spacing-5: var(--hrms-space-5);
+  --spacing-6: var(--hrms-space-6);
+  --spacing-8: var(--hrms-space-8);
+  --spacing-10: var(--hrms-space-10);
+  --spacing-12: var(--hrms-space-12);
+
+  --font-family: var(--hrms-font-sans);
+  --font-size-xs: var(--hrms-text-xs);
+  --font-size-sm: var(--hrms-text-sm);
+  --font-size-base: var(--hrms-text-md);
+  --font-size-md: var(--hrms-text-sm);
+  --font-size-lg: var(--hrms-text-lg);
+  --font-size-xl: var(--hrms-text-xl);
+  --font-size-2xl: var(--hrms-text-2xl);
+  --font-size-3xl: var(--hrms-text-3xl);
+  --font-size-page-title: var(--hrms-text-4xl);
+  --font-weight-normal: var(--hrms-weight-regular);
+  --font-weight-medium: var(--hrms-weight-medium);
+  --font-weight-semibold: var(--hrms-weight-semibold);
+  --font-weight-bold: var(--hrms-weight-bold);
+  --line-height-tight: var(--hrms-leading-tight);
+  --line-height-normal: var(--hrms-leading-normal);
+  --line-height-relaxed: 1.625;
+  --letter-spacing-label: var(--hrms-tracking-label);
+
+  --gradient-brand: linear-gradient(135deg, #3f3f46 0%, #18181b 100%);
+  --gradient-blue: linear-gradient(135deg, #3f3f46 0%, #18181b 100%);
+  --gradient-cyan: linear-gradient(135deg, #52525b 0%, #27272a 100%);
+  --gradient-navy: linear-gradient(135deg, #27272a 0%, #18181b 100%);
+  --gradient-soft: linear-gradient(135deg, #fafafa 0%, #f4f4f5 100%);
+  --gradient-sidebar: linear-gradient(180deg, #18181b 0%, #09090b 100%);
+
+  --overlay: rgba(9, 9, 11, 0.5);
+
+  --header-height: var(--hrms-header-height);
+  --sidebar-width: var(--hrms-sidebar-width);
+  --sidebar-collapsed-width: var(--hrms-sidebar-collapsed);
+  --content-padding: var(--hrms-content-padding);
+  --content-padding-mobile: var(--hrms-content-padding-sm);
+
+  --transition-fast: var(--hrms-transition-fast);
+  --transition-normal: var(--hrms-transition);
+  --transition-slow: var(--hrms-transition-slow);
+  --transition-timing: var(--hrms-transition);
+
+  --z-base: 1;
+  --z-dropdown: var(--hrms-z-dropdown);
+  --z-sticky: var(--hrms-z-sticky);
+  --z-fixed: 1030;
+  --z-header: var(--hrms-z-header);
+  --z-overlay: var(--hrms-z-overlay);
+  --z-sidebar: var(--hrms-z-sidebar);
+  --z-modal: var(--hrms-z-modal);
+  --z-popover: var(--hrms-z-popover);
+  --z-tooltip: var(--hrms-z-tooltip);
+  --z-toast: var(--hrms-z-toast);
+
+  /* ------------------------------------------------------------------
+     Bootstrap bridge (5.3.x)
+     ------------------------------------------------------------------ */
+  --bs-body-font-family: var(--hrms-font-sans);
+  --bs-body-font-size: var(--hrms-text-md);
+  --bs-body-color: var(--hrms-ink);
+  --bs-body-bg: var(--hrms-canvas);
+  --bs-border-color: var(--hrms-line);
+  --bs-border-radius: var(--hrms-radius-sm);
+  --bs-border-radius-sm: var(--hrms-radius-xs);
+  --bs-border-radius-lg: var(--hrms-radius-md);
+  --bs-primary: #18181b;
+  --bs-primary-rgb: 24, 24, 27;
+  --bs-link-color: var(--hrms-ink);
+  --bs-link-color-rgb: 24, 24, 27;
+  --bs-link-hover-color: #09090b;
+  --bs-link-hover-color-rgb: 9, 9, 11;
+  --bs-secondary-color: var(--hrms-muted);
+  --bs-emphasis-color: var(--hrms-ink);
+}

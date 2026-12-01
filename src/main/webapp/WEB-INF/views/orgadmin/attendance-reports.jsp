@@ -62,7 +62,7 @@
                 </div>
             </div>
             <div class="col-md-3">
-                <div class="card bg-warning text-white">
+                <div class="card bg-warning text-dark">
                     <div class="card-body">
                         <h6>Total Leaves</h6>
                         <h3 id="statLeaves">0</h3>
@@ -70,7 +70,7 @@
                 </div>
             </div>
             <div class="col-md-3">
-                <div class="card bg-info text-white">
+                <div class="card bg-info text-dark">
                     <div class="card-body">
                         <h6>Total Work Hours</h6>
                         <h3 id="statHours">0h</h3>
