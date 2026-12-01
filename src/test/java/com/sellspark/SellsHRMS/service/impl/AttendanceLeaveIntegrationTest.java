@@ -8,9 +8,19 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.when;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,6 +62,7 @@ import com.sellspark.SellsHRMS.repository.OrganisationRepository;
 import com.sellspark.SellsHRMS.repository.UserRepository;
 import com.sellspark.SellsHRMS.service.AttendanceLeaveSettlementService;
 import com.sellspark.SellsHRMS.service.LeaveService;
+import com.sellspark.SellsHRMS.service.leave.LeaveBalanceGuard;
 import com.sellspark.SellsHRMS.util.EmployeeHierarchyUtil;
 import com.sellspark.SellsHRMS.util.LeaveBalanceCalculator;
 
@@ -76,6 +87,7 @@ import com.sellspark.SellsHRMS.util.LeaveBalanceCalculator;
         LeaveServiceImpl.class,
         AttendanceLeaveSettlementServiceImpl.class,
         AttendanceLeaveSyncServiceImpl.class,
+        LeaveBalanceGuard.class,
         LeaveBalanceCalculator.class,
         // Required by the SmtpPasswordConverter JPA @Converter discovered during
         // entity scanning; the DataJpaTest slice does not pick up @Components.
@@ -112,6 +124,8 @@ class AttendanceLeaveIntegrationTest {
     private NotificationEventPublisher notificationEventPublisher;
     @MockBean
     private EmployeeHierarchyUtil employeeHierarchyUtil;
+    @MockBean
+    private Clock clock;
 
     private Organisation org;
     private Employee employee;
@@ -120,9 +134,14 @@ class AttendanceLeaveIntegrationTest {
     private LeaveType earned;
     private AttendanceSummary summary;
     private String leaveYear;
+    private AtomicReference<Instant> testInstant;
 
     @BeforeEach
     void setUp() {
+        testInstant = new AtomicReference<>(Instant.parse("2026-11-27T12:00:00Z"));
+        when(clock.instant()).thenAnswer(invocation -> testInstant.get());
+        when(clock.getZone()).thenReturn(ZoneOffset.UTC);
+
         String testId = java.util.UUID.randomUUID().toString();
         org = organisationRepository.saveAndFlush(Organisation.builder()
                 .name("Attendance Leave Test Org " + testId)
@@ -132,6 +151,7 @@ class AttendanceLeaveIntegrationTest {
 
         organisationPolicyRepository.saveAndFlush(OrganisationPolicy.builder()
                 .organisation(org)
+                .leaveYearStartMonth(4)
                 .build());
 
         employee = employeeRepository.saveAndFlush(Employee.builder()
@@ -298,7 +318,7 @@ class AttendanceLeaveIntegrationTest {
 
     @Test
     void editingPendingLeaveDatesCancelsOldAndCreatesNewPendingWithoutBalanceChange() {
-        LocalDate oldDate = LocalDate.now().plusDays(10);
+        LocalDate oldDate = LocalDate.now(clock).plusDays(10);
         Leave oldLeave = pendingLeave(casual, oldDate);
         LeaveRequestDTO edit = LeaveRequestDTO.builder()
                 .startDate(oldDate.plusDays(2))
@@ -317,6 +337,94 @@ class AttendanceLeaveIntegrationTest {
         assertEquals(Leave.LeaveStatus.PENDING, replacement.getLeaveStatus());
         assertEquals(oldDate.plusDays(2), replacement.getStartDate());
         assertBalance(casual, 0.0, 12.0);
+    }
+
+    @Test
+    void editingBackdatedLeavePreservesItsLeaveYearAndApprovalUsesThatBalance() {
+        String oldLeaveYear = "LY2025-26";
+        LocalDate backdatedDate = LocalDate.of(2026, 3, 31);
+        balanceRepository.saveAndFlush(balance(employee, casual, oldLeaveYear));
+        OrganisationAdmin orgAdmin = organisationAdminRepository.saveAndFlush(OrganisationAdmin.builder()
+                .organisation(org)
+                .email("admin.leave.test." + employee.getId() + "@example.test")
+                .fullName("Leave Test Admin")
+                .build());
+        org.setOrgAdmin(orgAdmin);
+
+        testInstant.set(Instant.parse("2026-03-31T12:00:00Z"));
+        LeaveRequestDTO application = leaveRequest(casual, backdatedDate);
+        var applied = leaveService.applyLeave(org.getId(), employee.getId(), application);
+        Leave original = leaveRepository.findById(applied.getId()).orElseThrow();
+        assertEquals(oldLeaveYear, original.getLeaveYear());
+
+        testInstant.set(Instant.parse("2026-04-15T12:00:00Z"));
+        var updated = leaveService.updateLeave(
+                original.getId(), leaveRequest(casual, backdatedDate), employee.getId(), org.getId());
+        Leave replacement = leaveRepository.findById(updated.getId()).orElseThrow();
+
+        assertEquals(oldLeaveYear, replacement.getLeaveYear());
+        assertEquals(Leave.LeaveStatus.CANCELED,
+                leaveRepository.findById(original.getId()).orElseThrow().getLeaveStatus());
+        leaveService.approveLeaveAndReturn(replacement.getId(), approver.getId(), "approved", org.getId());
+        assertBalance(casual, oldLeaveYear, 1.0, 11.0);
+        assertBalance(casual, leaveYear, 0.0, 12.0);
+    }
+
+    @Test
+    void concurrentUpdatesOfSamePendingLeaveCreateOnlyOneReplacement() throws Exception {
+        LocalDate oldDate = LocalDate.now(clock).plusDays(10);
+        Leave oldLeave = pendingLeave(casual, oldDate);
+        LeaveRequestDTO edit = leaveRequest(casual, oldDate.plusDays(2));
+        Long leaveId = oldLeave.getId();
+
+        TestTransaction.flagForCommit();
+        TestTransaction.end();
+
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<String> first = executor.submit(() -> updateAfterStart(ready, start, leaveId, edit));
+            Future<String> second = executor.submit(() -> updateAfterStart(ready, start, leaveId, edit));
+            assertTrue(ready.await(5, TimeUnit.SECONDS), "Both edits should be ready before starting");
+            start.countDown();
+
+            List<String> outcomes = List.of(
+                    first.get(10, TimeUnit.SECONDS),
+                    second.get(10, TimeUnit.SECONDS));
+            assertEquals(1L, outcomes.stream().filter("UPDATED"::equals).count());
+            assertEquals(1L, outcomes.stream()
+                    .filter("This leave was modified concurrently. Please refresh and try again."::equals)
+                    .count());
+        } finally {
+            start.countDown();
+            executor.shutdownNow();
+        }
+
+        assertEquals(1, leavesInStatus(Leave.LeaveStatus.PENDING).size());
+        assertEquals(1, leavesInStatus(Leave.LeaveStatus.CANCELED).size());
+        assertBalance(casual, 0.0, 12.0);
+    }
+
+    @Test
+    void backdatedAttendanceLeaveApprovedAfterBoundaryUsesItsRecordedLeaveYear() {
+        String oldLeaveYear = "LY2025-26";
+        LocalDate backdatedDate = LocalDate.of(2026, 3, 31);
+        balanceRepository.saveAndFlush(balance(employee, casual, oldLeaveYear));
+        summary.setAttendanceDate(backdatedDate);
+        attendanceSummaryRepository.saveAndFlush(summary);
+
+        testInstant.set(Instant.parse("2026-03-31T12:00:00Z"));
+        regularize(AttendanceSummary.AttendanceStatus.ON_LEAVE, casual, false, null);
+        Leave pending = summary.getLeave();
+        assertEquals(oldLeaveYear, pending.getLeaveYear());
+        assertEquals(Leave.LeaveStatus.PENDING, pending.getLeaveStatus());
+
+        testInstant.set(Instant.parse("2026-04-15T12:00:00Z"));
+        leaveService.approveLeaveAndReturn(pending.getId(), approver.getId(), "approved", org.getId());
+
+        assertBalance(casual, oldLeaveYear, 1.0, 11.0);
+        assertBalance(casual, leaveYear, 0.0, 12.0);
     }
 
     @Test
@@ -465,6 +573,10 @@ class AttendanceLeaveIntegrationTest {
     }
 
     private Leave pendingLeave(LeaveType type, LocalDate date) {
+        return pendingLeave(type, date, leaveYear);
+    }
+
+    private Leave pendingLeave(LeaveType type, LocalDate date, String year) {
         return leaveRepository.saveAndFlush(Leave.builder()
                 .organisation(org)
                 .employee(employee)
@@ -476,16 +588,20 @@ class AttendanceLeaveIntegrationTest {
                 .leaveDays(1.0)
                 .leaveStatus(Leave.LeaveStatus.PENDING)
                 .source(Leave.LeaveSource.HR_MANUAL)
-                .leaveYear(leaveYear)
+                .leaveYear(year)
                 .build());
     }
 
     private EmployeeLeaveBalance balance(Employee employee, LeaveType type) {
+        return balance(employee, type, leaveYear);
+    }
+
+    private EmployeeLeaveBalance balance(Employee employee, LeaveType type, String year) {
         return EmployeeLeaveBalance.builder()
                 .organisation(org)
                 .employee(employee)
                 .leaveType(type)
-                .leaveYear(leaveYear)
+                .leaveYear(year)
                 .openingBalance(12.0)
                 .accrued(0.0)
                 .availed(0.0)
@@ -500,11 +616,41 @@ class AttendanceLeaveIntegrationTest {
     }
 
     private void assertBalance(LeaveType type, double expectedAvailed, double expectedClosing) {
+        assertBalance(type, leaveYear, expectedAvailed, expectedClosing);
+    }
+
+    private void assertBalance(LeaveType type, String year, double expectedAvailed, double expectedClosing) {
         EmployeeLeaveBalance balance = balanceRepository
-                .findByEmployeeAndLeaveTypeAndLeaveYear(employee, type, leaveYear)
+                .findByEmployeeAndLeaveTypeAndLeaveYear(employee, type, year)
                 .orElseThrow();
         assertEquals(expectedAvailed, balance.getAvailed(), 0.0001, "availed for " + type.getName());
         assertEquals(expectedClosing, balance.getClosingBalance(), 0.0001, "closing for " + type.getName());
         assertTrue(balance.getClosingBalance() >= 0, "closing balance must not be negative");
+    }
+
+    private LeaveRequestDTO leaveRequest(LeaveType type, LocalDate date) {
+        return LeaveRequestDTO.builder()
+                .leaveTypeId(type.getId())
+                .startDate(date)
+                .startDayBreakdown("FULL_DAY")
+                .endDate(date)
+                .endDayBreakdown("FULL_DAY")
+                .reason("Integration test leave")
+                .isHalfDay(false)
+                .build();
+    }
+
+    private String updateAfterStart(
+            CountDownLatch ready, CountDownLatch start, Long leaveId, LeaveRequestDTO edit) throws Exception {
+        ready.countDown();
+        if (!start.await(5, TimeUnit.SECONDS)) {
+            throw new IllegalStateException("Timed out waiting to start concurrent leave edit");
+        }
+        try {
+            leaveService.updateLeave(leaveId, edit, employee.getId(), org.getId());
+            return "UPDATED";
+        } catch (InvalidOperationException exception) {
+            return exception.getMessage();
+        }
     }
 }

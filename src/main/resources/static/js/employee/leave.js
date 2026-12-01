@@ -39,6 +39,11 @@ $(document).ready(function () {
     // Set minimum date to today
     const today = new Date().toISOString().split('T')[0];
     $('#startDate, #endDate, #editStartDate, #editEndDate').attr('min', today);
+
+    // Ledger "Used" button opens the per-type breakdown modal.
+    $('#leaveLedgerBody').on('click', '.js-leave-breakdown', function () {
+      openLeaveTypeBreakdown($(this).data('leave-type-id'), $(this).data('leave-type-name'));
+    });
   }
 
   // Load leave balances
@@ -48,7 +53,9 @@ $(document).ready(function () {
       method: 'GET',
       success: function (response) {
         if (response.success) {
+          leaveBalancesCache = response.data || [];
           displayLeaveBalances(response.data);
+          renderLeaveLedger(response.data);
         }
       },
       error: function (xhr) {
@@ -58,69 +65,219 @@ $(document).ready(function () {
     });
   }
 
+  
   function displayLeaveBalances(balances) {
-    const container = $('#leaveBalanceCards');
-    container.empty();
+  const container = $('#leaveBalanceCards');
+  container.empty();
 
-    if (balances.length === 0) {
-      container.append(`
+  if (!balances || balances.length === 0) {
+    container.append(`
       <div class="col-12">
         <div class="alert alert-info">
           No leave balances found. Please contact HR.
         </div>
       </div>
     `);
-      return;
-    }
+    return;
+  }
 
-    balances.forEach(balance => {
-      const remaining = balance.closingBalance - balance.availed;
+  balances.forEach(balance => {
+    const available = Number(balance.closingBalance ?? 0);
+    const opening = Number(balance.openingBalance ?? 0);
+    const accrued = Number(balance.accrued ?? 0);
+    const carried = Number(balance.carriedForward ?? 0);
+    const encashed = Number(balance.encashed ?? 0);
+    const used = Number(balance.availed ?? 0);
 
-      const card = $(`
-      <div class="col-md-3 mb-4 ">
+    // Reconciliation check: opening + accrued + carried - encashed - used = closing
+    const expected = opening + accrued + carried - encashed - used;
+    const reconciles = Math.abs(expected - available) < 0.001;
+
+    const availableClass = available < 0 ? 'text-danger' : 'text-primary';
+    const reconBadge = reconciles
+      ? '<span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25" style="font-size: 0.65rem;"><i class="fa fa-check me-1"></i>Reconciled</span>'
+      : `<span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25" style="font-size: 0.65rem;" title="Expected: ${expected}"><i class="fa fa-exclamation-triangle me-1"></i>Check with HR</span>`;
+
+    const card = $(`
+      <div class="col-md-4 col-lg-3 mb-4">
         <div class="card border-0 shadow-sm leave-balance-card h-100 selectable-leave-card" 
              data-leave-type-id="${balance.leaveTypeId}"  
-             data-leave-type-name="${balance.leaveTypeName}">
-          <div class="card-body">
+             data-leave-type-name="${balance.leaveTypeName}"
+             data-leave-balance-id="${balance.id}"
+             style="cursor: pointer;">
+          <div class="card-body d-flex flex-column">
             <div class="d-flex justify-content-between align-items-start mb-2">
-              <h6 class="mb-0">${balance.leaveTypeName}</h6>
-              <span class="badge ${balance.isPaid ? 'bg-success' : 'bg-secondary'}">
+              <h6 class="mb-0 text-dark">${balance.leaveTypeName}</h6>
+              <span class="badge ${balance.isPaid ? 'bg-success bg-opacity-10 text-success border border-success border-opacity-25' : 'bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25'}">
                 ${balance.isPaid ? 'Paid' : 'Unpaid'}
               </span>
             </div>
-            <div class="d-flex justify-content-between align-items-end">
-              <div>
-                <small class="text-muted">Available</small>
-                <h3 class="mb-0 text-primary">${remaining}</h3>
+
+            <div class="mb-3">
+              <small class="text-muted d-block">Available</small>
+              <h2 class="mb-0 ${availableClass}" style="font-weight: 700;">${available}</h2>
+            </div>
+
+            <div class="mt-auto pt-2 border-top">
+              <div class="d-flex justify-content-between small text-muted mb-1">
+                <span>Opening</span>
+                <span class="fw-semibold text-dark">${opening}</span>
               </div>
-              <div class="text-end">
-                <small class="text-muted">Used: ${balance.availed}</small><br>
-                <small class="text-muted">Total: ${balance.closingBalance}</small>
+              ${accrued > 0 ? `<div class="d-flex justify-content-between small text-muted mb-1"><span>+ Accrued</span><span class="fw-semibold text-success">${accrued}</span></div>` : ''}
+              ${carried > 0 ? `<div class="d-flex justify-content-between small text-muted mb-1"><span>+ Carried Forward</span><span class="fw-semibold text-success">${carried}</span></div>` : ''}
+              ${encashed > 0 ? `<div class="d-flex justify-content-between small text-muted mb-1"><span>− Encashed</span><span class="fw-semibold text-warning">${encashed}</span></div>` : ''}
+              <div class="d-flex justify-content-between small text-muted mb-1">
+                <span>− Used</span>
+                <span class="fw-semibold text-danger">${used}</span>
               </div>
+              <div class="d-flex justify-content-between small fw-bold pt-1 border-top mt-1">
+                <span>= Available</span>
+                <span class="${availableClass}">${available}</span>
+              </div>
+              <div class="mt-2">${reconBadge}</div>
+            </div>
+
+            <div class="mt-2 text-center">
+              <small class="text-primary">
+                <i class="fa fa-list me-1"></i>View breakdown
+              </small>
             </div>
           </div>
         </div>
       </div>
     `);
 
-      //  click to open Apply Leave Modal
-      card.find('.selectable-leave-card').on('click', function () {
-        const leaveTypeId = $(this).data('leave-type-id');
-        const leaveTypeName = $(this).data('leave-type-name');
-
-        // Open the modal
-        $('#applyLeaveModal').modal('show');
-
-        // Preselect the leave type in dropdown
-        $('#leaveTypeSelect').val(leaveTypeId).trigger('change');
-
-        // Optionally show a toast or info text
-        showToast('info', `Applying for ${leaveTypeName}`);
-      });
-
-      container.append(card);
+    card.find('.selectable-leave-card').on('click', function () {
+      const leaveTypeId = $(this).data('leave-type-id');
+      const leaveTypeName = $(this).data('leave-type-name');
+      openLeaveTypeBreakdown(leaveTypeId, leaveTypeName);
     });
+
+    container.append(card);
+  });
+}
+
+
+/**
+ * Per-type ledger: shows every leave of this type so "Used" can be audited.
+ * Only APPROVE rows deduct; the footer repeats the deducted total.
+ */
+function openLeaveTypeBreakdown(leaveTypeId, leaveTypeName) {
+  $('#breakdownLeaveTypeName').text(leaveTypeName);
+  const tbody = $('#breakdownBody');
+  tbody.html('<tr><td colspan="4" class="text-center py-3 text-muted">Loading...</td></tr>');
+  $('#leaveBreakdownModal').modal('show');
+
+  $.ajax({
+    url: '/api/leaves/my',
+    method: 'GET',
+    success: function (response) {
+      const leaves = (response.data || [])
+        .filter(l => String(l.leaveTypeId) === String(leaveTypeId));
+
+      if (leaves.length === 0) {
+        tbody.html('<tr><td colspan="4" class="text-center py-3 text-muted">No leaves of this type yet</td></tr>');
+        return;
+      }
+
+      const approvedDays = leaves
+        .filter(l => l.status === 'APPROVE')
+        .reduce((sum, l) => sum + Number(l.leaveDays || 0), 0);
+
+      tbody.empty();
+      leaves.forEach(l => {
+        const range = l.endDate && l.endDate !== l.startDate
+          ? `${formatDate(l.startDate)} – ${formatDate(l.endDate)}`
+          : formatDate(l.startDate);
+        tbody.append(`
+          <tr>
+            <td class="ps-3">${range}</td>
+            <td class="text-end">${Number(l.leaveDays || 0)}</td>
+            <td>${getStatusBadge(l.status)}</td>
+            <td class="pe-3">${formatDate(l.appliedOn)}</td>
+          </tr>
+        `);
+      });
+      tbody.append(`
+        <tr class="table-light fw-bold">
+          <td class="ps-3">Approved days (deducted)</td>
+          <td class="text-end">${approvedDays}</td>
+          <td colspan="2"></td>
+        </tr>
+      `);
+    },
+    error: function (xhr) {
+      console.error('Error loading leave breakdown:', xhr);
+      tbody.html('<tr><td colspan="4" class="text-center py-3 text-danger">Could not load the breakdown</td></tr>');
+    }
+  });
+}
+
+function renderLeaveLedger(balances) {
+  const tbody = $('#leaveLedgerBody');
+  tbody.empty();
+
+  if (!balances || balances.length === 0) {
+    tbody.append(`<tr><td colspan="7" class="text-center py-3 text-muted">No balances to display</td></tr>`);
+    return;
   }
+
+  // Totals
+  let totals = { opening: 0, accrued: 0, carried: 0, encashed: 0, used: 0, available: 0 };
+
+  balances.forEach(b => {
+    const opening = Number(b.openingBalance ?? 0);
+    const accrued = Number(b.accrued ?? 0);
+    const carried = Number(b.carriedForward ?? 0);
+    const encashed = Number(b.encashed ?? 0);
+    const used = Number(b.availed ?? 0);
+    const available = Number(b.closingBalance ?? 0);
+
+    totals.opening += opening;
+    totals.accrued += accrued;
+    totals.carried += carried;
+    totals.encashed += encashed;
+    totals.used += used;
+    totals.available += available;
+
+    tbody.append(`
+      <tr>
+        <td class="ps-3">
+          <strong>${b.leaveTypeName}</strong>
+          <span class="badge ${b.isPaid ? 'bg-success bg-opacity-10 text-success' : 'bg-secondary bg-opacity-10 text-secondary'} ms-2" style="font-size: 0.6rem;">
+            ${b.isPaid ? 'Paid' : 'Unpaid'}
+          </span>
+        </td>
+        <td class="text-end text-muted">${opening}</td>
+        <td class="text-end text-success">${accrued > 0 ? '+' + accrued : '—'}</td>
+        <td class="text-end text-success">${carried > 0 ? '+' + carried : '—'}</td>
+        <td class="text-end text-warning">${encashed > 0 ? '−' + encashed : '—'}</td>
+        <td class="text-end text-danger">
+          <button type="button" class="btn btn-link btn-sm text-danger p-0 fw-semibold js-leave-breakdown"
+                  data-leave-type-id="${b.leaveTypeId}" data-leave-type-name="${b.leaveTypeName}">
+            ${used} <i class="fa fa-external-link-alt ms-1" style="font-size: 0.7rem;"></i>
+          </button>
+        </td>
+        <td class="text-end pe-3">
+          <strong class="${available < 0 ? 'text-danger' : 'text-dark'}">${available}</strong>
+        </td>
+      </tr>
+    `);
+  });
+
+  // Footer with totals
+  tbody.append(`
+    <tr class="table-light fw-bold">
+      <td class="ps-3">Total</td>
+      <td class="text-end">${totals.opening}</td>
+      <td class="text-end text-success">${totals.accrued > 0 ? '+' + totals.accrued : '—'}</td>
+      <td class="text-end text-success">${totals.carried > 0 ? '+' + totals.carried : '—'}</td>
+      <td class="text-end text-warning">${totals.encashed > 0 ? '−' + totals.encashed : '—'}</td>
+      <td class="text-end text-danger">${totals.used}</td>
+      <td class="text-end pe-3 ${totals.available < 0 ? 'text-danger' : 'text-dark'}">${totals.available}</td>
+    </tr>
+  `);
+}
 
 
   // Load leave types for dropdown

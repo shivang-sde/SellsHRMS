@@ -124,4 +124,16 @@ public interface AttendanceSummaryRepository
         @Query("DELETE FROM AttendanceSummary a WHERE a.organisation.id = :orgId")
         void deleteByOrganisationId(@Param("orgId") Long orgId);
 
+        @Query("SELECT a.employee.id, " +
+                        "COALESCE(SUM(CASE WHEN a.status = 'HALF_DAY' THEN 0.5 ELSE 1.0 END), 0) " +
+                        "FROM AttendanceSummary a " +
+                        "WHERE a.organisation.id = :orgId " +
+                        "AND a.attendanceDate BETWEEN :startDate AND :endDate " +
+                        "AND a.status IN ('ON_LEAVE', 'HALF_DAY') " +
+                        "GROUP BY a.employee.id")
+        List<Object[]> sumLeaveLikeDaysByEmployee(
+                        @Param("orgId") Long orgId,
+                        @Param("startDate") LocalDate startDate,
+                        @Param("endDate") LocalDate endDate);
+
 }

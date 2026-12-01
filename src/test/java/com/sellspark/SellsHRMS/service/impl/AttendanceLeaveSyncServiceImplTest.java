@@ -164,7 +164,7 @@ class AttendanceLeaveSyncServiceImplTest {
     }
 
     @Test
-    void syncApprovedLeaveToAttendance_summaryLinkedToDifferentLeave_isNotStolen() {
+    void syncApprovedLeaveToAttendance_summaryLinkedToDifferentLeave_throwsInsteadOfStealing() {
         LocalDate leaveDate = LocalDate.of(2025, 1, 15);
         Leave newLeave = leave(1L, leaveDate, leaveDate, 1.0);
         Leave otherLeave = leave(2L, leaveDate, leaveDate, 1.0);
@@ -177,8 +177,10 @@ class AttendanceLeaveSyncServiceImplTest {
                 .findByEmployeeIdAndAttendanceDateBetweenOrderByAttendanceDateDesc(1L, leaveDate, leaveDate))
                 .thenReturn(List.of(existingSummary));
 
-        attendanceLeaveSyncService.syncApprovedLeaveToAttendance(newLeave);
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+                () -> attendanceLeaveSyncService.syncApprovedLeaveToAttendance(newLeave));
 
+        assertTrue(error.getMessage().contains("overlaps existing attendance regularization"));
         assertEquals(otherLeave, existingSummary.getLeave());
         assertEquals(AttendanceSummary.AttendanceStatus.HALF_DAY, existingSummary.getStatus());
         verify(attendanceSummaryRepository, never()).save(any());

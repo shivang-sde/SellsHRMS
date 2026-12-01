@@ -155,3 +155,45 @@
         </div>
     </div>
 </div>
+
+
+<!-- Leave Type Breakdown Modal -->
+<div class="modal fade" id="leaveTypeBreakdownModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title" id="breakdownTitle">Leave Breakdown</h5>
+          <small class="text-muted">Every approved leave counted toward this balance</small>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <!-- Balance Summary -->
+        <div id="breakdownSummary" class="mb-4"></div>
+
+        <!-- Leave Request Rows -->
+        <h6 class="text-muted text-uppercase fw-bold mb-3" style="font-size: 0.7rem; letter-spacing: 0.05em;">
+          Approved Leaves
+        </h6>
+        <div id="breakdownRequests" class="table-responsive">
+          <table class="table table-sm table-hover mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Period</th>
+                <th>Days</th>
+                <th>Applied On</th>
+                <th>Approved By</th>
+                <th>Reason</th>
+              </tr>
+            </thead>
+            <tbody id="breakdownRequestsBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>

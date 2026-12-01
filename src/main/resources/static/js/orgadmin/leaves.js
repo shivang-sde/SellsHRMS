@@ -1,3 +1,4 @@
+let leaveBalancesCache = [];
 $(document).ready(function () {
 
 
@@ -488,6 +489,107 @@ $(document).ready(function () {
 
     $('#viewDetailsModal').modal('show');
   };
+
+
+  function openLeaveTypeBreakdown(leaveTypeId, leaveTypeName) {
+  $('#breakdownTitle').text(`${leaveTypeName} — Full Breakdown`);
+  $('#breakdownSummary').html('<div class="text-center py-3"><div class="spinner-border spinner-border-sm me-2"></div>Loading...</div>');
+  $('#breakdownRequestsBody').html('');
+
+  // Filter leaves for this type
+  const typeLeaves = allLeaves.filter(l => l.leaveTypeId === leaveTypeId);
+  const approvedLeaves = typeLeaves.filter(l => l.status === 'APPROVE');
+  const pendingLeaves = typeLeaves.filter(l => l.status === 'PENDING');
+  const canceledLeaves = typeLeaves.filter(l => l.status === 'CANCELED');
+
+  // Get the balance for this type
+  const balance = leaveBalancesCache.find(b => b.leaveTypeId === leaveTypeId);
+  const opening = balance ? Number(balance.openingBalance ?? 0) : 0;
+  const accrued = balance ? Number(balance.accrued ?? 0) : 0;
+  const carried = balance ? Number(balance.carriedForward ?? 0) : 0;
+  const encashed = balance ? Number(balance.encashed ?? 0) : 0;
+  const used = balance ? Number(balance.availed ?? 0) : 0;
+  const available = balance ? Number(balance.closingBalance ?? 0) : 0;
+
+  // Sum of approved leaves (for the reconciliation check)
+  const approvedDays = approvedLeaves.reduce((sum, l) => sum + Number(l.leaveDays || 0), 0);
+  const reconciles = Math.abs(approvedDays - used) < 0.001;
+
+  // Summary card
+  $('#breakdownSummary').html(`
+    <div class="row g-2 text-center mb-3">
+      <div class="col-3">
+        <div class="p-2 border rounded bg-light">
+          <small class="text-muted d-block">Opening</small>
+          <strong>${opening}</strong>
+        </div>
+      </div>
+      <div class="col-3">
+        <div class="p-2 border rounded bg-light">
+          <small class="text-muted d-block">Accrued + Carried</small>
+          <strong class="text-success">+${accrued + carried}</strong>
+        </div>
+      </div>
+      <div class="col-3">
+        <div class="p-2 border rounded bg-light">
+          <small class="text-muted d-block">Used (availed)</small>
+          <strong class="text-danger">−${used}</strong>
+        </div>
+      </div>
+      <div class="col-3">
+        <div class="p-2 border rounded bg-light">
+          <small class="text-muted d-block">Available</small>
+          <strong class="${available < 0 ? 'text-danger' : 'text-primary'}">${available}</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="alert ${reconciles ? 'alert-success' : 'alert-warning'} py-2 mb-3 small">
+      ${reconciles 
+        ? `<i class="fa fa-check-circle me-1"></i>Balance reconciles: ${approvedLeaves.length} approved leave(s) totalling ${approvedDays} day(s) match the "Used" value.`
+        : `<i class="fa fa-exclamation-triangle me-1"></i>Mismatch: balance says ${used} used but approved leaves total ${approvedDays} days. Please contact HR.`
+      }
+    </div>
+
+    ${pendingLeaves.length > 0 ? `
+      <div class="alert alert-info py-2 mb-3 small">
+        <i class="fa fa-clock me-1"></i>
+        You have ${pendingLeaves.length} pending leave request(s) totaling ${pendingLeaves.reduce((s,l)=>s+Number(l.leaveDays||0),0)} day(s) for this type. These are NOT yet counted in the balance above.
+      </div>
+    ` : ''}
+  `);
+
+  // Approved leaves table
+  if (approvedLeaves.length === 0) {
+    $('#breakdownRequestsBody').html(`
+      <tr>
+        <td colspan="5" class="text-center text-muted py-3">
+          No approved leaves for this type — balance is intact.
+        </td>
+      </tr>
+    `);
+  } else {
+    approvedLeaves.sort((a, b) => new Date(b.startDate) - new Date(a.startDate));
+    approvedLeaves.forEach(l => {
+      $('#breakdownRequestsBody').append(`
+        <tr>
+          <td>
+            <small class="text-muted">${formatDate(l.startDate)}</small>
+            ${l.startDayBreakdown && l.startDayBreakdown !== 'FULL_DAY' ? `<span class="badge bg-info bg-opacity-10 text-info ms-1" style="font-size: 0.6rem;">${formatDayBreakdown(l.startDayBreakdown)}</span>` : ''}
+            ${l.startDate !== l.endDate ? `<br><small class="text-muted">to ${formatDate(l.endDate)}</small>` : ''}
+          </td>
+          <td><strong>${l.leaveDays}</strong></td>
+          <td><small>${formatDate(l.appliedOn)}</small></td>
+          <td><small>${l.approverName || '—'}</small></td>
+          <td><small class="text-muted">${l.reason || '—'}</small></td>
+        </tr>
+      `);
+    });
+  }
+
+  $('#leaveTypeBreakdownModal').modal('show');
+}
+
 
   // Filter table by search
   function filterTable(type, searchTerm) {

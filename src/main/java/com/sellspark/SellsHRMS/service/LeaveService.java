@@ -87,6 +87,8 @@ public interface LeaveService {
 
     String getCurrentLeaveYear(Long orgId);
 
+    String getLeaveYearForDate(Long orgId, LocalDate date);
+
     void validateLeaveDates(LocalDate start, LocalDate end);
 
     double calculateLeaveDays(LeaveRequestDTO req, Long orgId, LeaveType leaveType);

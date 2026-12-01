@@ -19,6 +19,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -32,9 +33,13 @@ public class AttendanceLeaveSettlementServiceImpl implements AttendanceLeaveSett
     private final LeaveRepository leaveRepository;
     private final LeaveTypeRepository leaveTypeRepository;
     private final OrganisationPolicyRepository organisationPolicyRepository;
+    private final Clock clock;
 
     @Override
     public void processLeaveForAttendance(AttendanceSummary summary, PunchRecordResponse request) {
+        if (summary.getAttendanceDate() == null) {
+            throw new IllegalStateException("attendanceDate must be set before settling leave");
+        }
         if (request.getLeaveTypeId() == null) {
             throw new InvalidOperationException(
                     "Leave type is required when marking attendance as ON_LEAVE or HALF_DAY");
@@ -92,6 +97,13 @@ public class AttendanceLeaveSettlementServiceImpl implements AttendanceLeaveSett
                     "Overlapping leave records require HR review before attendance can be regularized.");
         }
 
+        if (leaveRepository.existsOverlappingApprovedLeave(
+                emp.getId(), leaveType.getId(), summary.getAttendanceDate(), summary.getAttendanceDate(),
+                existingLeave != null ? existingLeave.getId() : null)) {
+            throw new InvalidOperationException(
+                    "An approved leave already covers this date; reverse it before regularizing attendance.");
+        }
+
         if (existingLeave != null) {
             leaveService.cancelLeave(existingLeave.getId(), emp.getId(), org.getId());
             summary.setLeave(null);
@@ -110,7 +122,7 @@ public class AttendanceLeaveSettlementServiceImpl implements AttendanceLeaveSett
         // Validate Leave
         leaveService.validateLeaveAgainstTypePolicy(emp, leaveType, dummyReq, days, policy);
 
-        String leaveYear = leaveService.getCurrentLeaveYear(org.getId());
+        String leaveYear = leaveService.getLeaveYearForDate(org.getId(), summary.getAttendanceDate());
 
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         Long approverUserId = null;
@@ -129,7 +141,7 @@ public class AttendanceLeaveSettlementServiceImpl implements AttendanceLeaveSett
                 .leaveDays(days)
                 .reason(request.getLeaveReason() != null ? request.getLeaveReason() : "Attendance regularization")
                 .leaveStatus(Leave.LeaveStatus.PENDING)
-                .appliedOn(LocalDate.now())
+                .appliedOn(LocalDate.now(clock))
                 .source(Leave.LeaveSource.HR_MANUAL)
                 .leaveYear(leaveYear)
                 .build();
@@ -148,6 +160,14 @@ public class AttendanceLeaveSettlementServiceImpl implements AttendanceLeaveSett
 
         summary.setLeave(newLeave);
         summary.setSource(AttendanceSummary.AttendanceSource.LEAVE_SYSTEM);
+
+        // I5 post-check: the summary must point at a leave that actually covers it.
+        if (summary.getLeave() == null
+                || summary.getAttendanceDate().isBefore(newLeave.getStartDate())
+                || summary.getAttendanceDate().isAfter(newLeave.getEndDate())) {
+            throw new IllegalStateException("Attendance summary " + summary.getId()
+                    + " is not covered by leave " + newLeave.getId());
+        }
     }
 
     @Override

@@ -4,6 +4,11 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import jakarta.persistence.LockModeType;
 
 import com.sellspark.SellsHRMS.entity.Employee;
 import com.sellspark.SellsHRMS.entity.EmployeeLeaveBalance;
@@ -14,6 +19,15 @@ public interface EmployeeLeaveBalanceRepository extends JpaRepository<EmployeeLe
     Optional<EmployeeLeaveBalance> findByEmployeeAndLeaveTypeAndLeaveYear(Employee employee,
             LeaveType leaveType,
             String leaveYear);
+
+    /** Serializes concurrent approvals/cancellations that touch the same balance row. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT b FROM EmployeeLeaveBalance b WHERE b.employee = :employee " +
+            "AND b.leaveType = :leaveType AND b.leaveYear = :leaveYear")
+    Optional<EmployeeLeaveBalance> findByEmployeeAndLeaveTypeAndLeaveYearForUpdate(
+            @Param("employee") Employee employee,
+            @Param("leaveType") LeaveType leaveType,
+            @Param("leaveYear") String leaveYear);
 
     List<EmployeeLeaveBalance> findByEmployeeAndLeaveYear(Employee employee, String leaveYear);
 
@@ -33,4 +47,10 @@ public interface EmployeeLeaveBalanceRepository extends JpaRepository<EmployeeLe
 
     // Get balances for leave type
     List<EmployeeLeaveBalance> findByLeaveTypeId(Long leaveTypeId);
+
+    List<EmployeeLeaveBalance> findByOrganisationIdAndLeaveYear(Long orgId, String leaveYear);
+
+    @Query("SELECT DISTINCT b.leaveYear FROM EmployeeLeaveBalance b " +
+            "WHERE b.organisation.id = :orgId AND b.leaveYear IS NOT NULL AND b.leaveYear <> ''")
+    List<String> findDistinctLeaveYearsByOrganisationId(@Param("orgId") Long orgId);
 }

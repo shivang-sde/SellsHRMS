@@ -15,6 +15,7 @@ import com.sellspark.SellsHRMS.notification.event.NotificationEventPublisher;
 import com.sellspark.SellsHRMS.repository.*;
 import com.sellspark.SellsHRMS.service.AttendanceLeaveSyncService;
 import com.sellspark.SellsHRMS.service.LeaveService;
+import com.sellspark.SellsHRMS.service.leave.LeaveBalanceGuard;
 import com.sellspark.SellsHRMS.util.EmployeeHierarchyUtil;
 import com.sellspark.SellsHRMS.util.LeaveBalanceCalculator;
 
@@ -22,6 +23,7 @@ import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
@@ -50,6 +52,8 @@ public class LeaveServiceImpl implements LeaveService {
     private final EmployeeHierarchyUtil employeeHierarchyUtil;
     private final NotificationEventPublisher notificationEventPublisher;
     private final AttendanceLeaveSyncService attendanceLeaveSyncService;
+    private final LeaveBalanceGuard balanceGuard;
+    private final Clock clock;
 
     @Override
     public LeaveResponseDTO applyLeave(Long orgId, Long employeeId, LeaveRequestDTO request) {
@@ -72,8 +76,12 @@ public class LeaveServiceImpl implements LeaveService {
 
         validateLeaveAgainstTypePolicy(emp, leaveType, request, days, policy);
 
-        String leaveYear = getCurrentLeaveYear(orgId);
-        LocalDate leaveYearStart = getLeaveYearStartDate(orgId);
+        // Target the balance row for the leave's own date, never "the current year".
+        String leaveYear = getLeaveYearForDate(orgId, request.getStartDate());
+        if (leaveYear == null || leaveYear.isBlank()) {
+            throw new IllegalStateException("leaveYear must be set");
+        }
+        LocalDate leaveYearStart = getLeaveYearStartDate(orgId, leaveYear);
 
         log.info("Validating leave balance for emp={}, type={}, leaveYear={}", emp.getId(), leaveType.getId(),
                 leaveYear);
@@ -125,6 +133,13 @@ public class LeaveServiceImpl implements LeaveService {
             }
         }
 
+        // I4: even if the broad overlap check above missed it (for example two
+        // half-days), never insert next to an APPROVE leave of the same type.
+        if (leaveRepository.existsOverlappingApprovedLeave(employeeId, leaveType.getId(),
+                request.getStartDate(), request.getEndDate(), null)) {
+            throw new OverlappingLeaveException();
+        }
+
         Leave leave = Leave.builder()
                 .organisation(org)
                 .employee(emp)
@@ -136,10 +151,12 @@ public class LeaveServiceImpl implements LeaveService {
                 .leaveDays(days)
                 .reason(request.getReason())
                 .leaveStatus(Leave.LeaveStatus.PENDING)
-                .appliedOn(LocalDate.now())
+                .appliedOn(LocalDate.now(clock))
                 .source(Leave.LeaveSource.EMPLOYEE_APPLY)
+                .leaveYear(leaveYear)
                 .build();
 
+        assertLeaveReadyToSave(leave);
         leaveRepository.save(leave);
 
         List<String> ccEmail = List.of(orgAdminRepo.findByOrganisation_Id(orgId).getEmail());
@@ -170,7 +187,14 @@ public class LeaveServiceImpl implements LeaveService {
     public LeaveResponseDTO updateLeave(Long leaveId, LeaveRequestDTO leave, Long employeeId, Long orgId) {
         Leave existingLeave = leaveRepository.findByIdForUpdate(leaveId)
                 .orElseThrow(() -> new ResourceNotFoundException("Leave", "id", leaveId));
+        if (existingLeave.getLeaveYear() == null || existingLeave.getLeaveYear().isBlank()) {
+            throw new IllegalStateException("Leave " + leaveId + " has no leaveYear; it cannot be edited safely.");
+        }
         if (existingLeave.getLeaveStatus() != Leave.LeaveStatus.PENDING) {
+            if (existingLeave.getLeaveStatus() == Leave.LeaveStatus.CANCELED) {
+                throw new InvalidOperationException(
+                        "This leave was modified concurrently. Please refresh and try again.");
+            }
             throw new InvalidOperationException("Only pending leaves can be edited.");
         }
 
@@ -214,21 +238,35 @@ public class LeaveServiceImpl implements LeaveService {
         }
 
         double leaveDays = calculateLeaveDays(leave, orgId, existingLeave.getLeaveType());
-        validateLeaveAgainstTypePolicy(existingLeave.getEmployee(), existingLeave.getLeaveType(), leave, leaveDays,
-                organisationPolicyRepository.findByOrganisationId(orgId)
-                        .orElseThrow(
-                                () -> new ResourceNotFoundException("OrganisationPolicy", "organisationId", orgId)));
+        double calendarDays = ChronoUnit.DAYS.between(leave.getStartDate(), leave.getEndDate()) + 1;
+        if (leaveDays <= 0 || leaveDays > calendarDays
+                || Math.abs(leaveDays * 2 - Math.rint(leaveDays * 2)) > 1e-9) {
+            throw new IllegalStateException("Computed leave days " + leaveDays
+                    + " are inconsistent with date range " + leave.getStartDate() + ".." + leave.getEndDate());
+        }
+        OrganisationPolicy policy = organisationPolicyRepository.findByOrganisationId(orgId)
+                .orElseThrow(
+                        () -> new ResourceNotFoundException("OrganisationPolicy", "organisationId", orgId));
+        validateLeaveAgainstTypePolicy(
+                existingLeave.getEmployee(), existingLeave.getLeaveType(), leave, leaveDays, policy,
+                existingLeave.getLeaveYear());
 
-        String leaveYear = getCurrentLeaveYear(orgId);
-        LocalDate leaveYearStart = getLeaveYearStartDate(orgId);
-        leaveBalanceCalculator.validateLeaveRequest(
-                existingLeave.getEmployee(),
-                existingLeave.getLeaveType(),
-                leaveDays,
-                leaveYear,
-                leaveYearStart);
+        Leave refetched = leaveRepository.findByIdForUpdate(leaveId)
+                .orElseThrow(() -> new ResourceNotFoundException("Leave", "id", leaveId));
+        if (refetched.getLeaveStatus() != Leave.LeaveStatus.PENDING) {
+            throw new InvalidOperationException(
+                    "This leave was modified concurrently. Please refresh and try again.");
+        }
 
         cancelLeave(existingLeave.getId(), employeeId, orgId);
+
+        // Prove the cancellation is visible in the same transaction before a
+        // replacement is created; otherwise two PENDING leaves could survive.
+        Leave canceled = leaveRepository.findByIdForUpdate(leaveId)
+                .orElseThrow(() -> new ResourceNotFoundException("Leave", "id", leaveId));
+        if (canceled.getLeaveStatus() != Leave.LeaveStatus.CANCELED) {
+            throw new IllegalStateException("Leave " + leaveId + " was not canceled before replacement.");
+        }
 
         Leave replacement = Leave.builder()
                 .organisation(existingLeave.getOrganisation())
@@ -241,9 +279,9 @@ public class LeaveServiceImpl implements LeaveService {
                 .leaveDays(leaveDays)
                 .reason(leave.getReason())
                 .leaveStatus(Leave.LeaveStatus.PENDING)
-                .appliedOn(LocalDate.now())
+                .appliedOn(LocalDate.now(clock))
                 .source(existingLeave.getSource())
-                .leaveYear(getCurrentLeaveYear(orgId))
+                .leaveYear(existingLeave.getLeaveYear())
                 .build();
 
         return toResponseDTO(leaveRepository.save(replacement));
@@ -259,16 +297,20 @@ public class LeaveServiceImpl implements LeaveService {
             log.debug("Leave {} already canceled; skipping reversal", leaveId);
             return;
         }
-        if (leave.getLeaveStatus() == Leave.LeaveStatus.APPROVE) {
-            // Rollback balance
-            String ly = getCurrentLeaveYear(leave.getEmployee().getOrganisation().getId());
+        boolean wasApproved = leave.getLeaveStatus() == Leave.LeaveStatus.APPROVE;
+        if (wasApproved) {
+            // Rollback balance against the leave's own year, never "the current year".
+            String ly = leave.getLeaveYear();
+            if (ly == null || ly.isBlank()) {
+                throw new IllegalStateException("Leave " + leaveId + " has no leaveYear; cannot reverse its balance.");
+            }
             EmployeeLeaveBalance bal = balanceRepository
-                    .findByEmployeeAndLeaveTypeAndLeaveYear(leave.getEmployee(), leave.getLeaveType(), ly)
+                    .findByEmployeeAndLeaveTypeAndLeaveYearForUpdate(leave.getEmployee(), leave.getLeaveType(), ly)
                     .orElseThrow(() -> new ResourceNotFoundException("EmployeeLeaveBalance", "employee code",
                             leave.getEmployee().getEmployeeCode()));
             bal.setAvailed(bal.getAvailed() - leave.getLeaveDays());
             bal.setClosingBalance(bal.getClosingBalance() + leave.getLeaveDays());
-            bal.setLastUpdatedOn(LocalDateTime.now());
+            bal.setLastUpdatedOn(LocalDateTime.now(clock));
             balanceRepository.save(bal);
         } else if (leave.getLeaveStatus() != Leave.LeaveStatus.PENDING) {
             throw new InvalidOperationException("Only pending or approved leaves can be canceled.");
@@ -276,6 +318,10 @@ public class LeaveServiceImpl implements LeaveService {
 
         leave.setLeaveStatus(Leave.LeaveStatus.CANCELED);
         leaveRepository.save(leave);
+
+        if (wasApproved) {
+            assertBalanceMatchesApprovedLeaves(leave);
+        }
     }
 
     @Override
@@ -297,17 +343,21 @@ public class LeaveServiceImpl implements LeaveService {
         if (leave.getLeaveStatus() != Leave.LeaveStatus.PENDING)
             throw new InvalidOperationException("Only pending leaves can be approved.");
 
+        validateLeaveYearMatchesStartDate(leave);
+        requireNoApprovedOverlap(leave);
+        requireBalanceRow(leave);
+
         User approver = userRepository.findById(approverId)
                 .orElseThrow(() -> new ResourceNotFoundException("Leave", "id", leaveId));
 
         leave.setLeaveStatus(Leave.LeaveStatus.APPROVE);
         leave.setApprovedBy(approver);
-        leave.setApprovedOn(LocalDate.now());
+        leave.setApprovedOn(LocalDate.now(clock));
         leave.setApproverRemarks(remarks);
 
         leaveRepository.save(leave);
-        String leaveYear = getCurrentLeaveYear(orgId);
-        LocalDate leaveYearStart = getLeaveYearStartDate(orgId);
+        String leaveYear = leave.getLeaveYear();
+        LocalDate leaveYearStart = getLeaveYearStartDate(orgId, leaveYear);
         leaveBalanceCalculator.validateLeaveRequest(
                 leave.getEmployee(),
                 leave.getLeaveType(),
@@ -316,6 +366,7 @@ public class LeaveServiceImpl implements LeaveService {
                 leaveYearStart);
 
         updateBalanceOnApproval(leave);
+        assertBalanceMatchesApprovedLeaves(leave);
         attendanceLeaveSyncService.syncApprovedLeaveToAttendance(leave);
 
         List<String> ccEmail = List.of(orgAdminRepo.findByOrganisation_Id(orgId).getEmail());
@@ -360,17 +411,21 @@ public class LeaveServiceImpl implements LeaveService {
             throw new InvalidOperationException("Only pending leaves can be approved.");
         }
 
+        validateLeaveYearMatchesStartDate(leave);
+        requireNoApprovedOverlap(leave);
+        requireBalanceRow(leave);
+
         User approver = userRepository.findById(approverId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", approverId));
 
         leave.setLeaveStatus(Leave.LeaveStatus.APPROVE);
         leave.setApprovedBy(approver);
-        leave.setApprovedOn(LocalDate.now());
+        leave.setApprovedOn(LocalDate.now(clock));
         leave.setApproverRemarks(remarks);
 
         leaveRepository.save(leave);
-        String leaveYear = getCurrentLeaveYear(orgId);
-        LocalDate leaveYearStart = getLeaveYearStartDate(orgId);
+        String leaveYear = leave.getLeaveYear();
+        LocalDate leaveYearStart = getLeaveYearStartDate(orgId, leaveYear);
         leaveBalanceCalculator.validateLeaveRequest(
                 leave.getEmployee(),
                 leave.getLeaveType(),
@@ -380,6 +435,7 @@ public class LeaveServiceImpl implements LeaveService {
 
         // Exactly one balance deduction; no attendance sync and no notification here.
         updateBalanceOnApproval(leave);
+        assertBalanceMatchesApprovedLeaves(leave);
         return leave;
     }
 
@@ -405,7 +461,7 @@ public class LeaveServiceImpl implements LeaveService {
 
         leave.setLeaveStatus(Leave.LeaveStatus.REJECTED);
         leave.setApprovedBy(approver);
-        leave.setApprovedOn(LocalDate.now());
+        leave.setApprovedOn(LocalDate.now(clock));
         leave.setApproverRemarks(remarks);
 
         leaveRepository.save(leave);
@@ -678,7 +734,7 @@ public class LeaveServiceImpl implements LeaveService {
         // Default FY start month = April (4)
         int startMonth = Optional.ofNullable(policy.getFinancialYearStartMonth()).orElse(4);
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         int startYear = (today.getMonthValue() >= startMonth) ? today.getYear() : today.getYear() - 1;
 
         return LocalDate.of(startYear, startMonth, 1);
@@ -691,19 +747,42 @@ public class LeaveServiceImpl implements LeaveService {
 
     @Override
     public LocalDate getLeaveYearStartDate(Long orgId) {
-        OrganisationPolicy policy = organisationPolicyRepository.findByOrganisationId(orgId)
-                .orElseThrow(() -> new ResourceNotFoundException("OrganisationPolicy", "organisationId", orgId));
-
-        log.info("Organisation Policy retrieved: {}", policy);
-
-        // Prefer leave-year start; fallback to FY start if null; default = April (4)
-        int startMonth = Optional.ofNullable(policy.getLeaveYearStartMonth())
-                .orElse(Optional.ofNullable(policy.getFinancialYearStartMonth()).orElse(4));
-
-        LocalDate today = LocalDate.now();
+        int startMonth = getLeaveYearStartMonth(orgId);
+        LocalDate today = LocalDate.now(clock);
         int startYear = (today.getMonthValue() >= startMonth) ? today.getYear() : today.getYear() - 1;
 
         return LocalDate.of(startYear, startMonth, 1);
+    }
+
+    @Override
+    public String getLeaveYearForDate(Long orgId, LocalDate date) {
+        LocalDate lyStart = getLeaveYearStartDate(orgId);
+        while (date.isBefore(lyStart)) {
+            lyStart = lyStart.minusYears(1);
+        }
+        LocalDate lyEnd = lyStart.plusYears(1).minusDays(1);
+        while (date.isAfter(lyEnd)) {
+            lyStart = lyStart.plusYears(1);
+            lyEnd = lyStart.plusYears(1).minusDays(1);
+        }
+        return formatLeaveYear(lyStart);
+    }
+
+    private LocalDate getLeaveYearStartDate(Long orgId, String leaveYear) {
+        int startYear = Integer.parseInt(leaveYear.substring(2, 6));
+        return LocalDate.of(startYear, getLeaveYearStartMonth(orgId), 1);
+    }
+
+    private int getLeaveYearStartMonth(Long orgId) {
+        OrganisationPolicy policy = organisationPolicyRepository.findByOrganisationId(orgId)
+                .orElseThrow(() -> new ResourceNotFoundException("OrganisationPolicy", "organisationId", orgId));
+        return Optional.ofNullable(policy.getLeaveYearStartMonth())
+                .orElse(Optional.ofNullable(policy.getFinancialYearStartMonth()).orElse(4));
+    }
+
+    private String formatLeaveYear(LocalDate leaveYearStart) {
+        LocalDate leaveYearEnd = leaveYearStart.plusYears(1).minusDays(1);
+        return String.format("LY%d-%02d", leaveYearStart.getYear(), leaveYearEnd.getYear() % 100);
     }
 
     @Override
@@ -714,7 +793,13 @@ public class LeaveServiceImpl implements LeaveService {
     @Override
     public void validateLeaveAgainstTypePolicy(Employee emp, LeaveType type, LeaveRequestDTO req, double days,
             OrganisationPolicy policy) {
+        Long orgId = emp.getOrganisation().getId();
+        validateLeaveAgainstTypePolicy(emp, type, req, days, policy,
+                getLeaveYearForDate(orgId, req.getStartDate()));
+    }
 
+    private void validateLeaveAgainstTypePolicy(Employee emp, LeaveType type, LeaveRequestDTO req, double days,
+            OrganisationPolicy policy, String leaveYear) {
         // 1️⃣ Gender applicability
         if (type.getApplicableGender() != LeaveType.ApplicableGender.ALL &&
                 !emp.getGender().toString().equalsIgnoreCase(type.getApplicableGender().name())) {
@@ -764,17 +849,15 @@ public class LeaveServiceImpl implements LeaveService {
         // 8️⃣ Validity days (for comp-off, special leaves)
         if (type.getValidityDays() != null) {
             LocalDate expiry = req.getStartDate().plusDays(type.getValidityDays());
-            if (LocalDate.now().isAfter(expiry)) {
+            if (LocalDate.now(clock).isAfter(expiry)) {
                 throw new InvalidOperationException(
                         "This leave type expired after " + type.getValidityDays() + " days of accrual.");
             }
         }
 
-        Long orgId = emp.getOrganisation().getId();
-        String leaveYear = getCurrentLeaveYear(orgId);
         getEmployeeLeaveBalance(emp.getId(), type.getId(), leaveYear);
         leaveBalanceCalculator.validateLeaveRequest(
-                emp, type, days, leaveYear, getLeaveYearStartDate(orgId));
+                emp, type, days, leaveYear, getLeaveYearStartDate(emp.getOrganisation().getId(), leaveYear));
     }
 
     // ========================
@@ -879,9 +962,7 @@ public class LeaveServiceImpl implements LeaveService {
 
     @Override
     public String getCurrentLeaveYear(Long orgId) {
-        LocalDate start = getLeaveYearStartDate(orgId);
-        LocalDate end = getLeaveYearEndDate(orgId);
-        return String.format("LY%d-%02d", start.getYear(), end.getYear() % 100);
+        return formatLeaveYear(getLeaveYearStartDate(orgId));
     }
 
     @Override
@@ -911,7 +992,7 @@ public class LeaveServiceImpl implements LeaveService {
     public void validateLeaveDates(LocalDate start, LocalDate end) {
         if (start.isAfter(end))
             throw new InvalidDateRangeException("Start date cannot be after end date.");
-        if (start.isBefore(LocalDate.now()))
+        if (start.isBefore(LocalDate.now(clock)))
             throw new InvalidDateRangeException("Cannot apply leave for past dates.");
     }
 
@@ -931,15 +1012,75 @@ public class LeaveServiceImpl implements LeaveService {
     // bal.getClosingBalance());
     // }
 
+    /**
+     * Save-time assertions for a new leave. Extracted as a static method so the
+     * guards are unit-testable without booting the service graph.
+     */
+    static void assertLeaveReadyToSave(Leave leave) {
+        if (leave.getLeaveYear() == null || leave.getLeaveYear().isBlank()) {
+            throw new IllegalStateException("leaveYear must be set");
+        }
+        if (leave.getAppliedOn() == null) {
+            throw new IllegalStateException("appliedOn must be set");
+        }
+        if (leave.getStartDate() == null || leave.getEndDate() == null) {
+            throw new IllegalStateException("startDate and endDate must be set");
+        }
+        if (leave.getStartDate().isAfter(leave.getEndDate())) {
+            throw new IllegalStateException("startDate must not be after endDate");
+        }
+        // Past start dates are legitimate for admin/back-dated settlement paths;
+        // only the employee-facing applyLeave validates "no past dates".
+    }
+
+    private void validateLeaveYearMatchesStartDate(Leave leave) {
+        if (leave.getLeaveYear() == null || leave.getLeaveYear().isBlank()) {
+            throw new IllegalStateException("leaveYear must be set");
+        }
+        String expected = getLeaveYearForDate(leave.getOrganisation().getId(), leave.getStartDate());
+        if (!expected.equals(leave.getLeaveYear())) {
+            throw new IllegalStateException("Leave " + leave.getId() + " has leaveYear " + leave.getLeaveYear()
+                    + " but its start date " + leave.getStartDate() + " belongs to " + expected);
+        }
+    }
+
+    private void requireNoApprovedOverlap(Leave leave) {
+        if (leaveRepository.existsOverlappingApprovedLeave(
+                leave.getEmployee().getId(),
+                leave.getLeaveType().getId(),
+                leave.getStartDate(),
+                leave.getEndDate(),
+                leave.getId())) {
+            throw new OverlappingLeaveException();
+        }
+    }
+
+    private void requireBalanceRow(Leave leave) {
+        // Take the write lock here, before any balance read, so a concurrent
+        // approval cannot leave this transaction holding a stale managed entity.
+        balanceRepository.findByEmployeeAndLeaveTypeAndLeaveYearForUpdate(
+                leave.getEmployee(), leave.getLeaveType(), leave.getLeaveYear())
+                .orElseThrow(() -> new ResourceNotFoundException("EmployeeLeaveBalance", "employeeCode",
+                        leave.getEmployee().getEmployeeCode()));
+    }
+
+    private void assertBalanceMatchesApprovedLeaves(Leave leave) {
+        balanceGuard.checkBalance(leave.getEmployee().getId(), leave.getLeaveType().getId(), leave.getLeaveYear())
+                .ifPresent(violation -> {
+                    throw new IllegalStateException(
+                            "Leave balance invariant violated after balance mutation: " + violation.getMessage());
+                });
+    }
+
     private void updateBalanceOnApproval(Leave leave) {
-        String ly = getCurrentLeaveYear(leave.getEmployee().getOrganisation().getId());
+        String ly = leave.getLeaveYear();
         EmployeeLeaveBalance bal = balanceRepository
-                .findByEmployeeAndLeaveTypeAndLeaveYear(leave.getEmployee(), leave.getLeaveType(), ly)
+                .findByEmployeeAndLeaveTypeAndLeaveYearForUpdate(leave.getEmployee(), leave.getLeaveType(), ly)
                 .orElseThrow(() -> new ResourceNotFoundException("EmployeeLeaveBalance", "employeeCode",
                         leave.getEmployee().getEmployeeCode()));
         bal.setAvailed(bal.getAvailed() + leave.getLeaveDays());
         bal.setClosingBalance(bal.getClosingBalance() - leave.getLeaveDays());
-        bal.setLastUpdatedOn(LocalDateTime.now());
+        bal.setLastUpdatedOn(LocalDateTime.now(clock));
         balanceRepository.save(bal);
     }
 

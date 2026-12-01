@@ -75,6 +75,50 @@ public interface LeaveRepository extends JpaRepository<Leave, Long> {
                         """)
         List<Leave> findOverlappingLeaves(Long employeeId, LocalDate startDate, LocalDate endDate);
 
+        /**
+         * I4 guard: no two APPROVE leaves may overlap for the same employee and
+         * leave type. {@code excludeLeaveId} lets approval ignore the leave being
+         * approved and lets edit ignore the record being replaced.
+         */
+        @Query("""
+                            SELECT CASE WHEN COUNT(l) > 0 THEN true ELSE false END
+                            FROM Leave l
+                            WHERE l.employee.id = :employeeId
+                              AND l.leaveType.id = :leaveTypeId
+                              AND l.leaveStatus = 'APPROVE'
+                              AND (:excludeLeaveId IS NULL OR l.id <> :excludeLeaveId)
+                              AND (
+                                  (l.startDate BETWEEN :startDate AND :endDate)
+                                  OR (l.endDate BETWEEN :startDate AND :endDate)
+                                  OR (l.startDate <= :startDate AND l.endDate >= :endDate)
+                              )
+                        """)
+        boolean existsOverlappingApprovedLeave(
+                        @Param("employeeId") Long employeeId,
+                        @Param("leaveTypeId") Long leaveTypeId,
+                        @Param("startDate") LocalDate startDate,
+                        @Param("endDate") LocalDate endDate,
+                        @Param("excludeLeaveId") Long excludeLeaveId);
+
+        List<Leave> findByOrganisationIdAndLeaveYear(Long organisationId, String leaveYear);
+
+        @Query("SELECT l FROM Leave l WHERE l.organisation.id = :orgId " +
+                        "AND l.leaveYear = :leaveYear AND l.leaveStatus = 'APPROVE'")
+        List<Leave> findApprovedLeavesByOrganisationAndLeaveYear(
+                        @Param("orgId") Long orgId,
+                        @Param("leaveYear") String leaveYear);
+
+        @Query("SELECT DISTINCT l.leaveYear FROM Leave l " +
+                        "WHERE l.organisation.id = :orgId AND l.leaveYear IS NOT NULL AND l.leaveYear <> ''")
+        List<String> findDistinctLeaveYearsByOrganisationId(@Param("orgId") Long orgId);
+
+        @Query("SELECT l.employee.id, COALESCE(SUM(l.leaveDays), 0) FROM Leave l " +
+                        "WHERE l.organisation.id = :orgId AND l.leaveYear = :leaveYear " +
+                        "AND l.leaveStatus = 'APPROVE' GROUP BY l.employee.id")
+        List<Object[]> sumApprovedLeaveDaysByEmployee(
+                        @Param("orgId") Long orgId,
+                        @Param("leaveYear") String leaveYear);
+
         @Query("""
                         SELECT l FROM Leave l
                         WHERE l.employee.id = :employeeId
