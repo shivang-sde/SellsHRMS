@@ -781,9 +781,9 @@ public class LeaveServiceImpl implements LeaveService {
     }
 
     private String formatLeaveYear(LocalDate leaveYearStart) {
-        LocalDate leaveYearEnd = leaveYearStart.plusYears(1).minusDays(1);
-        return String.format("LY%d-%02d", leaveYearStart.getYear(), leaveYearEnd.getYear() % 100);
-    }
+    // Match historical convention: LY<startYear>-<(startYear+1)>
+    return String.format("LY%d-%02d", leaveYearStart.getYear(), (leaveYearStart.getYear() + 1) % 100);
+}
 
     @Override
     public LocalDate getLeaveYearEndDate(Long orgId) {
