@@ -12,6 +12,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Comparator;
 import java.util.Locale;
 import java.util.Set;
 
@@ -199,8 +200,16 @@ public class EmployeeGreetingOccasionService {
                 rows.add(row);
             }
         }
-        rows.sort(java.util.Comparator.comparing(ReviewRow::employeeName, String.CASE_INSENSITIVE_ORDER)
-                .thenComparing(ReviewRow::occasionKey));
+        rows.sort(
+    Comparator.comparing(
+            ReviewRow::employeeName,
+            Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)
+        )
+        .thenComparing(
+            ReviewRow::occasionKey,
+            Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)
+        )
+);
         return List.copyOf(rows);
     }
 
