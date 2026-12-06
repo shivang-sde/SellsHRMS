@@ -136,6 +136,22 @@ class GreetingTemplateRendererTest {
     }
 
     @Test
+    void rendersSubjectAndRecipientAliasesSeparately() {
+        RenderedGreeting rendered = renderer.render(
+                "Celebrating {{subjectEmployeeName}}",
+                "<p>Hi {{recipientEmployeeName}}, let us celebrate {{subjectEmployeeName}}.</p>",
+                Map.of(
+                        "recipientEmployeeName", "Aarav",
+                        "subjectEmployeeName", "Riya",
+                        "organisationName", "Northwind",
+                        "occasionName", "Birthday",
+                        "currentYear", "2026"));
+
+        assertEquals("Celebrating Riya", rendered.subject());
+        assertTrue(rendered.htmlBody().contains("Hi Aarav, let us celebrate Riya."));
+    }
+
+    @Test
     void detectsUnresolvedTokensInEitherSubjectOrRenderedHtml() {
         assertTrue(renderer.hasUnresolvedPlaceholders("Hello {{firstName}}", "<p>Hello</p>"));
         assertTrue(renderer.hasUnresolvedPlaceholders("Hello", "<p>{{employeeName}}</p>"));

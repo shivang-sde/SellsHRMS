@@ -3,6 +3,21 @@
    Token-based page component.
    ========================================================================== */
 
+#leaveTypeFaq .accordion-button {
+    background: var(--hrms-surface);
+    font-size: 0.95rem;
+}
+
+#leaveTypeFaq .accordion-button:not(.collapsed) {
+    background: var(--hrms-surface-soft);
+    color: var(--hrms-info);
+}
+
+#leaveTypeFaq .accordion-item {
+    border-radius: var(--hrms-radius-lg);
+    overflow: hidden;
+}
+
 .leave-card {
   border: 1px solid var(--hrms-line);
   border-radius: var(--hrms-radius-lg);

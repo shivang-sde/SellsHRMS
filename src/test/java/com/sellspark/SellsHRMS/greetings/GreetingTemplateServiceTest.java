@@ -23,12 +23,16 @@ import com.sellspark.SellsHRMS.config.UserPrincipal;
 import com.sellspark.SellsHRMS.entity.Organisation;
 import com.sellspark.SellsHRMS.entity.Employee;
 import com.sellspark.SellsHRMS.entity.User;
+import com.sellspark.SellsHRMS.dto.greetings.GreetingTemplateOverrideRequest;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingOccasion;
+import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateAudience;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateDefault;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateMode;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateOverride;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingOccasionRepository;
 import com.sellspark.SellsHRMS.repository.EmployeeRepository;
+import com.sellspark.SellsHRMS.repository.greetings.GreetingAssetRepository;
+import com.sellspark.SellsHRMS.repository.greetings.GreetingTemplateAttachmentRepository;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingTemplateDefaultRepository;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingTemplateOverrideRepository;
 import com.sellspark.SellsHRMS.service.greetings.GreetingAdministratorContext;
@@ -48,6 +52,10 @@ class GreetingTemplateServiceTest {
     private GreetingTemplateDefaultRepository defaultRepository;
     @Mock
     private GreetingTemplateOverrideRepository overrideRepository;
+    @Mock
+    private GreetingTemplateAttachmentRepository attachmentRepository;
+    @Mock
+    private GreetingAssetRepository assetRepository;
     @Mock
     private EmployeeRepository employeeRepository;
     @Mock
@@ -74,6 +82,7 @@ class GreetingTemplateServiceTest {
                 .id(50L)
                 .organisation(organisation)
                 .occasion(occasion)
+                .audience(GreetingTemplateAudience.PERSONAL)
                 .templateMode(GreetingTemplateMode.CUSTOM)
                 .customSubject("Our custom subject")
                 .customHtmlBody("<p>Saved custom content</p>")
@@ -86,17 +95,20 @@ class GreetingTemplateServiceTest {
                 .thenReturn(Optional.of(occasion));
         when(defaultRepository.findByIdAndOccasionKeyAndActiveTrue(selected.getId(), occasion.getOccasionKey()))
                 .thenReturn(Optional.of(selected));
-        when(overrideRepository.findByOrganisation_IdAndOccasion_Id(organisation.getId(), occasion.getId()))
+        when(overrideRepository.findByOrganisation_IdAndOccasion_IdAndAudience(
+                organisation.getId(), occasion.getId(), GreetingTemplateAudience.PERSONAL))
                 .thenReturn(Optional.of(existing));
         when(overrideRepository.save(any(GreetingTemplateOverride.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        GreetingTemplateOverride result = service.selectDefault(principal, occasion.getId(), selected.getId());
+        var result = service.saveOverride(principal, occasion.getId(),
+                new GreetingTemplateOverrideRequest(GreetingTemplateAudience.PERSONAL,
+                        GreetingTemplateMode.DEFAULT, selected.getId(), null, null));
 
-        assertEquals(GreetingTemplateMode.DEFAULT, result.getTemplateMode());
-        assertEquals(selected, result.getDefaultTemplate());
-        assertEquals("Our custom subject", result.getCustomSubject());
-        assertEquals("<p>Saved custom content</p>", result.getCustomHtmlBody());
+        assertEquals(GreetingTemplateMode.DEFAULT, result.templateMode());
+        assertEquals(selected.getId(), result.defaultTemplateId());
+        assertEquals("Our custom subject", result.savedCustomSubject());
+        assertEquals("<p>Saved custom content</p>", result.savedCustomHtmlBody());
         verify(overrideRepository).save(existing);
     }
 
@@ -128,7 +140,8 @@ class GreetingTemplateServiceTest {
                 .thenReturn(new GreetingAdministratorContext(user, organisation));
         when(occasionRepository.findByIdAndOrganisation_Id(occasion.getId(), organisation.getId()))
                 .thenReturn(Optional.of(occasion));
-        when(overrideRepository.findByOrganisation_IdAndOccasion_Id(organisation.getId(), occasion.getId()))
+        when(overrideRepository.findByOrganisation_IdAndOccasion_IdAndAudience(
+                organisation.getId(), occasion.getId(), GreetingTemplateAudience.PERSONAL))
                 .thenReturn(Optional.empty());
         when(defaultRepository.findTopByOccasionKeyAndActiveTrueOrderByVersionDesc(occasion.getOccasionKey()))
                 .thenReturn(Optional.of(defaultTemplate));
@@ -188,7 +201,8 @@ class GreetingTemplateServiceTest {
                 .thenReturn(new GreetingAdministratorContext(user, organisation));
         when(occasionRepository.findByIdAndOrganisation_Id(occasion.getId(), organisation.getId()))
                 .thenReturn(Optional.of(occasion));
-        when(overrideRepository.findByOrganisation_IdAndOccasion_Id(organisation.getId(), occasion.getId()))
+        when(overrideRepository.findByOrganisation_IdAndOccasion_IdAndAudience(
+                organisation.getId(), occasion.getId(), GreetingTemplateAudience.PERSONAL))
                 .thenReturn(Optional.empty());
         when(defaultRepository.findTopByOccasionKeyAndActiveTrueOrderByVersionDesc(occasion.getOccasionKey()))
                 .thenReturn(Optional.of(defaultTemplate));
@@ -248,6 +262,7 @@ class GreetingTemplateServiceTest {
                 .id(50L)
                 .organisation(organisation)
                 .occasion(occasion)
+                .audience(GreetingTemplateAudience.PERSONAL)
                 .templateMode(GreetingTemplateMode.CUSTOM)
                 .customSubject("Our Christmas greeting")
                 .customHtmlBody(html)
@@ -257,7 +272,8 @@ class GreetingTemplateServiceTest {
                 .thenReturn(new GreetingAdministratorContext(user, organisation));
         when(occasionRepository.findByIdAndOrganisation_Id(occasion.getId(), organisation.getId()))
                 .thenReturn(Optional.of(occasion));
-        when(overrideRepository.findByOrganisation_IdAndOccasion_Id(organisation.getId(), occasion.getId()))
+        when(overrideRepository.findByOrganisation_IdAndOccasion_IdAndAudience(
+                organisation.getId(), occasion.getId(), GreetingTemplateAudience.PERSONAL))
                 .thenReturn(Optional.of(custom));
 
         GreetingTemplateService.GreetingTemplateView result = service.getSelectionView(principal, occasion.getId());
@@ -282,7 +298,8 @@ class GreetingTemplateServiceTest {
                 .thenReturn(new GreetingAdministratorContext(user, organisation));
         when(occasionRepository.findByIdAndOrganisation_Id(occasion.getId(), organisation.getId()))
                 .thenReturn(Optional.of(occasion));
-        when(overrideRepository.findByOrganisation_IdAndOccasion_Id(organisation.getId(), occasion.getId()))
+        when(overrideRepository.findByOrganisation_IdAndOccasion_IdAndAudience(
+                organisation.getId(), occasion.getId(), GreetingTemplateAudience.PERSONAL))
                 .thenReturn(Optional.empty());
         when(defaultRepository.findTopByOccasionKeyAndActiveTrueOrderByVersionDesc(occasion.getOccasionKey()))
                 .thenReturn(Optional.empty());

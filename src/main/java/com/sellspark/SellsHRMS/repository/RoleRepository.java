@@ -16,6 +16,8 @@ public interface RoleRepository extends JpaRepository<Role, Long> {
 
     List<Role> findByOrganisationId(Long organisationId);
 
+    List<Role> findByOrganisationIdOrderByIdDesc(Long organisationId);
+
     Optional<Role> findByOrganisationIdAndNameIgnoreCase(Long organisationId, String name);
 
     long countByOrganisationId(Long organisationId);

@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
@@ -44,6 +46,7 @@ import com.sellspark.SellsHRMS.entity.greetings.GreetingOccasion;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingOccasionCatalog;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingOccurrence;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingRecurrenceType;
+import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateAudience;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateDefault;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateMode;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateOverride;
@@ -76,7 +79,7 @@ import com.sellspark.SellsHRMS.service.greetings.GreetingSmtpSender.SmtpSendResu
 @DataJpaTest(properties = {
         "spring.flyway.enabled=false",
         "spring.jpa.hibernate.ddl-auto=create-drop",
-        "spring.datasource.url=jdbc:h2:mem:greetingpipeline;MODE=MySQL;DB_CLOSE_DELAY=-1"
+        "spring.datasource.url=jdbc:h2:mem:greetingpipeline;MODE=MySQL;NON_KEYWORDS=MONTH,YEAR;DB_CLOSE_DELAY=-1"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.ANY)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -261,6 +264,54 @@ class GreetingDeliveryPipelineTest {
     }
 
     @Test
+    void employeeOccurrenceFansOutToPersonalAndTeamWithTheSubjectName() {
+        Organisation organisation = saveOrganisation("Employee occasion tenant");
+        Employee subject = saveEmployee(organisation, "B-1", "subject@example.com",
+                Employee.EmployeeStatus.ACTIVE, false);
+        subject.setFirstName("Maya");
+        subject.setLastName("Rao");
+        employeeRepository.saveAndFlush(subject);
+        saveEmployee(organisation, "B-2", "colleague@example.com", Employee.EmployeeStatus.ACTIVE, false);
+        GreetingOccasion occasion = saveOccasion(organisation, "EMPLOYEE_BIRTHDAY", null);
+        overrideRepository.saveAndFlush(GreetingTemplateOverride.builder()
+                .organisation(organisation)
+                .occasion(occasion)
+                .audience(GreetingTemplateAudience.PERSONAL)
+                .templateMode(GreetingTemplateMode.CUSTOM)
+                .customSubject("Happy birthday {{subjectEmployeeName}}")
+                .customHtmlBody("<p>Hello {{employeeName}}</p>")
+                .build());
+        overrideRepository.saveAndFlush(GreetingTemplateOverride.builder()
+                .organisation(organisation)
+                .occasion(occasion)
+                .audience(GreetingTemplateAudience.TEAM)
+                .templateMode(GreetingTemplateMode.CUSTOM)
+                .customSubject("Celebrate {{subjectEmployeeName}}")
+                .customHtmlBody("<p>It is {{subjectEmployeeName}}'s day, {{employeeName}}</p>")
+                .build());
+        GreetingOccurrence occurrence = saveOccurrence(organisation, occasion);
+        occurrence.setSubjectEmployeeId(subject.getId());
+        occurrenceRepository.saveAndFlush(occurrence);
+
+        deliveryProperties.setEnabled(true);
+        deliveryProperties.getScheduler().setEnabled(true);
+        when(smtpSender.send(any(), anyString(), anyString(), anyString(), anyString(), anyList()))
+                .thenReturn(new SmtpSendResult(DeliveryOutcome.SENT, null));
+
+        deliveryWorker.scheduledProcess();
+
+        List<GreetingDelivery> deliveries = deliveriesFor(organisation, occurrence);
+        assertEquals(2, deliveries.size());
+        Map<Long, GreetingDelivery> byEmployee = deliveries.stream()
+                .collect(Collectors.toMap(delivery -> delivery.getEmployee().getId(), delivery -> delivery));
+        assertEquals(GreetingTemplateAudience.PERSONAL, byEmployee.get(subject.getId()).getAudience());
+        assertTrue(deliveries.stream().allMatch(delivery -> delivery.getStatus() == GreetingDeliveryStatus.SENT));
+        assertTrue(deliveries.stream().anyMatch(delivery -> delivery.getAudience() == GreetingTemplateAudience.TEAM));
+        verify(smtpSender, times(2)).send(eq(organisation.getId()), anyString(), anyString(),
+                org.mockito.ArgumentMatchers.contains("Maya Rao"), anyString(), anyList());
+    }
+
+    @Test
     void preparingTwiceDoesNotDuplicateDeliveries() {
         Organisation organisation = saveOrganisation("Idempotent tenant");
         saveEmployee(organisation, "I-1", "idempotent@example.com", Employee.EmployeeStatus.ACTIVE, false);
@@ -312,7 +363,7 @@ class GreetingDeliveryPipelineTest {
         deliveryProperties.setEnabled(true);
         deliveryProperties.getScheduler().setEnabled(true);
         when(smtpSender.send(eq(organisation.getId()), eq("scheduled@example.com"), eq("S-1 Employee"),
-                anyString(), anyString()))
+                anyString(), anyString(), anyList()))
                 .thenReturn(new SmtpSendResult(DeliveryOutcome.SENT, null));
 
         deliveryWorker.scheduledProcess();
@@ -332,7 +383,7 @@ class GreetingDeliveryPipelineTest {
         org.mockito.ArgumentCaptor<String> subject = org.mockito.ArgumentCaptor.forClass(String.class);
         org.mockito.ArgumentCaptor<String> htmlBody = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(smtpSender, times(1)).send(eq(organisation.getId()), eq("scheduled@example.com"),
-                eq(recipient.getFirstName() + " Employee"), subject.capture(), htmlBody.capture());
+                eq(recipient.getFirstName() + " Employee"), subject.capture(), htmlBody.capture(), anyList());
         assertEquals("SCHEDULED_DAY wishes for " + recipient.getFirstName() + " Employee", subject.getValue());
         assertTrue(htmlBody.getValue().contains("Scheduled tenant"));
         assertTrue(htmlBody.getValue().contains(recipient.getFirstName()));

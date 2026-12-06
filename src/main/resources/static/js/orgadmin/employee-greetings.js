@@ -14,6 +14,12 @@
     const occasionModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('greetingOccasionModal'));
     const templateModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('greetingTemplateModal'));
     const scheduleModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('greetingScheduleModal'));
+    const occasionImportModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('greetingOccasionImportModal'));
+    const templateMappingModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('greetingTemplateMappingModal'));
+    const assetModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('greetingAssetModal'));
+    const employeeOccasionConfigModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('employeeOccasionConfigModal'));
+    const employeeOccasionOverrideModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('employeeOccasionOverrideModal'));
+    const employeeOccasionBulkModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('employeeOccasionBulkModal'));
 
     let overview = { systemOccasions: [], organisationOccasions: [] };
     let occurrences = [];
@@ -27,6 +33,18 @@
     let previewTimer = null;
     let loadedTemplateHtml = false;
     let bodySelectionRange = null;
+    let currentAudience = 'PERSONAL';
+    let audienceTemplates = [];
+    let attachmentAssets = [];
+    let currentAttachmentIds = [];
+    let assetMode = 'INLINE_IMAGE';
+    let assetPickerTarget = 'body';
+    let templateDirty = false;
+    let occasionImportReady = false;
+    let mappingImportReady = false;
+    let employeeOccasions = [];
+    let selectedEmployeeOccasion = null;
+    let employeeOccasionBulkReady = false;
 
     const galleryTemplates = [
         { id: 'diwali', category: 'Indian festivals', name: 'Festival of lights', className: 'gallery-diwali', motif: 'Lamps' },
@@ -43,16 +61,26 @@
         {
             name: 'Employee',
             variables: [
-                ['employeeName', 'Full name'],
-                ['firstName', 'First name'],
-                ['lastName', 'Last name'],
-                ['employeeCode', 'Employee code'],
-                ['employeeEmail', 'Work email'],
-                ['departmentName', 'Department'],
-                ['designationName', 'Job title'],
-                ['managerName', 'Manager name'],
-                ['joiningDate', 'Date of joining'],
-                ['yearsOfService', 'Years of service']
+                ['employeeName', 'Recipient name'],
+                ['recipientEmployeeName', 'Recipient full name'],
+                ['firstName', 'Recipient first name'],
+                ['lastName', 'Recipient last name'],
+                ['employeeCode', 'Recipient employee code'],
+                ['employeeEmail', 'Recipient work email'],
+                ['departmentName', 'Recipient department'],
+                ['designationName', 'Recipient job title'],
+                ['managerName', 'Recipient manager'],
+                ['joiningDate', 'Recipient joining date'],
+                ['yearsOfService', 'Recipient years of service']
+            ]
+        },
+        {
+            name: 'Person the occasion is about',
+            variables: [
+                ['subjectEmployeeName', 'Subject full name'],
+                ['subjectEmployeeFirstName', 'Subject first name'],
+                ['subjectEmployeeLastName', 'Subject last name'],
+                ['subjectEmployeeCode', 'Subject employee code']
             ]
         },
         {
@@ -73,13 +101,49 @@
 
     async function initialize() {
         bindEvents();
-        await Promise.all([loadSmtpStatus(), loadOverview(), loadOccurrences()]);
+        await Promise.all([loadSmtpStatus(), loadOverview(), loadOccurrences(), loadEmployeeOccasions()]);
         renderTemplateGallery();
         renderPlaceholderCatalogue();
+        handleSetupGuideDeepLink();
+    }
+
+    // Links from the Setup Guide open the matching action instead of only the page.
+    function handleSetupGuideDeepLink() {
+        const action = new URLSearchParams(window.location.search).get('action');
+        if (!action) return;
+        if (action === 'import-occasions') {
+            openOccasionImport();
+        } else if (action === 'import-templates') {
+            openTemplateMappingImport();
+        } else if (action === 'employee-occasions') {
+            document.getElementById('employeeOccasionsTitle')
+                ?.closest('section')
+                ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
     }
 
     function bindEvents() {
         document.getElementById('createGreetingButton').addEventListener('click', () => openOccasionEditor());
+        document.getElementById('importOccasionsButton').addEventListener('click', openOccasionImport);
+        document.getElementById('importTemplatesButton').addEventListener('click', openTemplateMappingImport);
+        document.getElementById('previewOccasionImportButton').addEventListener('click', previewOccasionImport);
+        document.getElementById('confirmOccasionImportButton').addEventListener('click', confirmOccasionImport);
+        document.getElementById('previewTemplateMappingButton').addEventListener('click', previewTemplateMapping);
+        document.getElementById('confirmTemplateMappingButton').addEventListener('click', confirmTemplateMapping);
+        document.getElementById('previewTemplateImportButton').addEventListener('click', previewTemplateImport);
+        document.getElementById('confirmTemplateImportButton').addEventListener('click', confirmTemplateImport);
+        document.getElementById('uploadAttachmentButton').addEventListener('click', () => openAssetPicker('ATTACHMENT'));
+        document.getElementById('addTemplateAttachmentButton').addEventListener('click', addTemplateAttachment);
+        document.getElementById('templateAttachmentList').addEventListener('click', removeTemplateAttachment);
+        document.getElementById('uploadGreetingAssetButton').addEventListener('click', uploadGreetingAsset);
+        document.getElementById('greetingAssetGrid').addEventListener('click', chooseGreetingAsset);
+        document.querySelectorAll('[data-template-audience]').forEach(button =>
+            button.addEventListener('click', () => switchAudience(button.dataset.templateAudience)));
+        document.getElementById('greetingTemplateModal').addEventListener('hide.bs.modal', guardTemplateClose);
+        document.querySelectorAll('#greetingSubject, #greetingHtmlBody, #greetingBody').forEach(control =>
+            control.addEventListener('input', () => { templateDirty = true; }));
+        document.querySelectorAll('#greetingTitle, #greetingFont, #greetingAlignment, #greetingTextColour, #greetingBackgroundColour, #greetingDecorativeStyle')
+            .forEach(control => control.addEventListener('input', markTemplateDirty));
         document.getElementById('recurrenceType').addEventListener('change', updateRecurrenceFields);
         document.getElementById('greetingOccasionForm').addEventListener('submit', saveOccasion);
         document.getElementById('greetingScheduleForm').addEventListener('submit', saveOccurrence);
@@ -111,6 +175,21 @@
             button.addEventListener('click', setPreviewWidth));
         organisationBody.addEventListener('click', handleOrganisationAction);
         systemBody.addEventListener('click', handleSystemAction);
+        document.getElementById('employeeOccasionsBody').addEventListener('click', handleEmployeeOccasionAction);
+        document.getElementById('configureEmployeeOccasionsButton').addEventListener('click', configureEmployeeOccasions);
+        document.getElementById('reconcileEmployeeOccasionsButton').addEventListener('click', reconcileEmployeeOccasions);
+        document.getElementById('bulkEmployeeOccasionButton').addEventListener('click', openEmployeeOccasionBulk);
+        document.getElementById('employeeOccasionSearch').addEventListener('input', renderEmployeeOccasions);
+        document.getElementById('employeeOccasionFilter').addEventListener('change', renderEmployeeOccasions);
+        document.getElementById('employeeOccasionIssueFilter').addEventListener('change', renderEmployeeOccasions);
+        document.getElementById('employeeOccasionVerificationFilter').addEventListener('change', renderEmployeeOccasions);
+        document.getElementById('employeeOccasionSort').addEventListener('change', renderEmployeeOccasions);
+        document.getElementById('employeeOccasionConfigForm').addEventListener('submit', saveEmployeeOccasionConfig);
+        document.getElementById('employeeOccasionOverrideForm').addEventListener('submit', saveEmployeeOccasionOverride);
+        document.getElementById('removeEmployeeOccasionOverrideButton').addEventListener('click', removeEmployeeOccasionOverride);
+        document.getElementById('previewEmployeeOccasionBulkButton').addEventListener('click', previewEmployeeOccasionBulk);
+        document.getElementById('confirmEmployeeOccasionBulkButton').addEventListener('click', confirmEmployeeOccasionBulk);
+        document.getElementById('employeeOccasionAccuracy').addEventListener('change', updateEmployeeOccasionVerificationOptions);
     }
 
     async function loadSmtpStatus() {
@@ -395,28 +474,69 @@
 
     async function openTemplateEditor(occasion) {
         selectedOccasion = occasion;
+        currentAudience = 'PERSONAL';
         clearFormError('greetingTemplateFormError');
         try {
-            const [defaultsResponse, selectionResponse] = await Promise.all([
+            const [defaultsResponse, overridesResponse, selectionResponse] = await Promise.all([
                 axios.get(`${API}/occasions/${occasion.id}/templates/defaults`),
+                axios.get(`${API}/occasions/${occasion.id}/templates/audiences`),
                 axios.get(`${API}/occasions/${occasion.id}/templates/selection`)
             ]);
             templateDefaults = requireResponse(defaultsResponse).data || [];
+            audienceTemplates = requireResponse(overridesResponse).data || [];
             templateSelection = requireResponse(selectionResponse).data;
-            renderDefaultOptions(templateSelection.defaultTemplateId);
-            const isCustom = templateSelection.mode === 'CUSTOM';
-            document.getElementById(isCustom ? 'templateModeCustom' : 'templateModeDefault').checked = true;
-            document.getElementById('greetingSubject').value = isCustom
-                ? (templateSelection.savedCustomSubject || templateSelection.subject || '')
-                : (templateSelection.subject || '');
-            loadDesignerFromHtml(isCustom
-                ? (templateSelection.savedCustomHtmlBody || templateSelection.htmlBody || '')
-                : (templateSelection.htmlBody || ''));
-            handleTemplateModeChange();
+            await loadAttachmentAssets();
+            setAudienceTab(currentAudience);
+            applyAudienceTemplate();
+            templateDirty = false;
             templateModal.show();
         } catch (error) {
             showPageError(errorMessage(error, 'Could not load greeting templates.'));
         }
+    }
+
+    async function switchAudience(audience) {
+        if (!selectedOccasion || audience === currentAudience) return;
+        if (templateDirty && !window.confirm('Discard unsaved changes for this audience?')) return;
+        currentAudience = audience;
+        setAudienceTab(audience);
+        applyAudienceTemplate();
+        templateDirty = false;
+    }
+
+    function setAudienceTab(audience) {
+        currentAudience = audience;
+        document.querySelectorAll('[data-template-audience]').forEach(button => {
+            const active = button.dataset.templateAudience === audience;
+            button.classList.toggle('active', active);
+            button.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        const help = {
+            PERSONAL: 'Personal sends to the person the occasion is about.',
+            TEAM: 'Team sends to colleagues and excludes the subject by default.',
+            ORGANISATION: 'Organisation sends to every active employee with a valid work email.'
+        }[audience] || '';
+        document.getElementById('templateAudienceHelp').textContent = help;
+    }
+
+    function applyAudienceTemplate() {
+        renderDefaultOptions(null);
+        const record = audienceTemplates.find(item => item.audience === currentAudience);
+        const fallbackMode = templateSelection?.mode === 'CUSTOM' ? 'CUSTOM' : 'DEFAULT';
+        const mode = record?.templateMode || fallbackMode;
+        const subject = record
+            ? (mode === 'CUSTOM' ? (record.savedCustomSubject || record.subject || '') : (record.subject || ''))
+            : (templateSelection?.subject || '');
+        const html = record
+            ? (mode === 'CUSTOM' ? (record.savedCustomHtmlBody || record.htmlBody || '') : (record.htmlBody || ''))
+            : (templateSelection?.htmlBody || '');
+        document.getElementById(mode === 'CUSTOM' ? 'templateModeCustom' : 'templateModeDefault').checked = true;
+        renderDefaultOptions(record?.defaultTemplateId || templateSelection?.defaultTemplateId);
+        document.getElementById('greetingSubject').value = subject;
+        loadDesignerFromHtml(html);
+        currentAttachmentIds = record?.attachmentAssetIds || [];
+        renderAttachmentList();
+        handleTemplateModeChange();
     }
 
     function renderDefaultOptions(selectedId) {
@@ -580,10 +700,29 @@
                 showFormError('greetingTemplateFormError', 'Images must use an absolute HTTPS URL.');
                 return;
             }
-            const image = document.createElement('img');
-            image.src = src.trim();
-            image.alt = window.prompt('Enter alternative text for this image.') || '';
-            insertNodeAtBodySelection(image);
+            insertImageNode(src);
+        } else if (command === 'uploadImage') {
+            openAssetPicker('INLINE_IMAGE');
+            return;
+        } else if (command === 'assetLibrary') {
+            openAssetPicker('INLINE_IMAGE');
+            return;
+        } else if (command === 'insertTable') {
+            document.execCommand('insertHTML', false,
+                '<table role="presentation" width="100%" cellpadding="8" cellspacing="0" style="border-collapse:collapse">'
+                + '<tr><td style="border:1px solid #d7dee8"><strong>Heading</strong></td><td style="border:1px solid #d7dee8">Value</td></tr>'
+                + '<tr><td style="border:1px solid #d7dee8">Row</td><td style="border:1px solid #d7dee8">Content</td></tr></table>');
+        } else if (command === 'insertCta') {
+            const href = window.prompt('Enter the destination URL for the button.');
+            if (!href) return;
+            if (!isAllowedLink(href)) {
+                showFormError('greetingTemplateFormError', 'Buttons must use an absolute HTTP(S), mailto, or tel URL.');
+                return;
+            }
+            document.execCommand('insertHTML', false,
+                `<p style="text-align:center;margin:24px 0"><a href="${escapeAttribute(href)}" `
+                + 'style="background:#1f5fbf;color:#ffffff;padding:12px 22px;border-radius:6px;text-decoration:none;display:inline-block">'
+                + 'View the celebration</a></p>');
         } else {
             document.execCommand(command, false, null);
         }
@@ -644,6 +783,18 @@
         }
     }
 
+    function isAllowedImageSrc(value) {
+        return isHttpsUrl(value) || /^\/api\/org-admin\/greetings\/assets\/\d+\/content$/.test(value.trim());
+    }
+
+    function insertImageNode(src) {
+        const image = document.createElement('img');
+        image.src = src.trim();
+        image.alt = window.prompt('Enter alternative text for this image.') || '';
+        image.style.maxWidth = '100%';
+        insertNodeAtBodySelection(image);
+    }
+
     function sanitizeEditorMarkup(html) {
         const template = document.createElement('template');
         template.innerHTML = String(html == null ? '' : html);
@@ -676,7 +827,7 @@
                 } else if (name === 'href') {
                     allowed = tag === 'a' && isAllowedLink(value);
                 } else if (name === 'src') {
-                    allowed = tag === 'img' && isHttpsUrl(value);
+                    allowed = tag === 'img' && isAllowedImageSrc(value);
                 } else if (name === 'alt') {
                     allowed = tag === 'img';
                 } else if (['width', 'height', 'align'].includes(name)) {
@@ -746,30 +897,51 @@
     }
 
     async function saveCustomTemplate() {
-    if (!selectedOccasion || busy) return;
-    if (!document.getElementById('templateModeCustom').checked) {
-        showFormError('greetingTemplateFormError', 'Choose custom template mode before saving.');
-        window.showToast('warning', 'Choose custom template mode before saving.');
-        return;
+        if (!selectedOccasion || busy) return;
+        if (!document.getElementById('templateModeCustom').checked) {
+            showFormError('greetingTemplateFormError', 'Choose custom template mode before saving.');
+            window.showToast('warning', 'Choose custom template mode before saving.');
+            return;
+        }
+        const htmlBody = document.getElementById('greetingAdvancedSource').checked
+            ? document.getElementById('greetingHtmlBody').value
+            : buildDesignedHtml();
+        await perform(async () => {
+            const saved = requireResponse(await axios.put(
+                `${API}/occasions/${selectedOccasion.id}/templates/audience/${currentAudience}`,
+                {
+                    audience: currentAudience,
+                    templateMode: 'CUSTOM',
+                    customSubject: document.getElementById('greetingSubject').value,
+                    customHtmlBody: htmlBody
+                })).data;
+            mergeAudienceTemplate(saved);
+            currentAttachmentIds = saved.attachmentAssetIds || [];
+            renderAttachmentList();
+            templateDirty = false;
+            await loadOverview();
+            showFormError('greetingTemplateFormError', 'Custom template saved.', 'success');
+            window.showToast('success', 'Custom template saved.');
+        }, error => {
+            const message = errorMessage(error, 'Could not save template.');
+            showFormError('greetingTemplateFormError', message);
+            window.showToast('error', message);
+        });
     }
-    const htmlBody = document.getElementById('greetingAdvancedSource').checked
-        ? document.getElementById('greetingHtmlBody').value
-        : buildDesignedHtml();
-    await perform(async () => {
-        await axios.put(`${API}/occasions/${selectedOccasion.id}/templates/custom`, {
-            subject: document.getElementById('greetingSubject').value,
-            htmlBody
-        }).then(requireResponse);
-        await loadOverview();
-        showFormError('greetingTemplateFormError', 'Custom template saved.', 'success');
-        window.showToast('success', 'Custom template saved.');
-    }, error => {
-        const message = errorMessage(error, 'Could not save template.');
-        showFormError('greetingTemplateFormError', message);
-        window.showToast('error', message);
-    });
-}
-    
+
+    function mergeAudienceTemplate(saved) {
+        if (!saved?.audience) return;
+        audienceTemplates = audienceTemplates.filter(item => item.audience !== saved.audience);
+        audienceTemplates.push(saved);
+        if (saved.audience === currentAudience) {
+            document.getElementById('greetingSubject').value =
+                saved.templateMode === 'CUSTOM' ? (saved.savedCustomSubject || saved.subject || '')
+                    : (saved.subject || '');
+            loadDesignerFromHtml(saved.templateMode === 'CUSTOM'
+                ? (saved.savedCustomHtmlBody || saved.htmlBody || '')
+                : (saved.htmlBody || ''));
+        }
+    }
 
     async function selectDefaultTemplate() {
         if (!selectedOccasion) return;
@@ -779,16 +951,18 @@
             return;
         }
         await perform(async () => {
-            await axios.put(`${API}/occasions/${selectedOccasion.id}/templates/default`, { defaultTemplateId }).then(requireResponse);
-            const selection = requireResponse(await axios.get(`${API}/occasions/${selectedOccasion.id}/templates/selection`)).data;
-            templateSelection = selection;
-            document.getElementById('templateModeDefault').checked = true;
-            document.getElementById('greetingSubject').value = selection.subject;
-            loadDesignerFromHtml(selection.htmlBody);
-            handleTemplateModeChange();
+            const saved = requireResponse(await axios.put(
+                `${API}/occasions/${selectedOccasion.id}/templates/audience/${currentAudience}`,
+                {
+                    audience: currentAudience,
+                    templateMode: 'DEFAULT',
+                    defaultTemplateId
+                })).data;
+            mergeAudienceTemplate(saved);
+            templateDirty = false;
             await loadOverview();
-            showFormError('greetingTemplateFormError', 'System default restored. Saved custom content was preserved.', 'success');
-            window.showToast('success', 'System default restored. Saved custom content was preserved.');
+            showFormError('greetingTemplateFormError', 'System default restored for this audience.', 'success');
+            window.showToast('success', 'System default restored for this audience.');
         }, error => showFormError('greetingTemplateFormError', errorMessage(error, 'Could not restore default.')));
     }
 
@@ -819,6 +993,454 @@
         return withoutValidTokens.includes('{{') || withoutValidTokens.includes('}}');
     }
 
+    function guardTemplateClose(event) {
+        if (!templateDirty) return;
+        event.preventDefault();
+        if (window.confirm('Discard unsaved template changes?')) {
+            templateDirty = false;
+            templateModal.hide();
+        }
+    }
+
+    function markTemplateDirty() {
+        templateDirty = true;
+    }
+
+    window.addEventListener('beforeunload', event => {
+        if (templateDirty) {
+            event.preventDefault();
+            event.returnValue = '';
+        }
+    });
+
+    /* ---------------- Asset library ---------------- */
+
+    async function loadAttachmentAssets() {
+        try {
+            const response = await axios.get(`${API}/assets`, { params: { type: 'ATTACHMENT' } });
+            attachmentAssets = requireResponse(response).data || [];
+        } catch (error) {
+            attachmentAssets = [];
+        }
+        renderAttachmentOptions();
+        renderAttachmentList();
+    }
+
+    async function openAssetPicker(mode) {
+        assetMode = mode === 'ATTACHMENT' ? 'ATTACHMENT' : 'INLINE_IMAGE';
+        document.getElementById('greetingAssetModalTitle').textContent =
+            assetMode === 'ATTACHMENT' ? 'Attachment files' : 'Greeting images';
+        document.getElementById('greetingAssetModalHelp').textContent = assetMode === 'ATTACHMENT'
+            ? 'Upload a file and click it to attach it to this template.'
+            : 'Upload an image or click one to insert it into the email.';
+        document.getElementById('greetingAssetFile').value = '';
+        document.getElementById('greetingAssetError').classList.add('d-none');
+        await loadAssets();
+        assetModal.show();
+    }
+
+    async function loadAssets() {
+        try {
+            const response = await axios.get(`${API}/assets`, { params: { type: assetMode } });
+            renderAssetGrid(requireResponse(response).data || []);
+        } catch (error) {
+            document.getElementById('greetingAssetError').textContent =
+                errorMessage(error, 'Could not load assets.');
+            document.getElementById('greetingAssetError').classList.remove('d-none');
+        }
+    }
+
+    function renderAssetGrid(assets) {
+        const grid = document.getElementById('greetingAssetGrid');
+        if (!assets.length) {
+            grid.innerHTML = '<p class="text-muted">No files yet.</p>';
+            return;
+        }
+        grid.innerHTML = assets.map(asset => `
+            <figure class="greetings-asset-card" data-asset-id="${Number(asset.id)}"
+                    data-asset-url="${escapeAttribute(asset.urlPath)}" tabindex="0" role="button">
+                ${asset.assetType === 'INLINE_IMAGE'
+                    ? `<img src="${escapeAttribute(asset.urlPath)}" alt="">`
+                    : '<div class="greetings-asset-file"><i class="fa-solid fa-paperclip" aria-hidden="true"></i></div>'}
+                <figcaption>
+                    <span>${escapeHtml(asset.originalFilename)}</span>
+                    <small>${formatFileSize(asset.sizeBytes)}</small>
+                </figcaption>
+                <button type="button" class="btn btn-sm btn-outline-danger greetings-asset-delete"
+                        data-delete-asset="${Number(asset.id)}" aria-label="Delete ${escapeAttribute(asset.originalFilename)}">
+                    <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                </button>
+            </figure>`).join('');
+    }
+
+    async function uploadGreetingAsset() {
+        const input = document.getElementById('greetingAssetFile');
+        const file = input.files && input.files[0];
+        if (!file) {
+            showAssetError('Choose a file to upload.');
+            return;
+        }
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('type', assetMode);
+        if (selectedOccasion) formData.append('occasionId', selectedOccasion.id);
+        try {
+            requireResponse(await axios.post(`${API}/assets`, formData));
+            input.value = '';
+            await loadAssets();
+            if (assetMode === 'ATTACHMENT') await loadAttachmentAssets();
+            window.showToast('success', 'File uploaded.');
+        } catch (error) {
+            showAssetError(errorMessage(error, 'Could not upload file.'));
+        }
+    }
+
+    async function chooseGreetingAsset(event) {
+        const deleteButton = event.target.closest('[data-delete-asset]');
+        if (deleteButton) {
+            if (!window.confirm('Delete this file? Templates already using it may stop rendering the image.')) return;
+            try {
+                requireResponse(await axios.delete(`${API}/assets/${deleteButton.dataset.deleteAsset}`));
+                await loadAssets();
+                await loadAttachmentAssets();
+            } catch (error) {
+                showAssetError(errorMessage(error, 'Could not delete file.'));
+            }
+            return;
+        }
+        const card = event.target.closest('[data-asset-id]');
+        if (!card) return;
+        if (assetMode === 'ATTACHMENT') {
+            await addTemplateAttachmentById(Number(card.dataset.assetId));
+            assetModal.hide();
+            return;
+        }
+        assetModal.hide();
+        focusBodyAtSavedSelection();
+        insertImageNode(card.dataset.assetUrl);
+        rememberBodySelection();
+        refreshDesignerPreview();
+        markTemplateDirty();
+    }
+
+    function showAssetError(message) {
+        const element = document.getElementById('greetingAssetError');
+        element.textContent = message;
+        element.classList.remove('d-none');
+    }
+
+    function formatFileSize(bytes) {
+        const value = Number(bytes) || 0;
+        if (value < 1024) return `${value} B`;
+        if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
+        return `${(value / (1024 * 1024)).toFixed(1)} MB`;
+    }
+
+    /* ---------------- Attachments ---------------- */
+
+    function renderAttachmentOptions() {
+        const select = document.getElementById('templateAttachmentSelect');
+        const available = attachmentAssets.filter(asset => !currentAttachmentIds.includes(asset.id));
+        select.innerHTML = available.length
+            ? available.map(asset => `<option value="${Number(asset.id)}">${escapeHtml(asset.originalFilename)}</option>`).join('')
+            : '<option value="">No unattached files</option>';
+        select.disabled = !available.length;
+        document.getElementById('addTemplateAttachmentButton').disabled = !available.length;
+    }
+
+    function renderAttachmentList() {
+        const list = document.getElementById('templateAttachmentList');
+        if (!currentAttachmentIds.length) {
+            list.innerHTML = '<li class="text-muted">No attachments linked to this template.</li>';
+            return;
+        }
+        list.innerHTML = currentAttachmentIds.map(id => {
+            const asset = attachmentAssets.find(item => item.id === id);
+            return `<li>
+                <span><i class="fa-solid fa-paperclip me-1" aria-hidden="true"></i>${escapeHtml(asset?.originalFilename || `Asset #${id}`)}</span>
+                <button type="button" class="btn btn-sm btn-link text-danger" data-remove-attachment="${Number(id)}">Remove</button>
+            </li>`;
+        }).join('');
+        renderAttachmentOptions();
+    }
+
+    async function addTemplateAttachment() {
+        const value = Number(document.getElementById('templateAttachmentSelect').value);
+        if (!value) return;
+        await addTemplateAttachmentById(value);
+    }
+
+    async function addTemplateAttachmentById(assetId) {
+        if (!selectedOccasion) return;
+        try {
+            const saved = requireResponse(await axios.post(
+                `${API}/occasions/${selectedOccasion.id}/templates/audience/${currentAudience}/attachments/${assetId}`)).data;
+            mergeAudienceTemplate(saved);
+            currentAttachmentIds = saved.attachmentAssetIds || [];
+            renderAttachmentList();
+            markTemplateDirty();
+            window.showToast('success', 'Attachment linked.');
+        } catch (error) {
+            showFormError('greetingTemplateFormError', errorMessage(error, 'Could not link attachment.'));
+        }
+    }
+
+    async function removeTemplateAttachment(event) {
+        const button = event.target.closest('[data-remove-attachment]');
+        if (!button || !selectedOccasion) return;
+        try {
+            const saved = requireResponse(await axios.delete(
+                `${API}/occasions/${selectedOccasion.id}/templates/audience/${currentAudience}/attachments/${button.dataset.removeAttachment}`)).data;
+            currentAttachmentIds = saved.attachmentAssetIds || [];
+            renderAttachmentList();
+            markTemplateDirty();
+        } catch (error) {
+            showFormError('greetingTemplateFormError', errorMessage(error, 'Could not remove attachment.'));
+        }
+    }
+
+    /* ---------------- Bulk occasion import ---------------- */
+
+    function openOccasionImport() {
+        document.getElementById('occasionImportFile').value = '';
+        document.getElementById('occasionImportPaste').value = '';
+        document.getElementById('occasionImportRows').innerHTML = '';
+        document.getElementById('occasionImportSummary').classList.add('d-none');
+        document.getElementById('occasionImportError').classList.add('d-none');
+        document.getElementById('occasionImportError').textContent = '';
+        document.getElementById('confirmOccasionImportButton').disabled = true;
+        occasionImportReady = false;
+        occasionImportModal.show();
+    }
+
+    function occasionImportFormData() {
+        const formData = new FormData();
+        const file = document.getElementById('occasionImportFile').files[0];
+        const paste = document.getElementById('occasionImportPaste').value.trim();
+        if (file) formData.append('file', file);
+        if (paste) formData.append('paste', paste);
+        return formData;
+    }
+
+    async function previewOccasionImport() {
+        const button = document.getElementById('previewOccasionImportButton');
+        if (button.disabled) return;
+        document.getElementById('occasionImportError').classList.add('d-none');
+        document.getElementById('occasionImportError').textContent = '';
+        const formData = occasionImportFormData();
+        if (!formData.has('file') && !formData.has('paste')) {
+            showImportError('occasionImportError', 'Choose a file or paste rows.');
+            return;
+        }
+        button.disabled = true;
+        try {
+            const result = requireResponse(await axios.post(`${API}/bulk/occasions/preview`, formData)).data;
+            renderOccasionImportResult(result, true);
+        } catch (error) {
+            showImportError('occasionImportError', errorMessage(error, 'Could not preview import.'));
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    async function confirmOccasionImport() {
+        if (!occasionImportReady) return;
+        try {
+            const result = requireResponse(await axios.post(
+                `${API}/bulk/occasions/confirm`, occasionImportFormData())).data;
+            renderOccasionImportResult(result, false);
+            await loadOverview();
+            await loadOccurrences();
+            window.showToast('success', `Imported ${result.createdCount} occasion(s).`);
+        } catch (error) {
+            showImportError('occasionImportError', errorMessage(error, 'Could not import occasions.'));
+        }
+    }
+
+    function renderOccasionImportResult(result, preview) {
+        occasionImportReady = preview && result.validRows > 0;
+        document.getElementById('confirmOccasionImportButton').disabled = !occasionImportReady;
+        const summary = document.getElementById('occasionImportSummary');
+        summary.classList.remove('d-none');
+        summary.textContent = `${result.totalRows} rows: ${result.validRows} valid, ${result.invalidRows} invalid, `
+            + `${result.skippedCount} skipped, ${result.createdCount} created, ${result.failedCount} failed.`
+            + (preview ? ' Nothing has been created yet.' : '');
+        document.getElementById('occasionImportRows').innerHTML = (result.results || []).map(row => `
+            <tr>
+                <td>${row.rowNumber}</td>
+                <td>${escapeHtml(row.occasionName || '')}</td>
+                <td>${escapeHtml(row.date || '')}</td>
+                <td>${escapeHtml(row.recurrence || '')}</td>
+                <td>${escapeHtml(row.enabled || '')}</td>
+                <td>${statusBadge(row.status)}</td>
+                <td>${escapeHtml(row.error || '')}</td>
+            </tr>`).join('');
+    }
+
+    /* ---------------- Bulk template mapping ---------------- */
+
+    function openTemplateMappingImport() {
+        document.getElementById('templateMappingFile').value = '';
+        document.getElementById('templateMappingZip').value = '';
+        document.getElementById('templateMappingRows').innerHTML = '';
+        document.getElementById('templateMappingSummary').classList.add('d-none');
+        document.getElementById('templateMappingError').classList.add('d-none');
+        document.getElementById('confirmTemplateMappingButton').disabled = true;
+        mappingImportReady = false;
+        templateMappingModal.show();
+    }
+
+    function templateMappingFormData() {
+        const formData = new FormData();
+        const mapping = document.getElementById('templateMappingFile').files[0];
+        const zip = document.getElementById('templateMappingZip').files[0];
+        if (mapping) formData.append('mappingFile', mapping);
+        if (zip) formData.append('zipFile', zip);
+        return formData;
+    }
+
+    async function previewTemplateMapping() {
+        const formData = templateMappingFormData();
+        if (!formData.has('mappingFile')) {
+            showImportError('templateMappingError', 'Choose a CSV or XLSX mapping file.');
+            return;
+        }
+        try {
+            const result = requireResponse(await axios.post(
+                `${API}/bulk/templates/mapping/preview`, formData)).data;
+            renderMappingResult(result, true);
+        } catch (error) {
+            showImportError('templateMappingError', errorMessage(error, 'Could not preview mapping.'));
+        }
+    }
+
+    async function confirmTemplateMapping() {
+        if (!mappingImportReady) return;
+        const formData = templateMappingFormData();
+        formData.append('replace', 'true');
+        try {
+            const result = requireResponse(await axios.post(
+                `${API}/bulk/templates/mapping/import`, formData)).data;
+            renderMappingResult(result, false);
+            await refreshAudienceTemplates();
+            window.showToast('success', `Imported ${result.createdCount} template(s).`);
+        } catch (error) {
+            showImportError('templateMappingError', errorMessage(error, 'Could not import templates.'));
+        }
+    }
+
+    function renderMappingResult(result, preview) {
+        mappingImportReady = preview && (result.createdCount + result.skippedCount) > 0
+            && result.failedCount < result.totalRows;
+        const eligible = result.results.filter(row => row.status === 'VALID' || row.status === 'REPLACEMENT_REQUIRED')
+            .length;
+        mappingImportReady = preview && eligible > 0;
+        document.getElementById('confirmTemplateMappingButton').disabled = !mappingImportReady;
+        const summary = document.getElementById('templateMappingSummary');
+        summary.classList.remove('d-none');
+        summary.textContent = `${result.totalRows} rows: ${result.createdCount} created, `
+            + `${result.skippedCount} skipped, ${result.failedCount} invalid.`
+            + (preview ? ' Nothing has been saved yet.' : '')
+            + (!preview && result.createdCount ? ' Templates updated.' : '');
+        document.getElementById('templateMappingRows').innerHTML = (result.results || []).map(row => `
+            <tr>
+                <td>${row.rowNumber}</td>
+                <td>${escapeHtml(row.occasionKey || '')}</td>
+                <td>${escapeHtml(row.audience || '')}</td>
+                <td>${escapeHtml(row.htmlFile || '')}</td>
+                <td>${statusBadge(row.status)}</td>
+                <td>${escapeHtml(row.error || '')}</td>
+            </tr>`).join('');
+        if (preview && result.replacementRequired) {
+            summary.textContent += ' Existing templates will be replaced when you confirm.';
+        }
+    }
+
+    /* ---------------- Single template import ---------------- */
+
+    async function previewTemplateImport() {
+        if (!selectedOccasion) return;
+        const formData = templateImportFormData(false);
+        if (!formData.has('htmlFile') && !formData.has('zipFile') && !formData.has('paste')) {
+            showFormError('greetingTemplateFormError', 'Choose an HTML file, a ZIP, or paste HTML.');
+            return;
+        }
+        try {
+            const result = requireResponse(await axios.post(`${API}/bulk/templates/preview`, formData)).data;
+            const status = document.getElementById('templateImportStatus');
+            status.textContent = `${result.totalRows} row(s): ${result.createdCount} created, `
+                + `${result.skippedCount} skipped, ${result.failedCount} invalid.`
+                + (result.replacementRequired ? ' Existing template will be replaced on import.' : '');
+            if (result.htmlPreview) {
+                const frame = document.getElementById('templateImportPreview');
+                frame.classList.remove('d-none');
+                frame.srcdoc = `<!doctype html><html><head><meta charset="utf-8"></head><body>${result.htmlPreview}</body></html>`;
+            }
+        } catch (error) {
+            showFormError('greetingTemplateFormError', errorMessage(error, 'Could not preview import.'));
+        }
+    }
+
+    async function confirmTemplateImport() {
+        if (!selectedOccasion) return;
+        if (!window.confirm('Import this template for ' + currentAudience + '? An existing template for this audience will be replaced.')) {
+            return;
+        }
+        try {
+            const result = requireResponse(await axios.post(`${API}/bulk/templates/import`,
+                templateImportFormData(true))).data;
+            const status = document.getElementById('templateImportStatus');
+            status.textContent = `${result.createdCount} created, ${result.skippedCount} skipped, `
+                + `${result.failedCount} invalid.`;
+            await refreshAudienceTemplates();
+            if (result.createdCount) {
+                window.showToast('success', 'Template imported.');
+                document.getElementById('templateImportPreview').classList.add('d-none');
+            }
+        } catch (error) {
+            showFormError('greetingTemplateFormError', errorMessage(error, 'Could not import template.'));
+        }
+    }
+
+    function templateImportFormData(replace) {
+        const formData = new FormData();
+        const htmlFile = document.getElementById('templateImportHtmlFile').files[0];
+        const zipFile = document.getElementById('templateImportZipFile').files[0];
+        const paste = document.getElementById('templateImportHtmlPaste').value;
+        if (htmlFile) formData.append('htmlFile', htmlFile);
+        if (zipFile) formData.append('zipFile', zipFile);
+        if (paste.trim()) formData.append('paste', paste);
+        formData.append('occasionId', selectedOccasion.id);
+        formData.append('audience', currentAudience);
+        formData.append('subject', document.getElementById('greetingSubject').value.trim());
+        formData.append('replace', replace ? 'true' : 'false');
+        return formData;
+    }
+
+    async function refreshAudienceTemplates() {
+        if (!selectedOccasion) return;
+        try {
+            audienceTemplates = requireResponse(await axios.get(
+                `${API}/occasions/${selectedOccasion.id}/templates/audiences`)).data || [];
+            applyAudienceTemplate();
+            templateDirty = false;
+        } catch (error) {
+            // Keep the current editor content if refresh fails.
+        }
+    }
+
+    function statusBadge(status) {
+        const tone = status === 'VALID' || status === 'CREATED' ? 'success'
+            : status === 'SKIPPED' || status === 'REPLACEMENT_REQUIRED' ? 'warning' : 'danger';
+        return `<span class="badge text-bg-${tone}">${escapeHtml(status || 'INVALID')}</span>`;
+    }
+
+    function showImportError(id, message) {
+        const element = document.getElementById(id);
+        element.textContent = message;
+        element.classList.remove('d-none');
+    }
+
     async function perform(action, onError) {
     if (busy) return;
     setBusy(true);
@@ -837,6 +1459,334 @@
         setBusy(false);
     }
 }
+
+    async function loadEmployeeOccasions() {
+        const body = document.getElementById('employeeOccasionsBody');
+        try {
+            const response = await axios.get(`${API}/employee-occasions`);
+            employeeOccasions = requireResponse(response).data || [];
+            renderEmployeeOccasions();
+        } catch (error) {
+            body.innerHTML = `<tr><td colspan="9" class="text-danger">${escapeHtml(errorMessage(error, 'Could not load employee occasions.'))}</td></tr>`;
+        }
+    }
+
+    function renderEmployeeOccasions() {
+        const body = document.getElementById('employeeOccasionsBody');
+        const empty = document.getElementById('employeeOccasionsEmpty');
+        const search = (document.getElementById('employeeOccasionSearch')?.value || '').trim().toLowerCase();
+        const occasionFilter = document.getElementById('employeeOccasionFilter')?.value || 'all';
+        const issueFilter = document.getElementById('employeeOccasionIssueFilter')?.value || 'all';
+        const verificationFilter = document.getElementById('employeeOccasionVerificationFilter')?.value || 'all';
+        const rows = employeeOccasions.filter(row => {
+            const matchesSearch = !search
+                || `${row.employeeName || ''} ${row.employeeCode || ''}`.toLowerCase().includes(search);
+            const matchesOccasion = occasionFilter === 'all' || row.occasionKey === occasionFilter;
+            const matchesIssue = issueFilter === 'all' || row.issue === issueFilter;
+            const matchesVerification = verificationFilter === 'all'
+                || row.verificationStatus === verificationFilter;
+            return matchesSearch && matchesOccasion && matchesIssue && matchesVerification;
+        });
+        const sort = document.getElementById('employeeOccasionSort')?.value || 'name';
+        const compareText = (left, right) => String(left || '').localeCompare(String(right || ''), undefined, { sensitivity: 'base' });
+        const compareDate = (left, right) => {
+            if (!left && !right) return 0;
+            if (!left) return 1;
+            if (!right) return -1;
+            return String(left).localeCompare(String(right));
+        };
+        rows.sort((left, right) => {
+            if (sort === 'occasion') return compareText(left.occasionName, right.occasionName) || compareText(left.employeeName, right.employeeName);
+            if (sort === 'official') return compareDate(left.officialDate, right.officialDate) || compareText(left.employeeName, right.employeeName);
+            if (sort === 'next') return compareDate(left.nextOccurrenceDate, right.nextOccurrenceDate) || compareText(left.employeeName, right.employeeName);
+            return compareText(left.employeeName, right.employeeName) || compareText(left.occasionName, right.occasionName);
+        });
+        empty.classList.toggle('d-none', rows.length > 0);
+        if (!rows.length) {
+            body.innerHTML = '';
+            return;
+        }
+        body.innerHTML = rows.map(row => {
+            const next = row.nextOccurrenceDate
+                ? `${formatDateOnly(row.nextOccurrenceDate)} <span class="small text-muted">${escapeHtml(row.nextOccurrenceStatus || '')}</span>`
+                : '<span class="text-muted">Not scheduled</span>';
+            const issue = row.issue
+                ? `<span class="badge text-bg-warning">${escapeHtml(employeeOccasionIssueLabel(row.issue))}</span>`
+                : '<span class="badge text-bg-light">Clear</span>';
+            return `
+                <tr>
+                    <td>
+                        <strong>${escapeHtml(row.employeeName || row.employeeCode)}</strong>
+                        <div class="small text-muted">${escapeHtml(row.employeeCode || '')}</div>
+                    </td>
+                    <td>${escapeHtml(row.occasionName || row.occasionKey)}</td>
+                    <td>${row.officialDate ? escapeHtml(formatDateOnly(row.officialDate)) : '<span class="text-muted">Missing</span>'}</td>
+                    <td>${row.effectiveDate ? escapeHtml(formatDateOnly(row.effectiveDate)) : '<span class="text-muted">Missing</span>'}
+                        ${row.overrideDate ? '<div class="small text-muted">Override</div>' : ''}</td>
+                    <td>${escapeHtml(employeeOccasionAccuracyLabel(row.dateAccuracy))}</td>
+                    <td>${escapeHtml(employeeOccasionVerificationLabel(row.verificationStatus))}</td>
+                    <td>${next}</td>
+                    <td>${issue}</td>
+                    <td class="text-end">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-action="review"
+                                data-employee="${Number(row.employeeId)}" data-occasion="${escapeAttribute(row.occasionKey)}">Review</button>
+                        <button type="button" class="btn btn-sm btn-outline-primary" data-action="override"
+                                data-employee="${Number(row.employeeId)}" data-occasion="${escapeAttribute(row.occasionKey)}">Override</button>
+                        ${row.overrideDate ? `<button type="button" class="btn btn-sm btn-outline-danger" data-action="remove-override"
+                                data-employee="${Number(row.employeeId)}" data-occasion="${escapeAttribute(row.occasionKey)}">Remove override</button>` : ''}
+                    </td>
+                </tr>`;
+        }).join('');
+    }
+
+    function handleEmployeeOccasionAction(event) {
+        const button = event.target.closest('[data-action]');
+        // Review and override only open local modals; they must stay usable while
+        // background page loads are still finishing. Async actions guard in perform().
+        if (!button) return;
+        const employeeId = Number(button.dataset.employee);
+        const occasionKey = button.dataset.occasion;
+        const row = employeeOccasions.find(item => item.employeeId === employeeId
+            && item.occasionKey === occasionKey);
+        if (!row) return;
+        if (button.dataset.action === 'review') {
+            openEmployeeOccasionConfig(row);
+        } else if (button.dataset.action === 'override') {
+            openEmployeeOccasionOverride(row);
+        } else if (button.dataset.action === 'remove-override') {
+            // The handler resolves the row from the current selection; keep it in
+            // sync so the row-level button is not a silent no-op.
+            selectedEmployeeOccasion = row;
+            removeEmployeeOccasionOverride(row);
+        }
+    }
+
+    async function configureEmployeeOccasions() {
+        await perform(async () => {
+            const result = requireResponse(await axios.post(`${API}/employee-occasions/configure`)).data;
+            const summary = document.getElementById('employeeOccasionSummary');
+            summary.className = 'alert alert-info';
+            summary.textContent = `${result.employees} employees reviewed, ${result.configurationsCreated} configurations created, `
+                + `${result.configurationsExisting} already existed, ${result.skippedMissingSourceDate} skipped for missing dates, `
+                + `${result.skippedOccasionMissing} skipped because the occasion is not configured, `
+                + `${result.schedulesCreated} future dates created and ${result.schedulesUpdated} updated.`;
+            await loadEmployeeOccasions();
+        });
+    }
+
+    async function reconcileEmployeeOccasions() {
+        await perform(async () => {
+            const count = requireResponse(await axios.post(`${API}/employee-occasions/reconcile`)).data;
+            const summary = document.getElementById('employeeOccasionSummary');
+            summary.className = 'alert alert-success';
+            summary.textContent = `${count} employee occasion${count === 1 ? '' : 's'} reconciled. Sent and in-progress deliveries were left untouched.`;
+            await loadEmployeeOccasions();
+        });
+    }
+
+    function openEmployeeOccasionConfig(row) {
+        selectedEmployeeOccasion = row;
+        clearFormError('employeeOccasionConfigError');
+        document.getElementById('employeeOccasionConfigWho').textContent =
+            `${row.employeeName} (${row.employeeCode}) - ${row.occasionName}`;
+        document.getElementById('employeeOccasionOfficialDate').value = row.officialDate || '';
+        document.getElementById('employeeOccasionAccuracy').value = row.dateAccuracy || 'FULL_DATE';
+        document.getElementById('employeeOccasionVerification').value = row.verificationStatus || 'UNVERIFIED';
+        document.getElementById('employeeOccasionEnabled').checked = row.enabled === true;
+        updateEmployeeOccasionVerificationOptions();
+        employeeOccasionConfigModal.show();
+    }
+
+    async function saveEmployeeOccasionConfig(event) {
+        event.preventDefault();
+        if (!selectedEmployeeOccasion) return;
+        clearFormError('employeeOccasionConfigError');
+        const row = selectedEmployeeOccasion;
+        const officialDate = document.getElementById('employeeOccasionOfficialDate').value;
+        await perform(async () => {
+            if (officialDate && officialDate !== row.officialDate) {
+                requireResponse(await axios.put(
+                    `${API}/employee-occasions/${row.employeeId}/${encodeURIComponent(row.occasionKey)}/official-date`,
+                    { date: officialDate }));
+            }
+            requireResponse(await axios.patch(
+                `${API}/employee-occasions/${row.employeeId}/${encodeURIComponent(row.occasionKey)}`, {
+                    dateAccuracy: document.getElementById('employeeOccasionAccuracy').value,
+                    verificationStatus: document.getElementById('employeeOccasionVerification').value,
+                    enabled: document.getElementById('employeeOccasionEnabled').checked
+                }));
+            employeeOccasionConfigModal.hide();
+            await loadEmployeeOccasions();
+            showPageSuccess('Employee occasion review saved.');
+        }, error => showFormError('employeeOccasionConfigError',
+            errorMessage(error, 'Could not save the employee occasion review.')));
+    }
+
+    function updateEmployeeOccasionVerificationOptions() {
+        const accuracy = document.getElementById('employeeOccasionAccuracy').value;
+        const verification = document.getElementById('employeeOccasionVerification');
+        if (accuracy === 'FULL_DATE' && verification.value === 'DAY_MONTH_CONFIRMED') {
+            verification.value = 'UNVERIFIED';
+        }
+        Array.from(verification.options).forEach(option => {
+            option.disabled = accuracy === 'FULL_DATE' && option.value === 'DAY_MONTH_CONFIRMED';
+        });
+    }
+
+    function openEmployeeOccasionOverride(row) {
+        selectedEmployeeOccasion = row;
+        clearFormError('employeeOccasionOverrideError');
+        document.getElementById('employeeOccasionOverrideWho').textContent =
+            `${row.employeeName} (${row.employeeCode}) - ${row.occasionName}`;
+        document.getElementById('employeeOccasionOverrideDate').value =
+            row.overrideDate || row.effectiveDate || row.officialDate || '';
+        document.getElementById('employeeOccasionOverrideReason').value = row.overrideReason || '';
+        document.getElementById('removeEmployeeOccasionOverrideButton').disabled = !row.overrideDate;
+        employeeOccasionOverrideModal.show();
+    }
+
+    async function saveEmployeeOccasionOverride(event) {
+        event.preventDefault();
+        if (!selectedEmployeeOccasion) return;
+        clearFormError('employeeOccasionOverrideError');
+        const row = selectedEmployeeOccasion;
+        await perform(async () => {
+            requireResponse(await axios.put(
+                `${API}/employee-occasions/${row.employeeId}/${encodeURIComponent(row.occasionKey)}/override`, {
+                    date: document.getElementById('employeeOccasionOverrideDate').value,
+                    reason: document.getElementById('employeeOccasionOverrideReason').value
+                }));
+            employeeOccasionOverrideModal.hide();
+            await loadEmployeeOccasions();
+            showPageSuccess('Celebration-date override saved. The official employee record was not changed.');
+        }, error => showFormError('employeeOccasionOverrideError',
+            errorMessage(error, 'Could not save the celebration-date override.')));
+    }
+
+    async function removeEmployeeOccasionOverride(event) {
+        if (event && event.target && event.target.dataset.action !== 'remove-override') event.preventDefault();
+        const row = event && event.target && event.target.dataset.action === 'remove-override'
+            ? employeeOccasions.find(item => item.employeeId === Number(event.target.dataset.employee)
+                && item.occasionKey === event.target.dataset.occasion)
+            : selectedEmployeeOccasion;
+        if (!row || !row.overrideDate) return;
+        if (!window.confirm('Remove the celebration-date override and return to the current employee source date?')) return;
+        await perform(async () => {
+            requireResponse(await axios.delete(
+                `${API}/employee-occasions/${row.employeeId}/${encodeURIComponent(row.occasionKey)}/override`));
+            employeeOccasionOverrideModal.hide();
+            employeeOccasionConfigModal.hide();
+            await loadEmployeeOccasions();
+            showPageSuccess('Override removed. Future greetings now use the current employee date.');
+        }, error => showFormError('employeeOccasionOverrideError',
+            errorMessage(error, 'Could not remove the celebration-date override.')));
+    }
+
+    function openEmployeeOccasionBulk() {
+        employeeOccasionBulkReady = false;
+        document.getElementById('employeeOccasionBulkRows').innerHTML = '';
+        document.getElementById('employeeOccasionBulkSummary').classList.add('d-none');
+        document.getElementById('employeeOccasionBulkError').classList.add('d-none');
+        document.getElementById('confirmEmployeeOccasionBulkButton').disabled = true;
+        employeeOccasionBulkModal.show();
+    }
+
+    function employeeOccasionBulkFormData() {
+        const formData = new FormData();
+        const file = document.getElementById('employeeOccasionBulkFile').files[0];
+        const paste = document.getElementById('employeeOccasionBulkPaste').value.trim();
+        if (file) formData.append('file', file);
+        if (paste) formData.append('paste', paste);
+        if (!file && !paste) throw new Error('Choose a CSV/XLSX file or paste rows.');
+        return formData;
+    }
+
+    async function previewEmployeeOccasionBulk() {
+        const error = document.getElementById('employeeOccasionBulkError');
+        error.classList.add('d-none');
+        await perform(async () => {
+            const result = requireResponse(await axios.post(
+                `${API}/employee-occasions/bulk/preview`, employeeOccasionBulkFormData())).data;
+            renderEmployeeOccasionBulk(result);
+            employeeOccasionBulkReady = result.validRows > 0;
+            document.getElementById('confirmEmployeeOccasionBulkButton').disabled = !employeeOccasionBulkReady;
+        }, exception => {
+            error.textContent = errorMessage(exception, 'Could not preview bulk corrections.');
+            error.classList.remove('d-none');
+        });
+    }
+
+    async function confirmEmployeeOccasionBulk() {
+        if (!employeeOccasionBulkReady) return;
+        const error = document.getElementById('employeeOccasionBulkError');
+        error.classList.add('d-none');
+        await perform(async () => {
+            const result = requireResponse(await axios.post(
+                `${API}/employee-occasions/bulk/confirm`, employeeOccasionBulkFormData())).data;
+            renderEmployeeOccasionBulk(result);
+            employeeOccasionBulkReady = false;
+            document.getElementById('confirmEmployeeOccasionBulkButton').disabled = true;
+            const summary = document.getElementById('employeeOccasionBulkSummary');
+            summary.className = 'alert alert-success mt-3';
+            summary.textContent = `${result.appliedRows} correction rows applied and ${result.failedRows} failed.`;
+            await loadEmployeeOccasions();
+        }, exception => {
+            error.textContent = errorMessage(exception, 'Could not apply bulk corrections.');
+            error.classList.remove('d-none');
+        });
+    }
+
+    function renderEmployeeOccasionBulk(result) {
+        const summary = document.getElementById('employeeOccasionBulkSummary');
+        summary.className = 'alert alert-info mt-3';
+        summary.textContent = `${result.validRows} valid, ${result.rejectedRows} rejected, `
+            + `${result.appliedRows} applied, ${result.failedRows} failed out of ${result.totalRows} rows.`;
+        document.getElementById('employeeOccasionBulkRows').innerHTML = (result.rows || []).map(row => `
+            <tr class="${row.status === 'VALID' || row.status === 'APPLIED' ? '' : 'table-warning'}">
+                <td>${Number(row.rowNumber)}</td>
+                <td>${escapeHtml(row.employeeCode || '')}<div class="small text-muted">${escapeHtml(row.employeeName || '')}</div></td>
+                <td>${escapeHtml(row.occasionKey || '')}</td>
+                <td>${escapeHtml(row.applyTo || '')}</td>
+                <td>${row.currentDate ? escapeHtml(formatDateOnly(row.currentDate)) : ''}</td>
+                <td>${row.newDate ? escapeHtml(formatDateOnly(row.newDate)) : escapeHtml(row.dateValue || '')}</td>
+                <td>${escapeHtml(row.status || '')}</td>
+                <td>${escapeHtml(row.message || '')}</td>
+            </tr>`).join('');
+    }
+
+    function employeeOccasionAccuracyLabel(value) {
+        return value === 'DAY_MONTH_ONLY' ? 'Day and month only' : 'Full date';
+    }
+
+    function employeeOccasionVerificationLabel(value) {
+        switch (value) {
+            case 'VERIFIED': return 'Verified';
+            case 'NEEDS_CORRECTION': return 'Needs correction';
+            case 'DAY_MONTH_CONFIRMED': return 'Day and month confirmed';
+            default: return 'Unverified';
+        }
+    }
+
+    function employeeOccasionIssueLabel(value) {
+        switch (value) {
+            case 'MISSING_DATE_OF_BIRTH': return 'Missing birth date';
+            case 'MISSING_JOINING_DATE': return 'Missing joining date';
+            case 'UNVERIFIED_DATE_OF_BIRTH': return 'Unverified birth date';
+            case 'NEEDS_CORRECTION': return 'Needs correction';
+            case 'OCCASION_DISABLED': return 'Occasion disabled';
+            case 'OCCASION_NOT_CONFIGURED': return 'Occasion not configured';
+            default: return value || '';
+        }
+    }
+
+    function formatDateOnly(value) {
+        if (!value) return '';
+        const datePart = String(value).slice(0, 10);
+        const date = new Date(`${datePart}T00:00:00`);
+        return Number.isNaN(date.getTime()) ? datePart : date.toLocaleDateString(undefined, {
+            year: 'numeric', month: 'short', day: 'numeric'
+        });
+    }
 
     function setBusy(value) {
         busy = value;

@@ -42,6 +42,9 @@ public class EmailRequestDTO {
     // Variables for Thymeleaf
     private Map<String, Object> templateVariables;
 
+    // Optional greeting attachments/inline images; ignored unless supplied.
+    private List<EmailAttachment> attachments;
+
     @Builder.Default
     private Integer retryCount = 3;
 

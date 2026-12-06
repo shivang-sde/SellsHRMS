@@ -7,6 +7,7 @@ public final class GreetingTemplateContract {
     public static final String PLACEHOLDER_SYNTAX = "{{placeholderName}}";
     public static final Set<String> SUPPORTED_PLACEHOLDERS = Set.of(
             "employeeName",
+            "recipientEmployeeName",
             "firstName",
             "lastName",
             "employeeCode",
@@ -16,6 +17,10 @@ public final class GreetingTemplateContract {
             "managerName",
             "joiningDate",
             "yearsOfService",
+            "subjectEmployeeName",
+            "subjectEmployeeFirstName",
+            "subjectEmployeeLastName",
+            "subjectEmployeeCode",
             "occasionName",
             "organisationName",
             "organisationEmail",

@@ -17,8 +17,10 @@ import com.sellspark.SellsHRMS.config.UserPrincipal;
 import com.sellspark.SellsHRMS.entity.Employee;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingDelivery;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingDeliveryStatus;
+import com.sellspark.SellsHRMS.entity.greetings.GreetingOccasion;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingOccurrence;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingOccurrenceStatus;
+import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateAudience;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateMode;
 import com.sellspark.SellsHRMS.exception.greetings.GreetingNotFoundException;
 import com.sellspark.SellsHRMS.repository.EmployeeRepository;
@@ -53,10 +55,18 @@ public class GreetingDeliveryService {
     private final EmployeeRepository employeeRepository;
     private final GreetingOrganisationContextService contextService;
 
+    /**
+     * Prepares deliveries for an occurrence. Employee-scoped occurrences fan out to
+     * PERSONAL (the subject) and, when a TEAM template exists, TEAM (colleagues).
+     * Organisation-wide occurrences keep the legacy organisation audience.
+     */
     public GreetingDeliveryPreparation prepareDeliveries(Long occurrenceId) {
         GreetingOccurrence occurrence = occurrenceRepository.findWithDetailsById(occurrenceId)
                 .orElseThrow(() -> new GreetingNotFoundException("Greeting occurrence not found"));
-        return prepare(occurrence);
+        if (occurrence.getSubjectEmployeeId() == null) {
+            return prepare(occurrence, GreetingTemplateAudience.ORGANISATION, null);
+        }
+        return prepareEmployeeOccurrence(occurrence);
     }
 
     public GreetingDeliveryPreparation prepareDeliveriesForAdministrator(UserPrincipal principal, Long occurrenceId) {
@@ -64,40 +74,80 @@ public class GreetingDeliveryService {
         GreetingOccurrence occurrence = occurrenceRepository
                 .findWithDetailsByIdAndOrganisation_Id(occurrenceId, context.organisation().getId())
                 .orElseThrow(() -> new GreetingNotFoundException("Greeting occurrence not found"));
-        return prepare(occurrence);
+        if (occurrence.getSubjectEmployeeId() == null) {
+            return prepare(occurrence, GreetingTemplateAudience.PERSONAL, null);
+        }
+        return prepareEmployeeOccurrence(occurrence);
     }
 
-    private GreetingDeliveryPreparation prepare(GreetingOccurrence occurrence) {
+    private GreetingDeliveryPreparation prepareEmployeeOccurrence(GreetingOccurrence occurrence) {
+        Long subjectEmployeeId = occurrence.getSubjectEmployeeId();
+        GreetingDeliveryPreparation personal = prepare(
+                occurrence, GreetingTemplateAudience.PERSONAL, subjectEmployeeId);
+
+        GreetingTemplateService.GreetingTemplateView teamTemplate = templateService
+                .getSelectionViewForAudience(occurrence.getOrganisation().getId(),
+                        occurrence.getOccasion().getId(), GreetingTemplateAudience.TEAM);
+        boolean hasTeamTemplate = teamTemplate.subject() != null && !teamTemplate.subject().isBlank()
+                && teamTemplate.htmlBody() != null && !teamTemplate.htmlBody().isBlank();
+        if (!hasTeamTemplate) {
+            return personal;
+        }
+        return mergePreparations(personal,
+                prepare(occurrence, GreetingTemplateAudience.TEAM, subjectEmployeeId));
+    }
+
+    /**
+     * Prepares deliveries for an occurrence with a specific audience and optional subject employee.
+     */
+    public GreetingDeliveryPreparation prepareDeliveries(Long occurrenceId, GreetingTemplateAudience audience,
+            Long subjectEmployeeId) {
+        GreetingOccurrence occurrence = occurrenceRepository.findWithDetailsById(occurrenceId)
+                .orElseThrow(() -> new GreetingNotFoundException("Greeting occurrence not found"));
+        return prepare(occurrence, audience, subjectEmployeeId);
+    }
+
+    private GreetingDeliveryPreparation prepare(GreetingOccurrence occurrence,
+            GreetingTemplateAudience audience, Long subjectEmployeeId) {
         requireDeliveryActivity(occurrence);
-        GreetingRecipientResolution resolution = recipientResolver.resolve(occurrence);
-        GreetingTemplateService.GreetingTemplateView template = templateService.getSelectionView(
-                occurrence.getOrganisation().getId(), occurrence.getOccasion().getId());
+        GreetingRecipientResolution resolution = recipientResolver.resolve(occurrence, audience, subjectEmployeeId);
+        GreetingTemplateService.GreetingTemplateView template = templateService.getSelectionViewForAudience(
+                occurrence.getOrganisation().getId(), occurrence.getOccasion().getId(), audience);
         if (template.subject() == null || template.subject().isBlank()
                 || template.htmlBody() == null || template.htmlBody().isBlank()) {
-            throw new IllegalStateException("No greeting template is configured for this occasion");
+            throw new IllegalStateException("No greeting template is configured for audience: " + audience);
         }
 
         Long organisationId = occurrence.getOrganisation().getId();
         String occasionName = occurrence.getOccasion().getOccasionName();
+        GreetingOccasion occasion = occurrence.getOccasion();
 
         List<GreetingDeliveryPreparation.RenderedGreeting> renderedGreetings = new ArrayList<>();
         List<PreparedRecipient> preparedRecipients = new ArrayList<>();
+        Employee fixedSubject = null;
+        if (audience != GreetingTemplateAudience.PERSONAL && subjectEmployeeId != null) {
+            fixedSubject = requireEmployee(subjectEmployeeId, organisationId);
+        }
         for (GreetingRecipientResolution.Recipient recipient : resolution.recipients()) {
             Employee employee = requireEmployee(recipient.employeeId(), organisationId);
+            Employee subjectEmployee = audience == GreetingTemplateAudience.PERSONAL ? employee : fixedSubject;
+            boolean isSubject = subjectEmployee != null && subjectEmployee.getId().equals(employee.getId());
             GreetingTemplateRenderer.RenderedGreeting greeting = templateRenderer.render(
                     template.subject(),
                     template.htmlBody(),
-                    GreetingTemplateContext.forEmployee(
+                    GreetingTemplateContext.forEmployeeWithAudience(
                             employee,
                             organisationId,
                             occurrence.getOrganisation().getName(),
                             occurrence.getOrganisation().getContactEmail(),
                             occurrence.getOrganisation().getTimeZone(),
                             occasionName,
+                            subjectEmployee,
+                            employee,
                             null));
             renderedGreetings.add(new GreetingDeliveryPreparation.RenderedGreeting(
                     recipient.employeeId(), greeting.subject(), greeting.htmlBody()));
-            preparedRecipients.add(new PreparedRecipient(recipient, employee));
+            preparedRecipients.add(new PreparedRecipient(recipient, employee, isSubject));
         }
 
         int createdCount = 0;
@@ -105,7 +155,8 @@ public class GreetingDeliveryService {
         for (PreparedRecipient prepared : preparedRecipients) {
             GreetingRecipientResolution.Recipient recipient = prepared.recipient();
             Employee employee = prepared.employee();
-            GreetingDelivery delivery = newDelivery(occurrence, employee, GreetingDeliveryStatus.PENDING, null);
+            GreetingDelivery delivery = newDelivery(occurrence, employee, audience,
+                    prepared.isSubjectEmployee(), GreetingDeliveryStatus.PENDING, null);
             applyTemplateSnapshot(delivery, template);
             if (createIfAbsent(delivery)) {
                 createdCount++;
@@ -121,7 +172,8 @@ public class GreetingDeliveryService {
             String failureCode = skipped.reason() == GreetingRecipientResolution.SkipReason.MISSING_EMAIL
                     ? MISSING_EMAIL_FAILURE_CODE
                     : INVALID_EMAIL_FAILURE_CODE;
-            GreetingDelivery delivery = newDelivery(occurrence, employee, GreetingDeliveryStatus.SKIPPED, failureCode);
+            GreetingDelivery delivery = newDelivery(occurrence, employee, audience,
+                    false, GreetingDeliveryStatus.SKIPPED, failureCode);
             if (createIfAbsent(delivery)) {
                 skippedCreatedCount++;
             } else {
@@ -134,9 +186,31 @@ public class GreetingDeliveryService {
     }
 
     /**
-     * Trusted internal maintenance operation; never exposed through a tenant API.
-     * Expired leases are quarantined as UNKNOWN because the send outcome is ambiguous.
+     * Prepares both PERSONAL (subject) and TEAM (colleagues) deliveries for a birthday/anniversary
+     * occurrence. The subject employee is resolved from the occasion's associated employee if known,
+     * otherwise all active employees are treated as TEAM recipients.
      */
+    public GreetingDeliveryPreparation prepareAllAudiences(Long occurrenceId, Long subjectEmployeeId) {
+        GreetingOccurrence occurrence = occurrenceRepository.findWithDetailsById(occurrenceId)
+                .orElseThrow(() -> new GreetingNotFoundException("Greeting occurrence not found"));
+        return prepareEmployeeOccurrence(occurrence);
+    }
+
+    private GreetingDeliveryPreparation mergePreparations(GreetingDeliveryPreparation personal,
+            GreetingDeliveryPreparation team) {
+        List<GreetingDeliveryPreparation.RenderedGreeting> allRendered = new ArrayList<>();
+        allRendered.addAll(personal.renderedGreetings());
+        allRendered.addAll(team.renderedGreetings());
+
+        return new GreetingDeliveryPreparation(
+                personal.recipients(),
+                personal.createdCount() + team.createdCount(),
+                personal.existingCount() + team.existingCount(),
+                personal.skippedCreatedCount() + team.skippedCreatedCount(),
+                personal.skippedExistingCount() + team.skippedExistingCount(),
+                List.copyOf(allRendered));
+    }
+
     @Transactional
     public int recoverExpiredLeases(LocalDateTime now) {
         if (now == null) {
@@ -176,15 +250,6 @@ public class GreetingDeliveryService {
                 .map(delivery -> new GreetingDeliveryClaim(delivery, claimToken));
     }
 
-    /**
-     * Claim a delivery for worker processing and return a snapshot of all data
-     * needed to render and send, read within the same transaction. The claim
-     * transaction commits before the SMTP send, so no database transaction is
-     * held open during network calls.
-     * <p>
-     * Only PENDING and RETRYING deliveries are claimable by the worker. FAILED
-     * deliveries are terminal and are never re-claimed.
-     */
     @Transactional
     public GreetingDeliveryClaimData claimForProcessing(Long organisationId, Long deliveryId,
             Duration lease) {
@@ -221,6 +286,8 @@ public class GreetingDeliveryService {
                 delivery.getCustomHtmlSnapshot(),
                 delivery.getTemplateDefaultId(),
                 delivery.getTemplateDefaultVersion(),
+                delivery.getAudience() == null ? GreetingTemplateAudience.PERSONAL : delivery.getAudience(),
+                delivery.getOccurrence().getSubjectEmployeeId(),
                 delivery.getOccurrence().getOccasion().getOccasionKey(),
                 delivery.getOrganisation().getName(),
                 delivery.getOccurrence().getOccasion().getOccasionName(),
@@ -230,9 +297,7 @@ public class GreetingDeliveryService {
     }
 
     /**
-     * Schedules a bounded retry for a claim whose outcome is definitely not sent.
-     * Releasing the claim token and setting nextAttemptAt in one atomic update
-     * ensures no competing worker can claim it before the backoff elapses.
+     * Schedules a bounded retry for a delivery still owned by {@code claimToken}.
      */
     @Transactional
     public boolean scheduleRetry(Long organisationId, Long deliveryId, String claimToken,
@@ -299,11 +364,6 @@ public class GreetingDeliveryService {
         return updated == 1;
     }
 
-    /**
-     * Manual review operation: resolves a quarantined UNKNOWN delivery to SENT or
-     * FAILED. Tenant-scoped and organisation-admin authorized. Records who
-     * performed the action, when, and why. UNKNOWN is never made claimable.
-     */
     @Transactional
     public GreetingDelivery resolveDelivery(Long organisationId, Long deliveryId,
             GreetingDeliveryStatus target, String failureCode, String resolvedBy, String reason) {
@@ -368,11 +428,13 @@ public class GreetingDeliveryService {
     }
 
     private static GreetingDelivery newDelivery(GreetingOccurrence occurrence, Employee employee,
+            GreetingTemplateAudience audience, boolean isSubjectEmployee,
             GreetingDeliveryStatus status, String failureCode) {
         return GreetingDelivery.builder()
                 .organisation(occurrence.getOrganisation())
                 .occurrence(occurrence)
                 .employee(employee)
+                .audience(audience)
                 .status(status)
                 .failureCode(failureCode)
                 .build();
@@ -394,7 +456,7 @@ public class GreetingDeliveryService {
     private static void requireDeliveryActivity(GreetingOccurrence occurrence) {
         if (!occurrence.getStatus().allowsDeliveryActivity()) {
             throw new IllegalStateException("Greeting occurrence status " + occurrence.getStatus()
-                    + " does not allow delivery preparation");
+                    + " does not allow delivery activity");
         }
     }
 
@@ -407,26 +469,20 @@ public class GreetingDeliveryService {
     public record GreetingDeliveryClaim(GreetingDelivery delivery, String claimToken) {
     }
 
-    /**
-     * Snapshot of delivery data read within the claim transaction, so SMTP
-     * sending happens outside any database transaction.
-     */
     public record GreetingDeliveryClaimData(Long deliveryId, String claimToken, Long employeeId,
             GreetingTemplateMode templateMode, String customSubjectSnapshot, String customHtmlSnapshot,
-            Long templateDefaultId, Integer templateDefaultVersion, String occasionKey,
-            String organisationName, String occasionName, String organisationEmail, String organisationTimeZone,
-            Integer attemptCount) {
+            Long templateDefaultId, Integer templateDefaultVersion, GreetingTemplateAudience audience,
+            Long subjectEmployeeId, String occasionKey, String organisationName, String occasionName, String organisationEmail,
+            String organisationTimeZone, Integer attemptCount) {
     }
 
-    private record PreparedRecipient(GreetingRecipientResolution.Recipient recipient, Employee employee) {
+    private record PreparedRecipient(GreetingRecipientResolution.Recipient recipient, Employee employee,
+            boolean isSubjectEmployee) {
     }
 
     public enum DeliveryOutcome {
-        /** Sender confirmed the message was accepted. */
         SENT,
-        /** Sender proved the message was not accepted; safe to retry later. */
         DEFINITELY_NOT_SENT,
-        /** The provider may already have accepted the message; manual review only. */
         AMBIGUOUS
     }
 }

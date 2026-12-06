@@ -15,6 +15,7 @@ import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateMode;
 import com.sellspark.SellsHRMS.repository.EmployeeRepository;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingDeliveryRepository;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingOccurrenceRepository;
+import com.sellspark.SellsHRMS.repository.greetings.GreetingTemplateAttachmentRepository;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingTemplateDefaultRepository;
 import com.sellspark.SellsHRMS.service.greetings.GreetingSmtpSender.SmtpSendResult;
 
@@ -45,6 +46,7 @@ public class GreetingDeliveryWorker {
     private final GreetingOccurrenceRepository occurrenceRepository;
     private final EmployeeRepository employeeRepository;
     private final GreetingTemplateDefaultRepository templateDefaultRepository;
+    private final GreetingTemplateAttachmentRepository attachmentRepository;
     private final GreetingTemplateRenderer templateRenderer;
     private final GreetingSmtpSender smtpSender;
 
@@ -179,8 +181,12 @@ public class GreetingDeliveryWorker {
     
 
         // Step 4: Send via tenant SMTP only (no platform fallback)
+        List<Long> attachmentAssetIds = claim.audience() == null
+                ? List.of()
+                : attachmentRepository.findAttachmentAssetIds(
+                        organisationId, claim.occasionKey(), claim.audience());
         SmtpSendResult result = smtpSender.send(organisationId, email, employeeName,
-                rendered.subject(), rendered.htmlBody());
+                rendered.subject(), rendered.htmlBody(), attachmentAssetIds);
 
         // Step 5: Complete based on classified outcome (separate transaction)
         switch (result.outcome()) {
@@ -213,16 +219,33 @@ public class GreetingDeliveryWorker {
             String subject,
             String htmlBody) {
         try {
+            Employee subjectEmployee = claim.subjectEmployeeId() == null
+                    ? employee
+                    : employeeRepository
+                            .findWithGreetingDetailsByIdAndOrganisationId(
+                                    claim.subjectEmployeeId(), organisationId)
+                            .orElse(null);
+            if (subjectEmployee == null) {
+                if (!deliveryService.complete(organisationId, deliveryId, claimToken,
+                        GreetingDeliveryService.DeliveryOutcome.DEFINITELY_NOT_SENT,
+                        "SUBJECT_NOT_AVAILABLE")) {
+                    log.warn("Greeting delivery {} subject failure was not persisted because its claim token no longer owns the row",
+                            deliveryId);
+                }
+                return null;
+            }
             var rendered = templateRenderer.render(
                     subject,
                     htmlBody,
-                    GreetingTemplateContext.forEmployee(
+                    GreetingTemplateContext.forEmployeeWithAudience(
                             employee,
                             organisationId,
                             claim.organisationName(),
                             claim.organisationEmail(),
                             claim.organisationTimeZone(),
                             claim.occasionName(),
+                            subjectEmployee,
+                            employee,
                             null));
             if (templateRenderer.hasUnresolvedPlaceholders(rendered.subject(), rendered.htmlBody())) {
                 throw new IllegalStateException("Rendered greeting still contains unresolved placeholders");

@@ -12,7 +12,8 @@ public interface SalaryStructureRepository extends JpaRepository<SalaryStructure
 
     @Query("SELECT DISTINCT s FROM SalaryStructure s " +
             "LEFT JOIN FETCH s.components " +
-            "WHERE s.organisation.id = :orgId AND s.active = true")
+            "WHERE s.organisation.id = :orgId AND s.active = true " +
+            "ORDER BY s.id DESC")
     List<SalaryStructure> findByOrganisationIdAndActiveTrue(@Param("orgId") Long orgId);
 
     List<SalaryStructure> findByCountryCodeAndActiveTrue(String countryCode);

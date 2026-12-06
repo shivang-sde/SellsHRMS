@@ -41,13 +41,14 @@
             <th class="text-end">Accrued</th>
             <th class="text-end">Carried Fwd</th>
             <th class="text-end">Encashed</th>
+            <th class="text-end">Adjusted</th>
             <th class="text-end">Used</th>
             <th class="text-end pe-3">Available</th>
           </tr>
         </thead>
         <tbody id="leaveLedgerBody">
           <tr>
-            <td colspan="7" class="text-center py-3 text-muted">
+            <td colspan="8" class="text-center py-3 text-muted">
               <div class="spinner-border spinner-border-sm me-2" role="status"></div>
               Loading ledger...
             </td>

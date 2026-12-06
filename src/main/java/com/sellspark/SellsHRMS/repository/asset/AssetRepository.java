@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface AssetRepository extends JpaRepository<Asset, Long> {
-    List<Asset> findByOrganisation_Id(Long orgId);
+    List<Asset> findByOrganisation_IdOrderByIdDesc(Long orgId);
 
     Optional<Asset> findByAssetCodeAndOrganisation_Id(String assetCode, Long orgId);
 

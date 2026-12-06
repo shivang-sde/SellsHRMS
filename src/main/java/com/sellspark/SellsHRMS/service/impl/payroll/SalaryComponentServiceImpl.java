@@ -101,13 +101,13 @@ public class SalaryComponentServiceImpl implements SalaryComponentService {
     // ------------------ GET ACTIVE BY ORG ------------------
     @Override
     public List<SalaryComponentDTO> getActiveComponents(Long organisationId) {
-        return componentRepository.findByOrganisationIdAndActiveTrue(organisationId)
+        return componentRepository.findByOrganisationIdAndActiveTrueOrderByIdDesc(organisationId)
                 .stream().map(this::mapEntityToDto).collect(Collectors.toList());
     }
 
     @Override
     public List<SalaryComponentDTO> getAllComponents(Long organisationId) {
-        return componentRepository.findByOrganisationId(organisationId)
+        return componentRepository.findByOrganisationIdOrderByIdDesc(organisationId)
                 .stream().map(this::mapEntityToDto).collect(Collectors.toList());
     }
 

@@ -1,7 +1,13 @@
 package com.sellspark.SellsHRMS.service.greetings;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 import org.springframework.stereotype.Service;
 
+import com.sellspark.SellsHRMS.notification.dto.EmailAttachment;
 import com.sellspark.SellsHRMS.notification.dto.EmailRequestDTO;
 import com.sellspark.SellsHRMS.notification.enums.DeliveryStatus;
 import com.sellspark.SellsHRMS.notification.enums.EmailType;
@@ -22,7 +28,12 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class GreetingSmtpSender {
 
+    private static final Pattern ASSET_IMAGE = Pattern.compile(
+            "src\\s*=\\s*[\"']([^\"']*/api/org-admin/greetings/assets/(\\d+)/content)[\"']",
+            Pattern.CASE_INSENSITIVE);
+
     private final MailSenderFactory mailSenderFactory;
+    private final GreetingAssetService assetService;
 
     /**
      * Outcome of a single SMTP send attempt, including the failure code to persist.
@@ -30,9 +41,44 @@ public class GreetingSmtpSender {
     public record SmtpSendResult(GreetingDeliveryService.DeliveryOutcome outcome, String failureCode) {
     }
 
-    public SmtpSendResult send(Long orgId, String toEmail, String toName, String subject, String htmlBody) {
+    public SmtpSendResult send(Long orgId, String toEmail, String toName, String subject, String htmlBody,
+            List<Long> attachmentAssetIds) {
         if (orgId == null) {
             return new SmtpSendResult(DeliveryOutcome.DEFINITELY_NOT_SENT, "MISSING_ORGANISATION");
+        }
+
+        // Inline images: swap authenticated asset URLs for CID references so mail
+        // clients can render them without a session. Missing assets abort the send.
+        List<EmailAttachment> attachments = new ArrayList<>();
+        Matcher matcher = ASSET_IMAGE.matcher(htmlBody);
+        StringBuilder cidHtml = new StringBuilder();
+        List<Long> inlineIds = new ArrayList<>();
+        while (matcher.find()) {
+            Long assetId = Long.valueOf(matcher.group(2));
+            GreetingAssetService.AssetContent content = assetService.loadForSending(orgId, assetId);
+            if (content == null) {
+                return new SmtpSendResult(DeliveryOutcome.DEFINITELY_NOT_SENT, "ASSET_MISSING");
+            }
+            String cid = "greeting-asset-" + assetId;
+            matcher.appendReplacement(cidHtml, Matcher.quoteReplacement("src=\"cid:" + cid + "\""));
+            attachments.add(new EmailAttachment(content.originalFilename(), content.contentType(),
+                    content.bytes(), true, cid));
+            inlineIds.add(assetId);
+        }
+        matcher.appendTail(cidHtml);
+
+        if (attachmentAssetIds != null) {
+            for (Long assetId : attachmentAssetIds) {
+                if (assetId == null || inlineIds.contains(assetId)) {
+                    continue;
+                }
+                GreetingAssetService.AssetContent content = assetService.loadForSending(orgId, assetId);
+                if (content == null) {
+                    return new SmtpSendResult(DeliveryOutcome.DEFINITELY_NOT_SENT, "ASSET_MISSING");
+                }
+                attachments.add(new EmailAttachment(content.originalFilename(), content.contentType(),
+                        content.bytes(), false, null));
+            }
         }
 
         EmailRequestDTO request = EmailRequestDTO.builder()
@@ -41,8 +87,9 @@ public class GreetingSmtpSender {
                 .toEmail(toEmail)
                 .toName(toName)
                 .subject(subject)
-                .body(htmlBody)
+                .body(cidHtml.toString())
                 .emailType(EmailType.TENANT)
+                .attachments(attachments)
                 .build();
 
         try {

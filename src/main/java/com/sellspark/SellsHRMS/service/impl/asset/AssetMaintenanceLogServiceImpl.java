@@ -52,7 +52,7 @@ public class AssetMaintenanceLogServiceImpl implements AssetMaintenanceLogServic
     @Override
     @Transactional(readOnly = true)
     public List<AssetMaintenanceLogDTO> getAllByOrgId(Long orgId) {
-        return repo.findByOrganisation_Id(orgId).stream()
+        return repo.findByOrganisation_IdOrderByMaintenanceDateDescIdDesc(orgId).stream()
                 .map(mapper::toDTO).toList();
     }
 

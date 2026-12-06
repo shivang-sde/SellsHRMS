@@ -1,0 +1,6 @@
+occasionKey,audience,subject,htmlFile
+DIWALI,ORGANISATION,Happy Diwali from {{organisationName}},templates/diwali-organisation.html
+CHRISTMAS,ORGANISATION,Season's greetings from {{organisationName}},templates/christmas-organisation.html
+EMPLOYEE_BIRTHDAY,PERSONAL,Happy birthday {{firstName}},templates/birthday-personal.html
+EMPLOYEE_BIRTHDAY,TEAM,Celebrating {{subjectEmployeeName}},templates/birthday-team.html
+WORK_ANNIVERSARY,PERSONAL,Happy work anniversary {{firstName}},templates/anniversary-personal.html

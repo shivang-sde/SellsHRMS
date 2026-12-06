@@ -36,7 +36,8 @@ public class GreetingOccurrenceService {
     @Transactional(readOnly = true)
     public List<GreetingOccurrence> getOccurrences(UserPrincipal principal) {
         GreetingAdministratorContext context = contextService.requireAdministrator(principal);
-        return occurrenceRepository.findAllByOrganisation_IdOrderByScheduledAtUtcAsc(context.organisation().getId());
+        return occurrenceRepository.findAllOrgWideByOrganisation_IdOrderByScheduledAtUtcAsc(
+                context.organisation().getId());
     }
 
     @Transactional

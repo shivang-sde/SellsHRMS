@@ -18,7 +18,14 @@ import jakarta.persistence.LockModeType;
 
 public interface GreetingOccurrenceRepository extends JpaRepository<GreetingOccurrence, Long> {
     @EntityGraph(attributePaths = "occasion")
-    List<GreetingOccurrence> findAllByOrganisation_IdOrderByScheduledAtUtcAsc(Long organisationId);
+    @Query("""
+            select o from GreetingOccurrence o
+            where o.organisation.id = :organisationId
+              and o.subjectEmployeeId is null
+            order by o.scheduledAtUtc asc
+            """)
+    List<GreetingOccurrence> findAllOrgWideByOrganisation_IdOrderByScheduledAtUtcAsc(
+            @Param("organisationId") Long organisationId);
 
     Optional<GreetingOccurrence> findByIdAndOrganisation_Id(Long id, Long organisationId);
 
@@ -28,8 +35,23 @@ public interface GreetingOccurrenceRepository extends JpaRepository<GreetingOccu
     @EntityGraph(attributePaths = { "organisation", "occasion" })
     Optional<GreetingOccurrence> findWithDetailsByIdAndOrganisation_Id(Long id, Long organisationId);
 
+    @Query("""
+            select o from GreetingOccurrence o
+            where o.organisation.id = :organisationId
+              and o.occasion.id = :occasionId
+              and o.occurrenceYear = :occurrenceYear
+              and o.subjectEmployeeId is null
+            """)
     Optional<GreetingOccurrence> findByOrganisation_IdAndOccasion_IdAndOccurrenceYear(
-            Long organisationId, Long occasionId, Integer occurrenceYear);
+            @Param("organisationId") Long organisationId,
+            @Param("occasionId") Long occasionId,
+            @Param("occurrenceYear") Integer occurrenceYear);
+
+    Optional<GreetingOccurrence> findByOrganisation_IdAndOccasion_IdAndOccurrenceYearAndSubjectEmployeeId(
+            Long organisationId, Long occasionId, Integer occurrenceYear, Long subjectEmployeeId);
+
+    List<GreetingOccurrence> findAllByOrganisation_IdAndOccasion_IdAndSubjectEmployeeIdAndOccurrenceYearGreaterThanEqualOrderByOccurrenceYearAsc(
+            Long organisationId, Long occasionId, Long subjectEmployeeId, Integer occurrenceYear);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @EntityGraph(attributePaths = "occasion")
@@ -38,14 +60,18 @@ public interface GreetingOccurrenceRepository extends JpaRepository<GreetingOccu
             where o.organisation.id = :organisationId
               and o.occasion.id = :occasionId
               and o.occurrenceYear = :occurrenceYear
+              and o.subjectEmployeeId is null
             """)
     Optional<GreetingOccurrence> findForUpdateByOrganisationOccasionAndYear(
             @Param("organisationId") Long organisationId,
             @Param("occasionId") Long occasionId,
             @Param("occurrenceYear") Integer occurrenceYear);
 
-    boolean existsByOrganisation_IdAndOccasion_IdAndOccurrenceYear(Long organisationId, Long occasionId,
-            Integer occurrenceYear);
+    boolean existsByOrganisation_IdAndOccasion_IdAndOccurrenceYearAndSubjectEmployeeIdIsNull(
+            Long organisationId, Long occasionId, Integer occurrenceYear);
+
+    boolean existsByOrganisation_IdAndOccasion_IdAndOccurrenceYear(
+            Long organisationId, Long occasionId, Integer occurrenceYear);
 
     @EntityGraph(attributePaths = { "organisation", "occasion" })
     @Query("""

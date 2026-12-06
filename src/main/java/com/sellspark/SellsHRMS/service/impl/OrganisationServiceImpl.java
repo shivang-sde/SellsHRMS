@@ -194,7 +194,7 @@ public class OrganisationServiceImpl implements OrganisationService {
     @Override
     @Transactional(readOnly = true)
     public List<OrganisationDTO> getAll() {
-        return organisationRepo.findAll().stream()
+        return organisationRepo.findAllByOrderByIdDesc().stream()
                 .map(this::toDto)
                 .toList();
     }

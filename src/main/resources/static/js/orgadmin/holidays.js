@@ -67,9 +67,7 @@ $(document).ready(function () {
             allHolidays.filter(h => h.holidayType === typeFilter) :
             allHolidays;
 
-        // Sort by date
-        filtered.sort((a, b) => new Date(a.holidayDate) - new Date(b.holidayDate));
-
+        // Backend returns holidays in ascending date order
         renderHolidays(filtered);
     }
 

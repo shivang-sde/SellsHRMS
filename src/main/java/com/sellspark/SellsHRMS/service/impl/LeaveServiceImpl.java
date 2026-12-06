@@ -15,9 +15,11 @@ import com.sellspark.SellsHRMS.notification.event.NotificationEventPublisher;
 import com.sellspark.SellsHRMS.repository.*;
 import com.sellspark.SellsHRMS.service.AttendanceLeaveSyncService;
 import com.sellspark.SellsHRMS.service.LeaveService;
+import com.sellspark.SellsHRMS.service.LeaveYearRolloverService;
 import com.sellspark.SellsHRMS.service.leave.LeaveBalanceGuard;
 import com.sellspark.SellsHRMS.util.EmployeeHierarchyUtil;
 import com.sellspark.SellsHRMS.util.LeaveBalanceCalculator;
+import com.sellspark.SellsHRMS.util.LeaveYearUtil;
 
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,7 +28,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 
@@ -53,6 +54,7 @@ public class LeaveServiceImpl implements LeaveService {
     private final NotificationEventPublisher notificationEventPublisher;
     private final AttendanceLeaveSyncService attendanceLeaveSyncService;
     private final LeaveBalanceGuard balanceGuard;
+    private final LeaveYearRolloverService leaveYearRolloverService;
     private final Clock clock;
 
     @Override
@@ -502,7 +504,7 @@ public class LeaveServiceImpl implements LeaveService {
         // Get subordinates recursively
         Set<Long> subordinateIds = employeeHierarchyUtil.getAllSubordinateIds(empId);
 
-        List<Leave> leaves = leaveRepository.findByOrganisationIdAndEmployeeIdIn(orgId, subordinateIds);
+        List<Leave> leaves = leaveRepository.findByOrganisationIdAndEmployeeIdInOrderByStartDateDescIdDesc(orgId, subordinateIds);
 
         return leaves.stream().map(leave -> {
             LeaveResponseDTO dto = toResponseDTO(leave);
@@ -513,7 +515,7 @@ public class LeaveServiceImpl implements LeaveService {
 
     @Override
     public List<LeaveResponseDTO> getAllLeaves(Long orgId, Long empId) {
-        List<Leave> allLeaves = leaveRepository.findByOrganisationId(orgId);
+        List<Leave> allLeaves = leaveRepository.findByOrganisationIdOrderByStartDateDescIdDesc(orgId);
         return resolveFilteredLeaves(allLeaves, empId);
     }
 
@@ -532,7 +534,8 @@ public class LeaveServiceImpl implements LeaveService {
     public List<LeaveResponseDTO> getPendingLeaves(Long orgId, Long empId) {
         Organisation org = organisationRepository.findById(orgId)
                 .orElseThrow(() -> new OrganisationNotFoundException(orgId));
-        List<Leave> pending = leaveRepository.findByOrganisationAndLeaveStatus(org, Leave.LeaveStatus.PENDING);
+        List<Leave> pending = leaveRepository.findByOrganisationAndLeaveStatusOrderByStartDateAscIdAsc(org,
+                Leave.LeaveStatus.PENDING);
         return resolveFilteredLeaves(pending, empId);
     }
 
@@ -540,7 +543,8 @@ public class LeaveServiceImpl implements LeaveService {
     public List<LeaveResponseDTO> getLeavesByStatus(Long orgId, Long empId, String status) {
         Organisation org = organisationRepository.findById(orgId)
                 .orElseThrow(() -> new OrganisationNotFoundException(orgId));
-        List<Leave> leaves = leaveRepository.findByOrganisationAndLeaveStatus(org, Leave.LeaveStatus.valueOf(status));
+        List<Leave> leaves = leaveRepository.findByOrganisationAndLeaveStatusOrderByStartDateDescIdDesc(org,
+                Leave.LeaveStatus.valueOf(status));
         return resolveFilteredLeaves(leaves, empId);
     }
 
@@ -623,6 +627,7 @@ public class LeaveServiceImpl implements LeaveService {
                     String employeeName = "N/A";
                     String employeeCode = "N/A";
                     String departmentName = "-";
+                    String designationName = "-";
                     Long employeeId = null;
                     if (b.getEmployee() != null) {
                         employeeId = b.getEmployee().getId();
@@ -634,6 +639,11 @@ public class LeaveServiceImpl implements LeaveService {
                         if (b.getEmployee().getDepartment() != null) {
                             departmentName = b.getEmployee().getDepartment().getName() != null
                                     ? b.getEmployee().getDepartment().getName()
+                                    : "-";
+                        }
+                        if (b.getEmployee().getDesignation() != null) {
+                            designationName = b.getEmployee().getDesignation().getTitle() != null
+                                    ? b.getEmployee().getDesignation().getTitle()
                                     : "-";
                         }
                     }
@@ -653,6 +663,7 @@ public class LeaveServiceImpl implements LeaveService {
                             .employeeName(employeeName)
                             .employeeCode(employeeCode)
                             .departmentName(departmentName)
+                            .designationName(designationName)
                             .leaveTypeId(leaveTypeId)
                             .leaveTypeName(leaveTypeName)
                             .isPaid(isPaid)
@@ -661,6 +672,7 @@ public class LeaveServiceImpl implements LeaveService {
                             .accrued(b.getAccrued() != null ? b.getAccrued() : 0.0)
                             .availed(b.getAvailed() != null ? b.getAvailed() : 0.0)
                             .carriedForward(b.getCarriedForward() != null ? b.getCarriedForward() : 0.0)
+                            .adjusted(b.getAdjusted() != null ? b.getAdjusted() : 0.0)
                             .encashed(b.getEncashed() != null ? b.getEncashed() : 0.0)
                             .closingBalance(b.getClosingBalance() != null ? b.getClosingBalance() : 0.0)
                             .build();
@@ -668,62 +680,21 @@ public class LeaveServiceImpl implements LeaveService {
                 .toList();
     }
 
+    /**
+     * Employee onboarding/lifecycle hook. Delegates to the leave-year rollover so
+     * a new employee gets exactly the rows, opening balance and carry-forward an
+     * organisation-wide preparation would have created.
+     */
     @Override
     public void initializeLeaveBalancesForEmployee(Long employeeId, Long orgId, String leaveYear) {
-        Employee emp = employeeRepository.findById(employeeId)
-                .orElseThrow(() -> new EmployeeNotFoundException(employeeId));
-        Organisation org = organisationRepository.findById(orgId)
-                .orElseThrow(() -> new OrganisationNotFoundException(orgId));
-
-        List<LeaveType> leaveTypes = leaveTypeRepository.findByOrganisationAndIsActiveTrue(org);
-        if (leaveTypes == null)
-            return;
-
-        OrganisationPolicy policy = organisationPolicyRepository.findByOrganisation(org)
-                .orElseThrow(() -> new OrganisationNotFoundException(orgId));
-
-        for (LeaveType type : leaveTypes) {
-            if (emp.isOnProbation() && !type.getAvailableDuringProbation()) {
-                continue;
-            }
-
-            if (type.getApplicableGender() != LeaveType.ApplicableGender.ALL
-                    && !type.getApplicableGender().name().equalsIgnoreCase(emp.getGender().name())) {
-                continue;
-            }
-
-            balanceRepository.findByEmployeeAndLeaveTypeAndLeaveYear(emp, type, leaveYear)
-                    .orElseGet(() -> {
-                        double opening = calculateProratedBalance(emp.getDateOfJoining(), type, policy);
-                        EmployeeLeaveBalance bal = EmployeeLeaveBalance.builder()
-                                .employee(emp)
-                                .organisation(org)
-                                .leaveType(type)
-                                .leaveYear(leaveYear)
-                                .openingBalance(opening)
-                                .closingBalance(opening)
-                                .lastUpdatedOn(LocalDateTime.now())
-                                .build();
-                        return balanceRepository.save(bal);
-                    });
-        }
+        leaveYearRolloverService.initializeEmployee(orgId, employeeId, leaveYear);
     }
 
     @Override
     public double calculateProratedBalance(LocalDate joiningDate, LeaveType type, OrganisationPolicy policy) {
-        if (type.getAnnualLimit() == null)
-            return 0.0;
-
-        LocalDate lyStart = getLeaveYearStartDate(policy.getOrganisation().getId());
-        if (joiningDate.isBefore(lyStart))
-            return type.getAnnualLimit();
-
-        long monthsRemaining = ChronoUnit.MONTHS.between(
-                YearMonth.from(joiningDate),
-                YearMonth.from(lyStart.plusYears(1)));
-        monthsRemaining = Math.max(0, Math.min(12, monthsRemaining));
-
-        return (type.getAnnualLimit() / 12.0) * monthsRemaining;
+        LocalDate leaveYearStart = LeaveYearUtil.startForDate(LocalDate.now(clock),
+                LeaveYearUtil.startMonth(policy));
+        return LeaveYearUtil.proratedAnnualOpening(joiningDate, type, leaveYearStart);
     }
 
     @Override
@@ -747,43 +718,29 @@ public class LeaveServiceImpl implements LeaveService {
 
     @Override
     public LocalDate getLeaveYearStartDate(Long orgId) {
-        int startMonth = getLeaveYearStartMonth(orgId);
-        LocalDate today = LocalDate.now(clock);
-        int startYear = (today.getMonthValue() >= startMonth) ? today.getYear() : today.getYear() - 1;
-
-        return LocalDate.of(startYear, startMonth, 1);
+        return LeaveYearUtil.startForDate(LocalDate.now(clock), getLeaveYearStartMonth(orgId));
     }
 
     @Override
     public String getLeaveYearForDate(Long orgId, LocalDate date) {
-        LocalDate lyStart = getLeaveYearStartDate(orgId);
-        while (date.isBefore(lyStart)) {
-            lyStart = lyStart.minusYears(1);
-        }
-        LocalDate lyEnd = lyStart.plusYears(1).minusDays(1);
-        while (date.isAfter(lyEnd)) {
-            lyStart = lyStart.plusYears(1);
-            lyEnd = lyStart.plusYears(1).minusDays(1);
-        }
+        LocalDate lyStart = LeaveYearUtil.startForDate(date, getLeaveYearStartMonth(orgId));
         return formatLeaveYear(lyStart);
     }
 
     private LocalDate getLeaveYearStartDate(Long orgId, String leaveYear) {
-        int startYear = Integer.parseInt(leaveYear.substring(2, 6));
-        return LocalDate.of(startYear, getLeaveYearStartMonth(orgId), 1);
+        return LeaveYearUtil.startForLabel(leaveYear, getLeaveYearStartMonth(orgId));
     }
 
     private int getLeaveYearStartMonth(Long orgId) {
         OrganisationPolicy policy = organisationPolicyRepository.findByOrganisationId(orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("OrganisationPolicy", "organisationId", orgId));
-        return Optional.ofNullable(policy.getLeaveYearStartMonth())
-                .orElse(Optional.ofNullable(policy.getFinancialYearStartMonth()).orElse(4));
+        return LeaveYearUtil.startMonth(policy);
     }
 
     private String formatLeaveYear(LocalDate leaveYearStart) {
-    // Match historical convention: LY<startYear>-<(startYear+1)>
-    return String.format("LY%d-%02d", leaveYearStart.getYear(), (leaveYearStart.getYear() + 1) % 100);
-}
+        // Match historical convention: LY<startYear>-<(startYear+1)>
+        return LeaveYearUtil.label(leaveYearStart);
+    }
 
     @Override
     public LocalDate getLeaveYearEndDate(Long orgId) {
@@ -864,30 +821,15 @@ public class LeaveServiceImpl implements LeaveService {
     // 2. LEAVE BALANCE MANAGEMENT
     // ========================
 
+    /**
+     * A leave type added during an already initialized leave year must produce
+     * exactly the rows an organisation-wide preparation would have created:
+     * same eligibility, opening balance, accrual and carry-forward rules.
+     * Existing rows (including adjustments and their history) are never touched.
+     */
     @Override
     public void initializeNewLeaveTypeBalances(LeaveType leaveType, String leaveYear, Long orgId) {
-        List<Employee> employees = employeeRepository.findByOrganisationIdAndDeletedFalse(orgId);
-
-        for (Employee emp : employees) {
-            balanceRepository.findByEmployeeAndLeaveTypeAndLeaveYear(emp, leaveType, leaveYear)
-                    .orElseGet(() -> {
-                        EmployeeLeaveBalance bal = EmployeeLeaveBalance.builder()
-                                .employee(emp)
-                                .organisation(leaveType.getOrganisation())
-                                .leaveType(leaveType)
-                                .leaveYear(leaveYear)
-                                .openingBalance(
-                                        leaveType.getAnnualLimit() != null ? leaveType.getAnnualLimit().doubleValue()
-                                                : 0.0)
-                                .closingBalance(
-                                        leaveType.getAnnualLimit() != null ? leaveType.getAnnualLimit().doubleValue()
-                                                : 0.0)
-                                .lastUpdatedOn(LocalDateTime.now())
-                                .build();
-                        return balanceRepository.save(bal);
-                    });
-        }
-        ;
+        leaveYearRolloverService.initializeLeaveType(orgId, leaveType.getId(), leaveYear);
     }
 
     @Override
@@ -895,11 +837,17 @@ public class LeaveServiceImpl implements LeaveService {
         Organisation org = organisationRepository.findById(orgId)
                 .orElseThrow(() -> new OrganisationNotFoundException(orgId));
         List<EmployeeLeaveBalance> balances = balanceRepository.findAll();
-        for (EmployeeLeaveBalance bal : balances) {
-            if (bal.getOrganisation().equals(org)) {
+        for (EmployeeLeaveBalance snapshot : balances) {
+            if (snapshot.getOrganisation().equals(org)) {
+                // Re-read under the row lock so an accrual that races an approval,
+                // cancellation or administrative adjustment cannot overwrite it.
+                EmployeeLeaveBalance bal = balanceRepository.findByIdForUpdate(snapshot.getId()).orElse(null);
+                if (bal == null) {
+                    continue;
+                }
                 double rate = bal.getLeaveType().getAccrualRate() != null ? bal.getLeaveType().getAccrualRate() : 0;
-                bal.setAccrued(bal.getAccrued() + rate);
-                bal.setClosingBalance(bal.getClosingBalance() + rate);
+                bal.setAccrued((bal.getAccrued() != null ? bal.getAccrued() : 0.0) + rate);
+                bal.setClosingBalance((bal.getClosingBalance() != null ? bal.getClosingBalance() : 0.0) + rate);
                 bal.setLastUpdatedOn(LocalDateTime.now());
                 balanceRepository.save(bal);
             }
@@ -1134,7 +1082,12 @@ public class LeaveServiceImpl implements LeaveService {
                 .employeeId(balance.getEmployee().getId())
                 .employeeName(balance.getEmployee().getFirstName())
                 .employeeCode(balance.getEmployee().getEmployeeCode()) // if exists
-                .departmentName(balance.getEmployee().getDepartment().getName()) // if exists
+                .departmentName(balance.getEmployee().getDepartment() != null
+                        ? balance.getEmployee().getDepartment().getName()
+                        : "-")
+                .designationName(balance.getEmployee().getDesignation() != null
+                        ? balance.getEmployee().getDesignation().getTitle()
+                        : "-")
                 .leaveTypeId(balance.getLeaveType().getId())
                 .leaveTypeName(balance.getLeaveType().getName())
                 .isPaid(balance.getLeaveType().getIsPaid())
@@ -1143,6 +1096,7 @@ public class LeaveServiceImpl implements LeaveService {
                 .accrued(balance.getAccrued())
                 .availed(balance.getAvailed())
                 .carriedForward(balance.getCarriedForward())
+                .adjusted(balance.getAdjusted())
                 .encashed(balance.getEncashed())
                 .closingBalance(balance.getClosingBalance())
                 .build();

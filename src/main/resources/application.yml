@@ -35,10 +35,15 @@ notification:
 # Keep scheduled employee emails disabled unless explicitly enabled for a safe test.
 greetings:
   delivery:
-    enabled: ${GREETINGS_DELIVERY_ENABLED:true}
+    enabled: ${GREETINGS_DELIVERY_ENABLED:false}
     scheduler:
-      enabled: ${GREETINGS_DELIVERY_SCHEDULER_ENABLED:true}
+      enabled: ${GREETINGS_DELIVERY_SCHEDULER_ENABLED:false}
       fixed-delay-ms: ${GREETINGS_DELIVERY_SCHEDULER_FIXED_DELAY_MS:120000}
+  employee-occasions:
+    # Local time used for employee birthday / work anniversary occurrences.
+    send-time: ${GREETINGS_EMPLOYEE_OCCASION_SEND_TIME:09:00}
+    # FEBRUARY_28, MARCH_01 or SKIP. Applies when 29 Feb falls in a non-leap year.
+    leap-day-policy: ${GREETINGS_EMPLOYEE_OCCASION_LEAP_DAY_POLICY:FEBRUARY_28}
 
 spring:
   application:

@@ -16,6 +16,7 @@ public class EmployeeLeaveBalanceDTO {
     private String employeeName;
     private String employeeCode; // optional, if you have one
     private String departmentName;
+    private String designationName;
 
     // Leave Type details
     private Long leaveTypeId;
@@ -30,6 +31,8 @@ public class EmployeeLeaveBalanceDTO {
     private Double accrued;
     private Double availed;
     private Double carriedForward;
+    /** Signed sum of administrative credit/debit/set-balance operations. */
+    private Double adjusted;
     private Double encashed;
     private Double closingBalance;
 }

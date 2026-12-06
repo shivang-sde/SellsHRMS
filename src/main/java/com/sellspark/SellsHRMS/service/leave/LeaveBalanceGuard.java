@@ -66,6 +66,7 @@ public class LeaveBalanceGuard {
         double expectedClosing = nz(balance.getOpeningBalance())
                 + nz(balance.getAccrued())
                 + nz(balance.getCarriedForward())
+                + nz(balance.getAdjusted())
                 - nz(balance.getEncashed())
                 - storedAvailed;
         double storedClosing = nz(balance.getClosingBalance());

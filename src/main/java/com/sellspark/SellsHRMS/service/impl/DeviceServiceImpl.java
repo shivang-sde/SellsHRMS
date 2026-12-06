@@ -75,7 +75,7 @@ public class DeviceServiceImpl implements DeviceService {
 
     @Override
     public List<DeviceDTO> getDevicesByOrganisation(Long organisationId) {
-        return deviceRepository.findByOrganisationId(organisationId).stream()
+        return deviceRepository.findByOrganisationIdOrderByIdDesc(organisationId).stream()
                 .map(this::mapToDTO)
                 .collect(Collectors.toList());
     }

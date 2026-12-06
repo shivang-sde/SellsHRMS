@@ -7,5 +7,7 @@ import java.util.List;
 public interface AssetMaintenanceLogRepository extends JpaRepository<AssetMaintenanceLog, Long> {
     List<AssetMaintenanceLog> findByOrganisation_Id(Long orgId);
 
+    List<AssetMaintenanceLog> findByOrganisation_IdOrderByMaintenanceDateDescIdDesc(Long orgId);
+
     List<AssetMaintenanceLog> findByAsset_Id(Long assetId);
 }

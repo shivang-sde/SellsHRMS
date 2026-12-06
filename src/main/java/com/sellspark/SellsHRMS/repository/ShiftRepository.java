@@ -9,4 +9,6 @@ import java.util.List;
 @Repository
 public interface ShiftRepository extends JpaRepository<Shift, Long> {
     List<Shift> findByOrganisationId(Long organisationId);
+
+    List<Shift> findByOrganisationIdOrderByIdDesc(Long organisationId);
 }

@@ -24,7 +24,7 @@ public class ShiftServiceImpl implements ShiftService {
 
     @Override
     public List<Shift> getAllShiftsByOrgId(Long orgId) {
-        return shiftRepository.findByOrganisationId(orgId);
+        return shiftRepository.findByOrganisationIdOrderByIdDesc(orgId);
     }
 
     @Override

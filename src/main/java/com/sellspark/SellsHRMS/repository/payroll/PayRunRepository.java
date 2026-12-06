@@ -41,6 +41,8 @@ public interface PayRunRepository extends JpaRepository<PayRun, Long> {
     // 🔹 Active/Ready pay runs
     List<PayRun> findByOrganisation_IdAndStatus(Long organisationId, PayRunStatus status);
 
+    List<PayRun> findByOrganisation_IdAndStatusOrderByStartDateDesc(Long organisationId, PayRunStatus status);
+
     // 🔹 Check if a pay run already exists for the same period
     Optional<PayRun> findByOrganisation_IdAndStartDateAndEndDate(Long organisationId, LocalDate startDate,
             LocalDate endDate);

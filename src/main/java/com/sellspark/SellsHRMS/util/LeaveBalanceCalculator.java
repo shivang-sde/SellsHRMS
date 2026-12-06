@@ -1,6 +1,7 @@
 package com.sellspark.SellsHRMS.util;
 
 import com.sellspark.SellsHRMS.entity.Employee;
+import com.sellspark.SellsHRMS.entity.EmployeeLeaveBalance;
 import com.sellspark.SellsHRMS.entity.LeaveType;
 import com.sellspark.SellsHRMS.exception.InvalidOperationException;
 import com.sellspark.SellsHRMS.exception.leave.InsufficientLeaveBalanceException;
@@ -24,14 +25,55 @@ public class LeaveBalanceCalculator {
     private final EmployeeLeaveBalanceRepository balanceRepository;
 
     /**
-     * Calculates how many leaves are available to an employee till current date.
+     * Calculates how many leaves are available to an employee.
      *
-     * Logic:
-     * - For MONTHLY accrual: (monthsElapsed * accrualRate) + allowed carry-forward
-     * - usedSoFar
-     * - For ANNUAL accrual: (annualLimit / 12 * monthsElapsed) - usedSoFar
+     * The employee's persisted balance row is the single source of truth: it is
+     * what the balance API displays, what approvals debit, and what carry-forward,
+     * encashment and manual adjustments are written to. Its closing balance is
+     * already net of approved leave (availed), so nothing is counted twice.
+     *
+     * The leave-type based accrual formula is only used when no balance row exists
+     * for the employee/type/year, which the leave flows reject earlier anyway.
      */
     public double calculateAvailableBalance(Employee emp, LeaveType type, String leaveYear, LocalDate leaveYearStart) {
+        Optional<EmployeeLeaveBalance> persisted = balanceRepository
+                .findByEmployeeIdAndLeaveTypeIdAndLeaveYear(emp.getId(), type.getId(), leaveYear);
+        if (persisted.isPresent()) {
+            EmployeeLeaveBalance balance = persisted.get();
+            double available = availableFromBalance(balance);
+            log.debug("Leave balance calc -> emp={}, type={}, year={}, opening={}, accrued={}, carried={}, "
+                            + "encashed={}, availed={}, available={}",
+                    emp.getId(), type.getId(), leaveYear,
+                    nz(balance.getOpeningBalance()), nz(balance.getAccrued()), nz(balance.getCarriedForward()),
+                    nz(balance.getEncashed()), nz(balance.getAvailed()), available);
+            return available;
+        }
+
+        return legacyAccrualFallback(emp, type, leaveYear, leaveYearStart);
+    }
+
+    /**
+     * closingBalance is maintained by approval/cancellation/accrual/heal and is the
+     * number employees and admins see. If it was never written, derive it from the
+     * same components the balance guard validates.
+     */
+    private double availableFromBalance(EmployeeLeaveBalance balance) {
+        if (balance.getClosingBalance() != null) {
+            return balance.getClosingBalance();
+        }
+        return nz(balance.getOpeningBalance())
+                + nz(balance.getAccrued())
+                + nz(balance.getCarriedForward())
+                + nz(balance.getAdjusted())
+                - nz(balance.getEncashed())
+                - nz(balance.getAvailed());
+    }
+
+    private double nz(Double value) {
+        return value == null ? 0.0 : value;
+    }
+
+    private double legacyAccrualFallback(Employee emp, LeaveType type, String leaveYear, LocalDate leaveYearStart) {
         double accrualRate = Optional.ofNullable(type.getAccrualRate()).orElse(0.0);
         double carryForwardLimit = Optional.ofNullable(type.getCarryForwardLimit()).map(Integer::doubleValue)
                 .orElse(0.0);
@@ -40,10 +82,8 @@ public class LeaveBalanceCalculator {
         double usedSoFar = Optional.ofNullable(
                 leaveRepository.sumApprovedLeaveDays(emp.getId(), type.getId(), leaveYear)).orElse(0.0);
 
-        double carriedForward = balanceRepository
-                .findByEmployeeIdAndLeaveTypeIdAndLeaveYear(emp.getId(), type.getId(), leaveYear)
-                .map(b -> Optional.ofNullable(b.getCarriedForward()).orElse(0.0))
-                .orElse(0.0);
+        // No row exists on this path, so there is no persisted carried-forward amount.
+        double carriedForward = 0.0;
 
         // Months since leave year start
         long monthsElapsed = ChronoUnit.MONTHS.between(
@@ -73,11 +113,12 @@ public class LeaveBalanceCalculator {
         }
 
         double availableTillNow = totalAccrued + allowedCarryForward - usedSoFar;
-        log.debug("Leave balance calc -> emp={}, type={}, months={}, accrued={}, used={}, carry={}, available={}",
-                emp.getId(), type.getId(), monthsElapsed, totalAccrued, usedSoFar, allowedCarryForward,
-                availableTillNow);
+        log.warn("No leave balance row for emp={}, type={}, year={}; falling back to leave-type accrual "
+                        + "(months={}, accrued={}, used={}, carry={}, available={})",
+                emp.getId(), type.getId(), leaveYear, monthsElapsed, totalAccrued, usedSoFar,
+                allowedCarryForward, availableTillNow);
 
-        return Math.max(availableTillNow, 0.0);
+        return availableTillNow;
     }
 
     /**

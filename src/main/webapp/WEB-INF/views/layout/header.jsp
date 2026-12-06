@@ -9,8 +9,8 @@
             <div class="d-flex align-items-center gap-3">
               <button id="sidebarToggle" class="sidebar-toggle-btn d-lg-none">
                 <i class="fa-solid fa-bars-staggered"></i>
-              </button>
-              <c:choose>
+              </button>   
+              <!-- <c:choose>
                 <c:when test="${not empty sessionScope.LOGO_URL}">
                   <div class="brand-logo-wrap">
                     <img src="${sessionScope.LOGO_URL}" alt="Logo" class="brand-logo-img">
@@ -19,7 +19,7 @@
                 <c:otherwise>
                   <span class="brand-text">Sells<span class="text-muted-foreground">HRMS</span></span>
                 </c:otherwise>
-              </c:choose>
+              </c:choose> -->
               <div class="header-page-context d-none d-md-block" aria-label="Current page">
                 ${fn:escapeXml(pageTitle)}
               </div>

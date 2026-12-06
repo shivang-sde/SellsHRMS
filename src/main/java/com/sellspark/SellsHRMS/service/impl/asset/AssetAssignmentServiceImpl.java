@@ -21,7 +21,7 @@ public class AssetAssignmentServiceImpl implements AssetAssignmentService {
 
     @Override
     public List<AssetAssignmentDTO> getAllByOrgId(Long orgId) {
-        return repo.findByOrganisation_Id(orgId).stream()
+        return repo.findByOrganisation_IdOrderByIdDesc(orgId).stream()
                 .map(mapper::toDTO).toList();
     }
 

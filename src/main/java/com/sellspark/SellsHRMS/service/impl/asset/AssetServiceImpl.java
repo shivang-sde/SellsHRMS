@@ -77,7 +77,7 @@ public class AssetServiceImpl implements AssetService {
     @Override
     @Transactional(readOnly = true)
     public List<AssetDTO> getAllByOrgId(Long orgId) {
-        return assetRepo.findByOrganisation_Id(orgId).stream()
+        return assetRepo.findByOrganisation_IdOrderByIdDesc(orgId).stream()
                 .map(mapper::toDTO).toList();
     }
 

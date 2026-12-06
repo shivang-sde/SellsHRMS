@@ -21,43 +21,154 @@
           </div>
         </div>
 
-        <div class="alert alert-info border-0 shadow-sm mb-4">
-          <h6 class="fw-bold"><i class="fa fa-lightbulb me-2"></i>How Leave Accrual & Balance Work</h6>
-          <ul class="mb-0 small">
-            <li>
-              <strong>Accrual Method</strong> defines <em>when</em> leaves are credited:
-              <ul>
-                <li><b>Monthly</b> – Employee earns leave each month (e.g. 2 per month = 24 per year).</li>
-                <li><b>Annual</b> – All leave is credited at the start of the leave year.</li>
-                <li><b>Pro-Rata</b> – Leave is calculated based on joining date or service period.</li>
-                <li><b>None</b> – Used for special types like Comp-Off or Unpaid Leave.</li>
-              </ul>
-            </li>
-            <li>
-              <strong>Accrual Rate</strong> is the number of leave days earned per accrual cycle (usually monthly).
-            </li>
-            <li>
-              Even without a cron job, the system automatically calculates leave earned <b>till the current month</b>
-              when applying for or approving leave.
-            </li>
-            <li>
-              <strong>Carry Forward</strong> applies only to <b>Monthly Accrual</b> types.
-              Limit must not exceed monthly accrual rate.
-            </li>
-            <li>
-              <strong>Annual Limit</strong> is the total leave allowed in a full year.
-              For monthly accrual, it’s usually <code>12 × Accrual Rate</code>.
-            </li>
-            <li>
-              <strong>Max Consecutive Days</strong> restricts how many continuous days can be taken at once,
-              even if the employee has more balance.
-            </li>
-            <li>
-              <strong>Validity Days</strong> apply only for <b>None</b> accrual types
-              (like Comp-Off) and expire after the given number of days.
-            </li>
-          </ul>
+        <!-- Leave Type Help / FAQ -->
+<div class="accordion mb-4" id="leaveTypeFaq">
+
+    <!-- Accrual Method -->
+    <div class="accordion-item border-0 shadow-sm mb-2">
+        <h2 class="accordion-header">
+            <button class="accordion-button collapsed fw-semibold"
+                    type="button"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#faqAccrualMethod">
+                <i class="fa fa-calendar-alt me-2 text-primary"></i>
+                What is Accrual Method?
+            </button>
+        </h2>
+        <div id="faqAccrualMethod"
+             class="accordion-collapse collapse"
+             data-bs-parent="#leaveTypeFaq">
+            <div class="accordion-body">
+                Defines <strong>when leave credits are granted</strong> to employees.
+                <ul class="mt-2 mb-0">
+                    <li><strong>Monthly</strong> - Leave is earned every month (e.g. 2/month = 24/year).</li>
+                    <li><strong>Annual</strong> - Entire leave quota is credited at the start of the leave year.</li>
+                    <li><strong>Pro-Rata</strong> - Leave is calculated based on joining date or service period.</li>
+                    <li><strong>None</strong> - Used for Comp-Off, Unpaid Leave, or custom leave types.</li>
+                </ul>
+            </div>
         </div>
+    </div>
+
+    <!-- Accrual Rate -->
+    <div class="accordion-item border-0 shadow-sm mb-2">
+        <h2 class="accordion-header">
+            <button class="accordion-button collapsed fw-semibold"
+                    type="button"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#faqAccrualRate">
+                <i class="fa fa-chart-line me-2 text-success"></i>
+                What is Accrual Rate?
+            </button>
+        </h2>
+        <div id="faqAccrualRate"
+             class="accordion-collapse collapse"
+             data-bs-parent="#leaveTypeFaq">
+            <div class="accordion-body">
+                Accrual Rate specifies how many leave days an employee earns per accrual cycle.
+                <br><br>
+                <strong>Example:</strong> If the rate is <strong>2 days/month</strong>, employees earn
+                <strong>24 days per year</strong>.
+            </div>
+        </div>
+    </div>
+
+    <!-- Carry Forward -->
+    <div class="accordion-item border-0 shadow-sm mb-2">
+        <h2 class="accordion-header">
+            <button class="accordion-button collapsed fw-semibold"
+                    type="button"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#faqCarryForward">
+                <i class="fa fa-repeat me-2 text-warning"></i>
+                How does Carry Forward work?
+            </button>
+        </h2>
+        <div id="faqCarryForward"
+             class="accordion-collapse collapse"
+             data-bs-parent="#leaveTypeFaq">
+            <div class="accordion-body">
+                Carry Forward allows unused leave balance to move into the next leave year.
+                <ul class="mt-2 mb-0">
+                    <li>Available only for <strong>Monthly Accrual</strong> leave types.</li>
+                    <li>Carry Forward Limit should generally not exceed the monthly accrual rate.</li>
+                    <li>Unused leave beyond the configured limit will expire.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Annual Limit -->
+    <div class="accordion-item border-0 shadow-sm mb-2">
+        <h2 class="accordion-header">
+            <button class="accordion-button collapsed fw-semibold"
+                    type="button"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#faqAnnualLimit">
+                <i class="fa fa-calendar-check me-2 text-info"></i>
+                What is Annual Limit?
+            </button>
+        </h2>
+        <div id="faqAnnualLimit"
+             class="accordion-collapse collapse"
+             data-bs-parent="#leaveTypeFaq">
+            <div class="accordion-body">
+                Annual Limit is the maximum number of leave days an employee can use within a year.
+                <br><br>
+                <strong>Example:</strong> For an accrual rate of <strong>2 days/month</strong>,
+                the annual limit is usually <strong>24 days</strong>.
+            </div>
+        </div>
+    </div>
+
+    <!-- Max Consecutive Days -->
+    <div class="accordion-item border-0 shadow-sm mb-2">
+        <h2 class="accordion-header">
+            <button class="accordion-button collapsed fw-semibold"
+                    type="button"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#faqMaxConsecutive">
+                <i class="fa fa-hourglass-half me-2 text-danger"></i>
+                What is Max Consecutive Days?
+            </button>
+        </h2>
+        <div id="faqMaxConsecutive"
+             class="accordion-collapse collapse"
+             data-bs-parent="#leaveTypeFaq">
+            <div class="accordion-body">
+                Restricts the maximum number of continuous leave days that can be taken in a single request.
+                <br><br>
+                <strong>Example:</strong> If set to <strong>5</strong>, employees cannot apply for more than
+                5 continuous days even when they have sufficient leave balance.
+            </div>
+        </div>
+    </div>
+
+    <!-- Validity Days -->
+    <div class="accordion-item border-0 shadow-sm">
+        <h2 class="accordion-header">
+            <button class="accordion-button collapsed fw-semibold"
+                    type="button"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#faqValidityDays">
+                <i class="fa fa-clock me-2 text-secondary"></i>
+                What are Validity Days?
+            </button>
+        </h2>
+        <div id="faqValidityDays"
+             class="accordion-collapse collapse"
+             data-bs-parent="#leaveTypeFaq">
+            <div class="accordion-body">
+                Validity Days are used only for special leave types such as <strong>Comp-Off</strong>.
+                The leave expires automatically after the specified number of days.
+                <br><br>
+                <strong>Example:</strong> If validity is set to <strong>90</strong>, unused Comp-Off leave
+                expires 90 days after it is granted.
+            </div>
+        </div>
+    </div>
+
+</div>
 
 
         <!-- Leave Types Grid -->

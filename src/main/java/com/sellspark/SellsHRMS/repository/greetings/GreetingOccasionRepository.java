@@ -12,6 +12,8 @@ public interface GreetingOccasionRepository extends JpaRepository<GreetingOccasi
 
     Optional<GreetingOccasion> findByIdAndOrganisation_Id(Long id, Long organisationId);
 
+    Optional<GreetingOccasion> findByOrganisation_IdAndOccasionKey(Long organisationId, String occasionKey);
+
     boolean existsByOrganisation_IdAndOccasionKey(Long organisationId, String occasionKey);
 
     boolean existsByOrganisation_IdAndSystemCatalog_Id(Long organisationId, Long systemCatalogId);

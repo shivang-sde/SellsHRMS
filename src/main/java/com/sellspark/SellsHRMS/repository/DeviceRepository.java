@@ -11,7 +11,7 @@ import java.util.List;
 public interface DeviceRepository extends JpaRepository<Device, Long> {
     Optional<Device> findByApiKey(String apiKey);
 
-    List<Device> findByOrganisationId(Long organisationId);
+    List<Device> findByOrganisationIdOrderByIdDesc(Long organisationId);
 
     boolean existsByOrganisationIdAndDeviceCode(Long organisationId, String deviceCode);
 }

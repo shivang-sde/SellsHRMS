@@ -56,6 +56,7 @@ class GreetingTemplateContextTest {
                 employee, 10L, "Northwind", "hr@northwind.test", "Asia/Kolkata", "Diwali", null);
 
         assertEquals("Aarav Mehta", context.get("employeeName"));
+        assertEquals("Aarav Mehta", context.get("recipientEmployeeName"));
         assertEquals("Aarav", context.get("firstName"));
         assertEquals("Mehta", context.get("lastName"));
         assertEquals("N-21", context.get("employeeCode"));

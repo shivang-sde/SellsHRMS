@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -28,11 +29,13 @@ import org.springframework.data.domain.Pageable;
 
 import com.sellspark.SellsHRMS.entity.Employee;
 import com.sellspark.SellsHRMS.entity.Organisation;
+import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateAudience;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateDefault;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateMode;
 import com.sellspark.SellsHRMS.repository.EmployeeRepository;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingDeliveryRepository;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingOccurrenceRepository;
+import com.sellspark.SellsHRMS.repository.greetings.GreetingTemplateAttachmentRepository;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingTemplateDefaultRepository;
 import com.sellspark.SellsHRMS.service.greetings.GreetingDeliveryProperties;
 import com.sellspark.SellsHRMS.service.greetings.GreetingDeliveryService;
@@ -63,6 +66,8 @@ class GreetingDeliveryWorkerTest {
     @Mock
     private GreetingTemplateDefaultRepository templateDefaultRepository;
     @Mock
+    private GreetingTemplateAttachmentRepository attachmentRepository;
+    @Mock
     private GreetingTemplateRenderer templateRenderer;
     @Mock
     private GreetingSmtpSender smtpSender;
@@ -79,7 +84,8 @@ class GreetingDeliveryWorkerTest {
         properties.setMaxAttempts(3);
         properties.setBackoff(Duration.ofMinutes(5));
         worker = new GreetingDeliveryWorker(properties, deliveryService, deliveryRepository,
-                occurrenceRepository, employeeRepository, templateDefaultRepository, templateRenderer, smtpSender);
+                occurrenceRepository, employeeRepository, templateDefaultRepository, attachmentRepository,
+                templateRenderer, smtpSender);
     }
 
     @Test
@@ -109,7 +115,8 @@ class GreetingDeliveryWorkerTest {
         stubDefaultTemplate(2);
         when(templateRenderer.render(anyString(), anyString(), anyMap()))
                 .thenReturn(new GreetingTemplateRenderer.RenderedGreeting("Hello Aarav", "<p>Hello Sellspark</p>"));
-        when(smtpSender.send(ORG_ID, "aarav@example.com", "Aarav Mehta", "Hello Aarav", "<p>Hello Sellspark</p>"))
+        when(smtpSender.send(ORG_ID, "aarav@example.com", "Aarav Mehta", "Hello Aarav", "<p>Hello Sellspark</p>",
+                List.of()))
                 .thenReturn(new SmtpSendResult(DeliveryOutcome.SENT, null));
 
         assertEquals(1, worker.processDeliveries());
@@ -168,7 +175,7 @@ class GreetingDeliveryWorkerTest {
         stubDefaultTemplate(2);
         when(templateRenderer.render(anyString(), anyString(), anyMap()))
                 .thenReturn(new GreetingTemplateRenderer.RenderedGreeting("Hello", "<p>Hello</p>"));
-        when(smtpSender.send(any(), anyString(), anyString(), anyString(), anyString()))
+        when(smtpSender.send(any(), anyString(), anyString(), anyString(), anyString(), anyList()))
                 .thenReturn(new SmtpSendResult(DeliveryOutcome.DEFINITELY_NOT_SENT, "RATE_LIMITED"));
 
         LocalDateTime before = LocalDateTime.now();
@@ -191,7 +198,7 @@ class GreetingDeliveryWorkerTest {
         stubDefaultTemplate(2);
         when(templateRenderer.render(anyString(), anyString(), anyMap()))
                 .thenReturn(new GreetingTemplateRenderer.RenderedGreeting("Hello", "<p>Hello</p>"));
-        when(smtpSender.send(any(), anyString(), anyString(), anyString(), anyString()))
+        when(smtpSender.send(any(), anyString(), anyString(), anyString(), anyString(), anyList()))
                 .thenReturn(new SmtpSendResult(DeliveryOutcome.DEFINITELY_NOT_SENT, "RATE_LIMITED"));
 
         assertEquals(1, worker.processDeliveries());
@@ -210,7 +217,7 @@ class GreetingDeliveryWorkerTest {
         stubDefaultTemplate(2);
         when(templateRenderer.render(anyString(), anyString(), anyMap()))
                 .thenReturn(new GreetingTemplateRenderer.RenderedGreeting("Hello", "<p>Hello</p>"));
-        when(smtpSender.send(any(), anyString(), anyString(), anyString(), anyString()))
+        when(smtpSender.send(any(), anyString(), anyString(), anyString(), anyString(), anyList()))
                 .thenReturn(new SmtpSendResult(DeliveryOutcome.AMBIGUOUS, "SMTP_TRANSPORT_FAILURE"));
 
         assertEquals(1, worker.processDeliveries());
@@ -236,7 +243,7 @@ class GreetingDeliveryWorkerTest {
                         .build()));
         when(templateRenderer.render(anyString(), anyString(), anyMap()))
                 .thenReturn(new GreetingTemplateRenderer.RenderedGreeting("Rendered", "<p>Rendered</p>"));
-        when(smtpSender.send(any(), anyString(), anyString(), anyString(), anyString()))
+        when(smtpSender.send(any(), anyString(), anyString(), anyString(), anyString(), anyList()))
                 .thenReturn(new SmtpSendResult(DeliveryOutcome.SENT, null));
 
         assertEquals(1, worker.processDeliveries());
@@ -287,11 +294,11 @@ class GreetingDeliveryWorkerTest {
         when(deliveryService.claimForProcessing(ORG_ID, DELIVERY_ID, Duration.ofMinutes(5)))
                 .thenReturn(new GreetingDeliveryClaimData(DELIVERY_ID, CLAIM_TOKEN, EMPLOYEE_ID,
                         GreetingTemplateMode.CUSTOM, "Saved {{employeeName}}", "<p>Saved {{organisationName}}</p>",
-                        null, null, "CHRISTMAS", "Sellspark", "Christmas", "hr@sellspark.test", "UTC", 1));
+                        null, null, GreetingTemplateAudience.PERSONAL, null, "CHRISTMAS", "Sellspark", "Christmas", "hr@sellspark.test", "UTC", 1));
         stubEmployee("aarav@example.com");
         when(templateRenderer.render(anyString(), anyString(), anyMap()))
                 .thenReturn(new GreetingTemplateRenderer.RenderedGreeting("Rendered", "<p>Rendered</p>"));
-        when(smtpSender.send(any(), anyString(), anyString(), anyString(), anyString()))
+        when(smtpSender.send(any(), anyString(), anyString(), anyString(), anyString(), anyList()))
                 .thenReturn(new SmtpSendResult(DeliveryOutcome.SENT, null));
 
         assertEquals(1, worker.processDeliveries());
@@ -310,7 +317,7 @@ class GreetingDeliveryWorkerTest {
         stubDefaultTemplate(2);
         when(templateRenderer.render(anyString(), anyString(), anyMap()))
                 .thenReturn(new GreetingTemplateRenderer.RenderedGreeting("Rendered", "<p>Rendered</p>"));
-        when(smtpSender.send(any(), anyString(), anyString(), anyString(), anyString()))
+        when(smtpSender.send(any(), anyString(), anyString(), anyString(), anyString(), anyList()))
                 .thenReturn(new SmtpSendResult(DeliveryOutcome.SENT, null));
 
         assertEquals(1, worker.processDeliveries());
@@ -424,6 +431,6 @@ class GreetingDeliveryWorkerTest {
     private GreetingDeliveryClaimData defaultClaim(int attemptCount) {
         return new GreetingDeliveryClaimData(DELIVERY_ID, CLAIM_TOKEN, EMPLOYEE_ID,
                 GreetingTemplateMode.DEFAULT, null, null, TEMPLATE_ID, 2,
-                "CHRISTMAS", "Sellspark", "Christmas", "hr@sellspark.test", "UTC", attemptCount);
+                GreetingTemplateAudience.PERSONAL, null, "CHRISTMAS", "Sellspark", "Christmas", "hr@sellspark.test", "UTC", attemptCount);
     }
 }

@@ -176,8 +176,13 @@ public class GreetingTemplateRenderer {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException("Greeting URL attributes must not be empty");
         }
+        String trimmed = value.trim();
+        if ("src".equals(attributeName) && "img".equals(tag)
+                && trimmed.matches("/api/org-admin/greetings/assets/\\d+/content")) {
+            return;
+        }
         try {
-            java.net.URI uri = new java.net.URI(value.trim());
+            java.net.URI uri = new java.net.URI(trimmed);
             String scheme = uri.getScheme();
             if (scheme == null) {
                 throw new IllegalArgumentException("Greeting URLs must use an approved absolute URL scheme");

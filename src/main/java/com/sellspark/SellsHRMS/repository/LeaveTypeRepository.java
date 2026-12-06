@@ -15,6 +15,8 @@ public interface LeaveTypeRepository extends JpaRepository<LeaveType, Long> {
 
     List<LeaveType> findByOrganisationAndIsActiveTrue(Organisation organisation);
 
+    List<LeaveType> findByOrganisationOrderByIdDesc(Organisation organisation);
+
     List<LeaveType> findByOrganisation(Organisation organisation);
 
     // Get visible leave types for an organization

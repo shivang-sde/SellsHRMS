@@ -27,8 +27,9 @@ import lombok.Setter;
 
 @Entity
 @Table(name = "tbl_greeting_deliveries", uniqueConstraints = {
-        @UniqueConstraint(name = "uk_greeting_delivery_occurrence_employee", columnNames = { "occurrence_id",
-                "employee_id" })
+        @UniqueConstraint(name = "uk_greeting_delivery_occurrence_employee_audience", columnNames = {
+                "occurrence_id", "employee_id", "audience" }),
+        @UniqueConstraint(name = "uk_greeting_delivery_id_org", columnNames = { "id", "organisation_id" })
 })
 @Getter
 @Setter
@@ -84,6 +85,10 @@ public class GreetingDelivery {
     @Column(name = "template_mode", length = 16)
     private GreetingTemplateMode templateMode;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "audience", length = 32)
+    private GreetingTemplateAudience audience;
+
     @Column(name = "template_default_id")
     private Long templateDefaultId;
 
@@ -132,6 +137,9 @@ public class GreetingDelivery {
 
     @PrePersist
     void onCreate() {
+        if (audience == null) {
+            audience = GreetingTemplateAudience.PERSONAL;
+        }
         LocalDateTime now = LocalDateTime.now();
         createdAt = now;
         updatedAt = now;

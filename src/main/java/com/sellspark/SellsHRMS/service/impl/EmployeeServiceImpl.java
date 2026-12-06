@@ -21,6 +21,7 @@ import com.sellspark.SellsHRMS.repository.*;
 import com.sellspark.SellsHRMS.service.EmployeeService;
 import com.sellspark.SellsHRMS.service.LeaveService;
 import com.sellspark.SellsHRMS.service.UserService;
+import com.sellspark.SellsHRMS.service.greetings.EmployeeGreetingOccasionService;
 import com.sellspark.SellsHRMS.util.EmployeeHierarchyUtil;
 
 import lombok.RequiredArgsConstructor;
@@ -56,6 +57,7 @@ public class EmployeeServiceImpl implements EmployeeService {
     private final RoleRepository roleRepo;
     private final LeaveService leaveService;
     private final EmployeeHierarchyUtil employeeHierarchyUtil;
+    private final EmployeeGreetingOccasionService employeeGreetingOccasionService;
 
     private final NotificationEventPublisher notificationEventPublisher;
 
@@ -125,6 +127,7 @@ public class EmployeeServiceImpl implements EmployeeService {
 
         String ly = leaveService.getCurrentLeaveYear(req.getOrganisationId());
         leaveService.initializeLeaveBalancesForEmployee(emp.getId(), emp.getOrganisation().getId(), ly);
+        employeeGreetingOccasionService.syncEmployee(emp.getId());
 
         return mapToResponse(emp);
     }
@@ -153,6 +156,7 @@ public class EmployeeServiceImpl implements EmployeeService {
         log.info("user updating {} with status {}", user.getEmail(), user.getIsActive());
         mapRequestToEntity(emp, req);
         employeeRepo.save(emp);
+        employeeGreetingOccasionService.syncEmployee(emp.getId());
 
         // Update user's org role if designation changed
         if (emp.getDesignation() != null && emp.getDesignation().getRole() != null) {
@@ -174,7 +178,7 @@ public class EmployeeServiceImpl implements EmployeeService {
 
     @Override
     public List<EmployeeResponse> getAll(Long orgId) {
-        List<Employee> employess = employeeRepo.findByOrganisationIdAndDeletedFalse(orgId);
+        List<Employee> employess = employeeRepo.findByOrganisationIdAndDeletedFalseOrderByIdDesc(orgId);
         return employess.stream()
                 .map(this::mapToResponse)
                 .toList();
@@ -237,6 +241,7 @@ public class EmployeeServiceImpl implements EmployeeService {
         emp.setDeleted(true);
         emp.setStatus(EmployeeStatus.INACTIVE);
         employeeRepo.save(emp);
+        employeeGreetingOccasionService.syncEmployee(emp.getId());
     }
 
     @Override
@@ -262,6 +267,7 @@ public class EmployeeServiceImpl implements EmployeeService {
 
         emp.setStatus(newStatus);
         employeeRepo.save(emp);
+        employeeGreetingOccasionService.syncEmployee(emp.getId());
 
         return mapToResponse(emp);
     }

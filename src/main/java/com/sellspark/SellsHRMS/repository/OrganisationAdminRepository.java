@@ -14,6 +14,10 @@ public interface OrganisationAdminRepository extends JpaRepository<OrganisationA
     Optional<OrganisationAdmin> findByEmail(String email);
 
     List<OrganisationAdmin> findByOrganisation(Organisation organisation);
+
+    List<OrganisationAdmin> findAllByOrderByIdDesc();
+
+    List<OrganisationAdmin> findByOrganisationOrderByIdDesc(Organisation organisation);
     
     OrganisationAdmin findByOrganisation_Id(Long id);
 

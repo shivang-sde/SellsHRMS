@@ -96,7 +96,7 @@ public class DesignationServiceImpl implements DesignationService {
     @Override
     @Transactional(readOnly = true)
     public List<DesignationDTO> getAllDesignationsByOrgId(Long orgId) {
-        return designationRepo.findByOrganisationId(orgId)
+        return designationRepo.findByOrganisationIdOrderByIdDesc(orgId)
                 .stream()
                 .map(this::mapToDTO)
                 .collect(Collectors.toList());
@@ -105,7 +105,7 @@ public class DesignationServiceImpl implements DesignationService {
     @Override
     @Transactional(readOnly = true)
     public List<DesignationDTO> getDesignationsByDeptId(Long deptId) {
-        return designationRepo.findByDepartmentId(deptId)
+        return designationRepo.findByDepartmentIdOrderByIdDesc(deptId)
                 .stream()
                 .map(this::mapToDTO)
                 .collect(Collectors.toList());

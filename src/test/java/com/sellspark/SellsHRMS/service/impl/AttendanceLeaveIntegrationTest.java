@@ -36,6 +36,7 @@ import org.springframework.test.context.transaction.TestTransaction;
 
 import com.sellspark.SellsHRMS.config.UserPrincipal;
 import com.sellspark.SellsHRMS.dto.attendance.PunchRecordResponse;
+import com.sellspark.SellsHRMS.dto.leave.EmployeeLeaveBalanceDTO;
 import com.sellspark.SellsHRMS.dto.leave.LeaveRequestDTO;
 import com.sellspark.SellsHRMS.entity.AttendanceSummary;
 import com.sellspark.SellsHRMS.entity.Employee;
@@ -84,6 +85,7 @@ import com.sellspark.SellsHRMS.util.LeaveBalanceCalculator;
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({
+        LeaveYearRolloverServiceImpl.class,
         LeaveServiceImpl.class,
         AttendanceLeaveSettlementServiceImpl.class,
         AttendanceLeaveSyncServiceImpl.class,
@@ -119,6 +121,8 @@ class AttendanceLeaveIntegrationTest {
     private EmployeeLeaveBalanceRepository balanceRepository;
     @Autowired
     private AttendanceSummaryRepository attendanceSummaryRepository;
+    @Autowired
+    private LeaveBalanceCalculator leaveBalanceCalculator;
 
     @MockBean
     private NotificationEventPublisher notificationEventPublisher;
@@ -455,13 +459,112 @@ class AttendanceLeaveIntegrationTest {
 
     @Test
     void regularizeWithInsufficientBalanceDoesNotCreateOrDeductLeave() {
-        casual.setAnnualLimit(0);
-        leaveTypeRepository.saveAndFlush(casual);
+        // The balance row is the source of truth: an exhausted row (12 allocated,
+        // 12 already availed) must block a new leave even when the leave type still
+        // advertises an annual limit.
+        setBalance(casual, 12.0, 0.0, 0.0, 0.0, 12.0, 0.0);
 
         assertThrows(InsufficientLeaveBalanceException.class,
                 () -> regularize(AttendanceSummary.AttendanceStatus.ON_LEAVE, casual, true, null));
         assertEquals(0, leaveRepository.findByEmployeeId(employee.getId()).size());
-        assertBalance(casual, 0.0, 12.0);
+        assertBalance(casual, 12.0, 0.0);
+    }
+
+    // ===== Balance source-of-truth scenarios (apply -> validation -> balance API) =====
+
+    @Test
+    void negativeActualBalanceRejectsOneDayApplicationAndMatchesBalanceApi() {
+        setBalance(casual, 9.0, 0.0, 0.0, 0.0, 11.0, -2.0);
+
+        InsufficientLeaveBalanceException exception = assertThrows(InsufficientLeaveBalanceException.class,
+                () -> leaveService.applyLeave(org.getId(), employee.getId(),
+                        leaveRequest(casual, LocalDate.of(2026, 12, 1))));
+        assertEquals("Insufficient leave balance. Requested: 1.00 days, Available: -2.00 days",
+                exception.getMessage());
+        assertEquals(0, leaveRepository.findByEmployeeId(employee.getId()).size());
+
+        // The balance API reports the same number validation used.
+        EmployeeLeaveBalanceDTO apiBalance = orgBalance(casual);
+        assertEquals(-2.0, apiBalance.getClosingBalance(), 0.0001);
+        assertEquals(11.0, apiBalance.getAvailed(), 0.0001);
+        assertEquals(9.0, apiBalance.getOpeningBalance(), 0.0001);
+    }
+
+    @Test
+    void oneRemainingDayAllowsOneDayApplicationAndRejectsTwoDays() {
+        setBalance(casual, 9.0, 0.0, 0.0, 0.0, 8.0, 1.0);
+        createOrgAdmin();
+
+        var applied = leaveService.applyLeave(org.getId(), employee.getId(),
+                leaveRequest(casual, LocalDate.of(2026, 12, 1)));
+        assertEquals(1.0, applied.getLeaveDays(), 0.0001);
+        assertEquals("PENDING", applied.getStatus());
+
+        assertThrows(InsufficientLeaveBalanceException.class,
+                () -> leaveService.applyLeave(org.getId(), employee.getId(),
+                        leaveRequest(casual, LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 11))));
+        assertEquals(1, leaveRepository.findByEmployeeId(employee.getId()).size());
+        assertBalance(casual, 8.0, 1.0);
+    }
+
+    @Test
+    void monthlyAccrualIsAppliedOnceAndIncreasesAvailableBalance() {
+        setBalance(earned, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+        earned.setAccrualRate(1.5);
+        leaveTypeRepository.saveAndFlush(earned);
+
+        leaveService.accrueMonthlyLeaves(org.getId(), leaveYear);
+        assertBalance(earned, 0.0, 1.5);
+
+        createOrgAdmin();
+        var applied = leaveService.applyLeave(org.getId(), employee.getId(),
+                leaveRequest(earned, LocalDate.of(2026, 12, 1)));
+        assertEquals(1.0, applied.getLeaveDays(), 0.0001);
+        assertBalance(earned, 0.0, 1.5);
+
+        assertThrows(InsufficientLeaveBalanceException.class,
+                () -> leaveService.applyLeave(org.getId(), employee.getId(),
+                        leaveRequest(earned, LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 11))));
+    }
+
+    @Test
+    void carryForwardIsIncludedOnceInValidation() {
+        setBalance(casual, 3.0, 0.0, 2.0, 0.0, 0.0, 5.0);
+
+        leaveBalanceCalculator.validateLeaveRequest(employee, casual, 5.0, leaveYear,
+                LocalDate.of(2026, 4, 1));
+        assertThrows(InsufficientLeaveBalanceException.class,
+                () -> leaveBalanceCalculator.validateLeaveRequest(employee, casual, 5.5, leaveYear,
+                        LocalDate.of(2026, 4, 1)));
+    }
+
+    @Test
+    void annualAllocationIsRespectedInsteadOfBeingReProrated() {
+        casual.setAccrualMethod(LeaveType.AccrualMethod.ANNUAL);
+        casual.setAnnualLimit(12);
+        leaveTypeRepository.saveAndFlush(casual);
+        // Mid-year: the old formula would invent 12/12*monthsElapsed; the allocated
+        // opening balance of 9 must remain authoritative.
+        setBalance(casual, 9.0, 0.0, 0.0, 0.0, 0.0, 9.0);
+
+        assertEquals(9.0, leaveBalanceCalculator.calculateAvailableBalance(
+                employee, casual, leaveYear, LocalDate.of(2026, 4, 1)), 0.0001);
+        leaveBalanceCalculator.validateLeaveRequest(employee, casual, 9.0, leaveYear,
+                LocalDate.of(2026, 4, 1));
+        assertThrows(InsufficientLeaveBalanceException.class,
+                () -> leaveBalanceCalculator.validateLeaveRequest(employee, casual, 9.5, leaveYear,
+                        LocalDate.of(2026, 4, 1)));
+    }
+
+    @Test
+    void negativeAndPositiveAdjustmentsAreReflectedInValidation() {
+        setBalance(casual, 9.0, 0.0, 0.0, 2.0, 0.0, 7.0);
+        assertEquals(7.0, leaveBalanceCalculator.calculateAvailableBalance(
+                employee, casual, leaveYear, LocalDate.of(2026, 4, 1)), 0.0001);
+
+        setBalance(casual, 9.0, 5.0, 0.0, 0.0, 0.0, 14.0);
+        assertEquals(14.0, leaveBalanceCalculator.calculateAvailableBalance(
+                employee, casual, leaveYear, LocalDate.of(2026, 4, 1)), 0.0001);
     }
 
     @Test
@@ -617,6 +720,50 @@ class AttendanceLeaveIntegrationTest {
 
     private void assertBalance(LeaveType type, double expectedAvailed, double expectedClosing) {
         assertBalance(type, leaveYear, expectedAvailed, expectedClosing);
+    }
+
+    private void setBalance(LeaveType type, double opening, double accrued, double carriedForward,
+            double encashed, double availed, double closing) {
+        EmployeeLeaveBalance balance = balanceRepository
+                .findByEmployeeAndLeaveTypeAndLeaveYear(employee, type, leaveYear)
+                .orElseGet(() -> balance(employee, type));
+        balance.setOpeningBalance(opening);
+        balance.setAccrued(accrued);
+        balance.setCarriedForward(carriedForward);
+        balance.setEncashed(encashed);
+        balance.setAvailed(availed);
+        balance.setClosingBalance(closing);
+        balanceRepository.saveAndFlush(balance);
+    }
+
+    private EmployeeLeaveBalanceDTO orgBalance(LeaveType type) {
+        return leaveService.getOrgEmployeeLeaveBalances(org.getId(), leaveYear).stream()
+                .filter(b -> employee.getId().equals(b.getEmployeeId())
+                        && type.getId().equals(b.getLeaveTypeId()))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private void createOrgAdmin() {
+        OrganisationAdmin admin = organisationAdminRepository.saveAndFlush(OrganisationAdmin.builder()
+                .organisation(org)
+                .email("admin.balance.test." + employee.getId() + "@example.test")
+                .fullName("Balance Test Admin")
+                .build());
+        org.setOrgAdmin(admin);
+        organisationRepository.saveAndFlush(org);
+    }
+
+    private LeaveRequestDTO leaveRequest(LeaveType type, LocalDate start, LocalDate end) {
+        return LeaveRequestDTO.builder()
+                .leaveTypeId(type.getId())
+                .startDate(start)
+                .startDayBreakdown("FULL_DAY")
+                .endDate(end)
+                .endDayBreakdown("FULL_DAY")
+                .reason("Integration test leave")
+                .isHalfDay(false)
+                .build();
     }
 
     private void assertBalance(LeaveType type, String year, double expectedAvailed, double expectedClosing) {

@@ -45,7 +45,7 @@ public class AssetCategoryServiceImpl implements AssetCategoryService {
     @Override
     @Transactional(readOnly = true)
     public List<AssetCategoryDTO> getAllByOrgId(Long orgId) {
-        return repo.findByOrganisation_Id(orgId).stream()
+        return repo.findByOrganisation_IdOrderByIdDesc(orgId).stream()
                 .map(mapper::toDTO).toList();
     }
 

@@ -47,6 +47,11 @@ public class EmployeeLeaveBalance {
     private Double availed = 0.0;
      @Builder.Default
     private Double carriedForward = 0.0;
+
+    /** Signed sum of administrative CREDIT/DEBIT/SET_BALANCE operations. */
+    @Builder.Default
+    private Double adjusted = 0.0;
+
      @Builder.Default
     private Double encashed = 0.0;
 

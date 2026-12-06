@@ -29,6 +29,7 @@ import com.sellspark.SellsHRMS.notification.entity.OrgEmailConfig;
 import com.sellspark.SellsHRMS.notification.repository.OrganisationEmailConfigRepository;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingOccasionCatalogRepository;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingOccasionRepository;
+import com.sellspark.SellsHRMS.service.greetings.EmployeeGreetingOccasionService;
 import com.sellspark.SellsHRMS.service.greetings.GreetingAdministratorContext;
 import com.sellspark.SellsHRMS.service.greetings.GreetingOccasionService;
 import com.sellspark.SellsHRMS.service.greetings.GreetingOrganisationContextService;
@@ -44,6 +45,8 @@ class GreetingOccasionServiceTest {
     private GreetingOccasionRepository occasionRepository;
     @Mock
     private OrganisationEmailConfigRepository emailConfigRepository;
+    @Mock
+    private EmployeeGreetingOccasionService employeeGreetingOccasionService;
     @InjectMocks
     private GreetingOccasionService service;
 

@@ -146,6 +146,7 @@ public class LeaveReconciliationServiceImpl implements LeaveReconciliationServic
             double expectedClosing = nz(balance.getOpeningBalance())
                     + nz(balance.getAccrued())
                     + nz(balance.getCarriedForward())
+                    + nz(balance.getAdjusted())
                     - nz(balance.getEncashed())
                     - expectedAvailed;
 
@@ -185,6 +186,7 @@ public class LeaveReconciliationServiceImpl implements LeaveReconciliationServic
         double expected = nz(balance.getOpeningBalance())
                 + nz(balance.getAccrued())
                 + nz(balance.getCarriedForward())
+                + nz(balance.getAdjusted())
                 - nz(balance.getEncashed())
                 - nz(balance.getAvailed());
         double actual = nz(balance.getClosingBalance());

@@ -163,7 +163,8 @@ public UrlListDTO getUrls(
     Pageable pageable = PageRequest.of(
             page - 1,
             limit,
-            Sort.by(Sort.Direction.DESC, "createdAt"));
+            Sort.by(Sort.Direction.DESC, "createdAt")
+                    .and(Sort.by(Sort.Direction.DESC, "id")));
 
     // Convert status safely
     MonitorUrl.Status urlStatus = null;

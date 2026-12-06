@@ -46,7 +46,7 @@ public class OrganisationAdminServiceImpl implements OrganisationAdminService {
     @Override
     @Transactional(readOnly = true)
     public List<OrgAdminSummaryDTO> getAll() {
-        return orgAdminRepo.findAll().stream().map(mapper::toAdminSummary).toList();
+        return orgAdminRepo.findAllByOrderByIdDesc().stream().map(mapper::toAdminSummary).toList();
     }
 
     @Override
@@ -96,7 +96,7 @@ public OrgAdminSummaryDTO patchUpdate(Long id, OrgAdminPatchRequest dto) {
     @Override
 public List<OrgAdminSummaryDTO> getByOrganisationId(Long orgId) {
     Organisation org = orgRepo.findById(orgId).orElseThrow(() -> new ResourceNotFoundException("Organisation", "id", orgId));
-    return orgAdminRepo.findByOrganisation(org).stream().map(mapper::toAdminSummary).toList();
+    return orgAdminRepo.findByOrganisationOrderByIdDesc(org).stream().map(mapper::toAdminSummary).toList();
 }
 
     @Override

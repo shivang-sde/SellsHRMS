@@ -86,6 +86,17 @@ public class TenantSmtpSender implements MailSenderStrategy {
             helper.setSubject(subject);
             helper.setText(body, true);
 
+            if (request.getAttachments() != null) {
+                for (var attachment : request.getAttachments()) {
+                    var resource = new org.springframework.core.io.ByteArrayResource(attachment.content());
+                    if (attachment.inline()) {
+                        helper.addInline(attachment.contentId(), resource, attachment.contentType());
+                    } else {
+                        helper.addAttachment(attachment.filename(), resource, attachment.contentType());
+                    }
+                }
+            }
+
             // Optional CC
             if (request.getCcEmails() != null &&
                     !request.getCcEmails().isEmpty()) {

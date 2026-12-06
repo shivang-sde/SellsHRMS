@@ -148,7 +148,7 @@ public class EmployeeSalaryAssignmentServiceImpl implements EmployeeSalaryAssign
     // ---------------- GET ACTIVE BY ORG ----------------
     @Override
     public List<EmployeeSalaryAssignmentDTO> getActiveAssignments(Long orgId) {
-        return assignmentRepository.findByOrganisationIdAndActiveTrue(orgId)
+        return assignmentRepository.findByOrganisationIdAndActiveTrueOrderByIdDesc(orgId)
                 .stream().map(this::mapEntityToDto).collect(Collectors.toList());
     }
 

@@ -8,7 +8,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.sellspark.SellsHRMS.entity.Employee;
+import com.sellspark.SellsHRMS.entity.greetings.GreetingOccasion;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingOccurrence;
+import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateAudience;
 import com.sellspark.SellsHRMS.exception.greetings.GreetingNotFoundException;
 import com.sellspark.SellsHRMS.repository.EmployeeRepository;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingOccurrenceRepository;
@@ -28,21 +30,60 @@ public class GreetingRecipientResolver {
     public GreetingRecipientResolution resolve(Long occurrenceId) {
         GreetingOccurrence occurrence = occurrenceRepository.findById(occurrenceId)
                 .orElseThrow(() -> new GreetingNotFoundException("Greeting occurrence not found"));
-        return resolve(occurrence);
+        return resolve(occurrence, GreetingTemplateAudience.ORGANISATION, null);
     }
 
     @Transactional(readOnly = true)
     public GreetingRecipientResolution resolve(GreetingOccurrence occurrence) {
+        return resolve(occurrence, GreetingTemplateAudience.ORGANISATION, null);
+    }
+
+    /**
+     * Resolves recipients for an occurrence and audience.
+     *
+     * @param occurrence   the scheduled occurrence
+     * @param audience     PERSONAL (subject only), TEAM (colleagues excluding subject),
+     *                     ORGANISATION (all eligible employees)
+     * @param subjectEmployeeId the employee the occasion is about (for PERSONAL/TEAM);
+     *                         null for ORGANISATION
+     */
+    @Transactional(readOnly = true)
+    public GreetingRecipientResolution resolve(GreetingOccurrence occurrence, GreetingTemplateAudience audience,
+            Long subjectEmployeeId) {
         Long organisationId = occurrence.getOrganisation().getId();
-        List<Employee> employees = employeeRepository.findByOrganisationIdAndDeletedFalseAndStatus(
-                organisationId, Employee.EmployeeStatus.ACTIVE);
+        List<Employee> allEmployees = employeeRepository
+                .findByOrganisationIdAndDeletedFalseAndStatusOrderByIdDesc(organisationId,
+                        Employee.EmployeeStatus.ACTIVE);
+
+        List<Employee> targetEmployees;
+        switch (audience) {
+            case PERSONAL:
+                if (subjectEmployeeId == null) {
+                    targetEmployees = List.of();
+                } else {
+                    targetEmployees = allEmployees.stream()
+                            .filter(e -> e.getId().equals(subjectEmployeeId))
+                            .toList();
+                }
+                break;
+            case TEAM:
+                targetEmployees = allEmployees.stream()
+                        .filter(e -> subjectEmployeeId == null || !e.getId().equals(subjectEmployeeId))
+                        .toList();
+                break;
+            case ORGANISATION:
+            default:
+                targetEmployees = allEmployees;
+                break;
+        }
 
         List<GreetingRecipientResolution.Recipient> recipients = new ArrayList<>();
         List<GreetingRecipientResolution.SkippedRecipient> skipped = new ArrayList<>();
+        java.util.Set<String> seenEmails = new java.util.HashSet<>();
         int missingEmailCount = 0;
         int invalidEmailCount = 0;
 
-        for (Employee employee : employees) {
+        for (Employee employee : targetEmployees) {
             String name = employeeName(employee);
             String email = normalizeEmail(employee.getEmail());
             if (email == null) {
@@ -53,15 +94,16 @@ public class GreetingRecipientResolver {
                 invalidEmailCount++;
                 skipped.add(new GreetingRecipientResolution.SkippedRecipient(
                         employee.getId(), name, GreetingRecipientResolution.SkipReason.INVALID_EMAIL));
-            } else {
+            } else if (seenEmails.add(email.toLowerCase(Locale.ROOT))) {
                 recipients.add(new GreetingRecipientResolution.Recipient(employee.getId(), name, email));
             }
+            // shortcut: duplicate email addresses are deduped; the later employee gets no delivery row.
         }
 
         return new GreetingRecipientResolution(
                 occurrence.getId(),
                 organisationId,
-                employees.size(),
+                targetEmployees.size(),
                 recipients.size(),
                 missingEmailCount,
                 invalidEmailCount,

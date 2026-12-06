@@ -45,7 +45,7 @@ public class DepartmentServiceImpl implements DepartmentService {
     @Override
     @Transactional(readOnly = true)
     public List<DepartmentDTO> getAllDepartmentsByOrgId(Long orgId) {
-        return departmentRepo.findByOrganisationId(orgId)
+        return departmentRepo.findByOrganisationIdOrderByIdDesc(orgId)
                 .stream()
                 .map(this::mapToDTO)
                 .toList();

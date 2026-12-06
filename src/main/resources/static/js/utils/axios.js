@@ -1,5 +1,5 @@
 axios.defaults.baseURL = window.APP.CONTEXT_PATH;
-axios.defaults.headers.common["Content-Type"] = "application/json";
+// No global Content-Type: axios must choose JSON or multipart per request.
 
 function showLoader() {
     if (window.hrmsUI) { window.hrmsUI.beginRequest(); return; }

@@ -55,7 +55,7 @@ public class RoleServiceImpl implements RoleService {
 
     @Override
     public List<RoleResponse> getRolesByOrganisation(Long organisationId) {
-        return roleRepo.findByOrganisationId(organisationId).stream()
+        return roleRepo.findByOrganisationIdOrderByIdDesc(organisationId).stream()
                 .map(role -> mapToRoleResponse(role))
                 .collect(Collectors.toList());
     }

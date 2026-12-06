@@ -26,9 +26,9 @@ import lombok.Setter;
 
 @Entity
 @Table(name = "tbl_greeting_occurrences", uniqueConstraints = {
-        @UniqueConstraint(name = "uk_greeting_occurrence_org_occasion_year", columnNames = { "organisation_id",
-                "occasion_id", "occurrence_year" }),
-        @UniqueConstraint(name = "uk_greeting_occurrence_id_org", columnNames = { "id", "organisation_id" })
+        @UniqueConstraint(name = "uk_greeting_occurrence_id_org", columnNames = { "id", "organisation_id" }),
+        @UniqueConstraint(name = "uk_greeting_occurrence_org_occasion_year_subject", columnNames = {
+                "organisation_id", "occasion_id", "occurrence_year", "subject_key" })
 })
 @Getter
 @Setter
@@ -48,6 +48,21 @@ public class GreetingOccurrence {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "occasion_id", nullable = false)
     private GreetingOccasion occasion;
+
+    /**
+     * Employee this occurrence is about for employee-based occasions. NULL for
+     * organisation-wide occurrences.
+     */
+    @Column(name = "subject_employee_id")
+    private Long subjectEmployeeId;
+
+    /**
+     * Database-generated discriminator that lets one organisation-wide row and
+     * many employee-scoped rows coexist for the same occasion and year.
+     */
+    @Column(name = "subject_key", insertable = false, updatable = false,
+            columnDefinition = "BIGINT GENERATED ALWAYS AS (COALESCE(subject_employee_id, 0))")
+    private Long subjectKey;
 
     @Column(name = "occurrence_year", nullable = false)
     private Integer occurrenceYear;

@@ -153,7 +153,7 @@ public class HolidayServiceImpl implements HolidayService {
     public List<HolidayResponse> getAllHolidaysByOrg(Long orgId) {
         log.info("Fetching all holidays for org: {}", orgId);
 
-        return holidayRepository.findByOrganisationId(orgId).stream()
+        return holidayRepository.findByOrganisationIdOrderByHolidayDateAscIdAsc(orgId).stream()
                 .map(this::toResponseDTO)
                 .collect(Collectors.toList());
     }
@@ -162,7 +162,9 @@ public class HolidayServiceImpl implements HolidayService {
     public List<HolidayResponse> getHolidaysByDateRange(Long orgId, LocalDate startDate, LocalDate endDate) {
         log.info("Fetching holidays between {} and {} for org: {}", startDate, endDate, orgId);
 
-        return holidayRepository.findByOrganisationIdAndHolidayDateBetween(orgId, startDate, endDate).stream()
+        return holidayRepository
+                .findByOrganisationIdAndHolidayDateBetweenOrderByHolidayDateAscIdAsc(orgId, startDate, endDate)
+                .stream()
                 .map(this::toResponseDTO)
                 .collect(Collectors.toList());
     }
@@ -185,9 +187,8 @@ public class HolidayServiceImpl implements HolidayService {
         LocalDate endOfYear = today.withDayOfYear(today.lengthOfYear());
 
         List<HolidayResponse> holidays = holidayRepository
-                .findByOrganisationIdAndHolidayDateBetween(orgId, today, endOfYear).stream()
+                .findByOrganisationIdAndHolidayDateBetweenOrderByHolidayDateAscIdAsc(orgId, today, endOfYear).stream()
                 .map(this::toResponseDTO)
-                .sorted((h1, h2) -> h1.getHolidayDate().compareTo(h2.getHolidayDate()))
                 .collect(Collectors.toList());
 
         log.info("holidays size {}", holidays.size());
@@ -197,9 +198,9 @@ public class HolidayServiceImpl implements HolidayService {
     @Override
     public List<HolidayResponse> getUpcomingHolidays(Long orgId, LocalDate start, LocalDate end) {
         log.info("Fetching upcoming holidays for org: {}", orgId);
-        return holidayRepository.findByOrganisationIdAndHolidayDateBetween(orgId, start, end).stream()
+        return holidayRepository
+                .findByOrganisationIdAndHolidayDateBetweenOrderByHolidayDateAscIdAsc(orgId, start, end).stream()
                 .map(this::toResponseDTO)
-                .sorted((h1, h2) -> h1.getHolidayDate().compareTo(h2.getHolidayDate()))
                 .collect(Collectors.toList());
     }
 
@@ -207,7 +208,7 @@ public class HolidayServiceImpl implements HolidayService {
     public List<HolidayResponse> getMandatoryHolidays(Long orgId) {
         log.info("Fetching mandatory holidays for org: {}", orgId);
 
-        return holidayRepository.findByOrganisationId(orgId).stream()
+        return holidayRepository.findByOrganisationIdOrderByHolidayDateAscIdAsc(orgId).stream()
                 .filter(Holiday::getIsMandatory)
                 .map(this::toResponseDTO)
                 .collect(Collectors.toList());
@@ -219,7 +220,7 @@ public class HolidayServiceImpl implements HolidayService {
 
         Holiday.HolidayType type = Holiday.HolidayType.valueOf(holidayType);
 
-        return holidayRepository.findByOrganisationId(orgId).stream()
+        return holidayRepository.findByOrganisationIdOrderByHolidayDateAscIdAsc(orgId).stream()
                 .filter(h -> h.getHolidayType().equals(type))
                 .map(this::toResponseDTO)
                 .collect(Collectors.toList());
@@ -251,9 +252,9 @@ public class HolidayServiceImpl implements HolidayService {
     public List<LocalDate> getHolidayDatesForRange(Long orgId, LocalDate startDate, LocalDate endDate) {
         log.info("Fetching holiday dates between {} and {} for org: {}", startDate, endDate, orgId);
 
-        return holidayRepository.findByOrganisationIdAndHolidayDateBetween(orgId, startDate, endDate).stream()
+        return holidayRepository
+                .findByOrganisationIdAndHolidayDateBetweenOrderByHolidayDateAscIdAsc(orgId, startDate, endDate).stream()
                 .map(Holiday::getHolidayDate)
-                .sorted()
                 .collect(Collectors.toList());
     }
 

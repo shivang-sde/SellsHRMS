@@ -1,0 +1,20 @@
+placeholder,what_it_contains,notes
+employeeName,Recipient full name; falls back to recipient employee code,"PERSONAL and TEAM; for PERSONAL this is the celebrating employee"
+recipientEmployeeName,Recipient full name,Identical to employeeName
+firstName,Recipient first name,For PERSONAL this is the celebrating employee
+lastName,Recipient last name,For PERSONAL this is the celebrating employee
+employeeCode,Recipient employee code,Unique inside the organisation
+employeeEmail,Recipient work email,Empty when the employee has no email
+departmentName,Recipient department name,Empty when no department is set
+designationName,Recipient job title,Empty when no designation is set
+managerName,Recipient reporting manager full name,Empty when no manager is set
+joiningDate,Recipient joining date as YYYY-MM-DD,Empty when no joining date is set
+yearsOfService,Completed years since the recipient joining date,Calculated at render time
+subjectEmployeeName,Full name of the employee the occasion is about,Use in TEAM templates; not the recipient
+subjectEmployeeFirstName,First name of the employee the occasion is about,Use in TEAM templates
+subjectEmployeeLastName,Last name of the employee the occasion is about,Use in TEAM templates
+subjectEmployeeCode,Employee code of the employee the occasion is about,Use in TEAM templates
+occasionName,Name of the occasion as saved in SellsHRMS,Available in every template
+organisationName,Organisation name,Available in every template
+organisationEmail,Organisation contact email,May be empty
+currentYear,Current year in the occasion timezone,Four digits

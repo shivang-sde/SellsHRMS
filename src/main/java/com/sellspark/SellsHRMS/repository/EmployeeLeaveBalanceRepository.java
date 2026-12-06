@@ -29,6 +29,11 @@ public interface EmployeeLeaveBalanceRepository extends JpaRepository<EmployeeLe
             @Param("leaveType") LeaveType leaveType,
             @Param("leaveYear") String leaveYear);
 
+    /** Locks a single balance row by id for administrative adjustments. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT b FROM EmployeeLeaveBalance b WHERE b.id = :id")
+    Optional<EmployeeLeaveBalance> findByIdForUpdate(@Param("id") Long id);
+
     List<EmployeeLeaveBalance> findByEmployeeAndLeaveYear(Employee employee, String leaveYear);
 
     Optional<EmployeeLeaveBalance> findTopByEmployeeIdAndLeaveTypeIdOrderByIdDesc(Long empId, Long leaveTypeId);

@@ -4,9 +4,21 @@
             <h1 id="greetingsTitle">Employee Greetings</h1>
             <p>Manage organisation occasions, approved templates and planned send dates. No email is sent from this page.</p>
         </div>
-        <button type="button" class="btn btn-primary" id="createGreetingButton">
-            <i class="fa-solid fa-plus me-2" aria-hidden="true"></i>Create occasion
-        </button>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-outline-secondary" id="greetingsSetupGuideButton"
+               href="${pageContext.request.contextPath}/org/employee-greetings/setup-guide">
+                <i class="fa-solid fa-circle-question me-2" aria-hidden="true"></i>Setup guide
+            </a>
+            <button type="button" class="btn btn-outline-primary" id="importOccasionsButton">
+                <i class="fa-solid fa-file-import me-2" aria-hidden="true"></i>Import occasions
+            </button>
+            <button type="button" class="btn btn-outline-primary" id="importTemplatesButton">
+                <i class="fa-solid fa-envelopes-bulk me-2" aria-hidden="true"></i>Bulk template import
+            </button>
+            <button type="button" class="btn btn-primary" id="createGreetingButton">
+                <i class="fa-solid fa-plus me-2" aria-hidden="true"></i>Create occasion
+            </button>
+        </div>
     </header>
 
     <div id="greetingSmtpNotice" class="alert d-none" role="status" aria-live="polite"></div>
@@ -95,7 +107,224 @@
             <p>No planned dates yet.</p>
         </div>
     </section>
+
+    <section class="greetings-section" aria-labelledby="employeeOccasionsTitle">
+        <div class="greetings-section-heading">
+            <div>
+                <h2 id="employeeOccasionsTitle">Employee occasions</h2>
+                <p>Birthdays and work anniversaries use the official employee date unless a celebration-date override is saved.</p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-outline-secondary" id="reconcileEmployeeOccasionsButton">Sync future dates</button>
+                <button type="button" class="btn btn-outline-primary" id="bulkEmployeeOccasionButton">Bulk corrections</button>
+                <button type="button" class="btn btn-primary" id="configureEmployeeOccasionsButton">Configure for all employees</button>
+            </div>
+        </div>
+        <div id="employeeOccasionSummary" class="alert alert-info d-none" role="status" aria-live="polite"></div>
+        <div class="greetings-toolbar">
+            <div>
+                <label for="employeeOccasionSearch" class="visually-hidden">Search employees</label>
+                <input id="employeeOccasionSearch" class="form-control" type="search" placeholder="Search employee name or code">
+            </div>
+            <div>
+                <label for="employeeOccasionFilter" class="visually-hidden">Filter employee occasion</label>
+                <select id="employeeOccasionFilter" class="form-select">
+                    <option value="all">All occasions</option>
+                    <option value="EMPLOYEE_BIRTHDAY">Birthday</option>
+                    <option value="WORK_ANNIVERSARY">Work anniversary</option>
+                </select>
+            </div>
+            <div>
+                <label for="employeeOccasionIssueFilter" class="visually-hidden">Filter review issue</label>
+                <select id="employeeOccasionIssueFilter" class="form-select">
+                    <option value="all">All review states</option>
+                    <option value="MISSING_DATE_OF_BIRTH">Missing birth date</option>
+                    <option value="MISSING_JOINING_DATE">Missing joining date</option>
+                    <option value="UNVERIFIED_DATE_OF_BIRTH">Unverified birth date</option>
+                    <option value="NEEDS_CORRECTION">Needs correction</option>
+                    <option value="OCCASION_DISABLED">Occasion disabled</option>
+                </select>
+            </div>
+            <div>
+                <label for="employeeOccasionVerificationFilter" class="visually-hidden">Filter verification</label>
+                <select id="employeeOccasionVerificationFilter" class="form-select">
+                    <option value="all">All verification</option>
+                    <option value="UNVERIFIED">Unverified</option>
+                    <option value="VERIFIED">Verified</option>
+                    <option value="NEEDS_CORRECTION">Needs correction</option>
+                    <option value="DAY_MONTH_CONFIRMED">Day and month confirmed</option>
+                </select>
+            </div>
+            <div>
+                <label for="employeeOccasionSort" class="visually-hidden">Sort employee occasions</label>
+                <select id="employeeOccasionSort" class="form-select">
+                    <option value="name">Employee A-Z</option>
+                    <option value="occasion">Occasion</option>
+                    <option value="official">Official date</option>
+                    <option value="next">Next greeting</option>
+                </select>
+            </div>
+        </div>
+        <div class="table-responsive greetings-table-wrap">
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col">Employee</th>
+                        <th scope="col">Occasion</th>
+                        <th scope="col">Official date</th>
+                        <th scope="col">Celebration date</th>
+                        <th scope="col">Accuracy</th>
+                        <th scope="col">Verification</th>
+                        <th scope="col">Next greeting</th>
+                        <th scope="col">Review</th>
+                        <th scope="col"><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody id="employeeOccasionsBody">
+                    <tr><td colspan="9" class="text-muted">Loading employee occasions...</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div id="employeeOccasionsEmpty" class="greetings-empty d-none">
+            <p>No employee occasions match these filters.</p>
+        </div>
+    </section>
 </section>
+
+<div class="modal fade" id="employeeOccasionConfigModal" tabindex="-1" aria-labelledby="employeeOccasionConfigTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable">
+        <div class="modal-content">
+            <form id="employeeOccasionConfigForm">
+                <div class="modal-header">
+                    <div>
+                        <h2 class="modal-title fs-5" id="employeeOccasionConfigTitle">Review employee occasion</h2>
+                        <p class="small text-muted mb-0" id="employeeOccasionConfigWho"></p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="employeeOccasionConfigError" class="alert alert-danger d-none" role="alert"></div>
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label for="employeeOccasionOfficialDate" class="form-label">Official employee date</label>
+                            <input id="employeeOccasionOfficialDate" type="date" class="form-control">
+                            <div class="form-text">Correcting this date changes the official employee record. A celebration-date override still takes precedence.</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="employeeOccasionAccuracy" class="form-label">Date accuracy</label>
+                            <select id="employeeOccasionAccuracy" class="form-select">
+                                <option value="FULL_DATE">Full date</option>
+                                <option value="DAY_MONTH_ONLY">Day and month only</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="employeeOccasionVerification" class="form-label">Verification status</label>
+                            <select id="employeeOccasionVerification" class="form-select">
+                                <option value="UNVERIFIED">Unverified</option>
+                                <option value="VERIFIED">Verified</option>
+                                <option value="NEEDS_CORRECTION">Needs correction</option>
+                                <option value="DAY_MONTH_CONFIRMED">Day and month confirmed</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" role="switch" id="employeeOccasionEnabled">
+                                <label class="form-check-label" for="employeeOccasionEnabled">Enable this employee occasion</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="saveEmployeeOccasionConfigButton">Save review</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="employeeOccasionOverrideModal" tabindex="-1" aria-labelledby="employeeOccasionOverrideTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable">
+        <div class="modal-content">
+            <form id="employeeOccasionOverrideForm">
+                <div class="modal-header">
+                    <div>
+                        <h2 class="modal-title fs-5" id="employeeOccasionOverrideTitle">Celebration-date override</h2>
+                        <p class="small text-muted mb-0" id="employeeOccasionOverrideWho"></p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="employeeOccasionOverrideError" class="alert alert-danger d-none" role="alert"></div>
+                    <p class="small text-muted">An override changes only this employee's celebration date. The official employee record is never changed.</p>
+                    <div class="mb-3">
+                        <label for="employeeOccasionOverrideDate" class="form-label">Celebration date</label>
+                        <input id="employeeOccasionOverrideDate" type="date" class="form-control" required>
+                    </div>
+                    <div>
+                        <label for="employeeOccasionOverrideReason" class="form-label">Reason</label>
+                        <textarea id="employeeOccasionOverrideReason" class="form-control" rows="3" maxlength="500" required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-danger me-auto" id="removeEmployeeOccasionOverrideButton">Remove override</button>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="saveEmployeeOccasionOverrideButton">Save override</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="employeeOccasionBulkModal" tabindex="-1" aria-labelledby="employeeOccasionBulkTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h2 class="modal-title fs-5" id="employeeOccasionBulkTitle">Bulk employee occasion corrections</h2>
+                    <p class="small text-muted mb-0">Preview every row before applying corrections. Official employee data is changed only for OFFICIAL rows.</p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-5">
+                        <label for="employeeOccasionBulkFile" class="form-label">CSV or XLSX file</label>
+                        <input id="employeeOccasionBulkFile" type="file" class="form-control" accept=".csv,.xlsx,.xls">
+                    </div>
+                    <div class="col-md-5">
+                        <label for="employeeOccasionBulkPaste" class="form-label">Or paste rows</label>
+                        <textarea id="employeeOccasionBulkPaste" class="form-control" rows="3" placeholder="employeeCode,occasionKey,date,applyTo"></textarea>
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <a class="btn btn-outline-secondary w-100" href="/api/org-admin/greetings/employee-occasions/bulk/template">Template</a>
+                    </div>
+                    <div class="col-12">
+                        <button type="button" class="btn btn-outline-primary" id="previewEmployeeOccasionBulkButton">Preview corrections</button>
+                    </div>
+                </div>
+                <div id="employeeOccasionBulkSummary" class="alert alert-info d-none mt-3" role="status" aria-live="polite"></div>
+                <div id="employeeOccasionBulkError" class="alert alert-danger d-none mt-3" role="alert"></div>
+                <div class="table-responsive mt-3">
+                    <table class="table table-sm align-middle">
+                        <thead>
+                            <tr>
+                                <th scope="col">Row</th><th scope="col">Employee</th><th scope="col">Occasion</th>
+                                <th scope="col">Apply to</th><th scope="col">Current date</th><th scope="col">New date</th>
+                                <th scope="col">Status</th><th scope="col">Message</th>
+                            </tr>
+                        </thead>
+                        <tbody id="employeeOccasionBulkRows"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" id="confirmEmployeeOccasionBulkButton" disabled>Apply valid rows</button>
+            </div>
+        </div>
+    </div>
+</div>
 
 <div class="modal fade" id="greetingOccasionModal" tabindex="-1" aria-labelledby="greetingOccasionModalTitle" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
@@ -187,6 +416,17 @@
             </div>
             <div class="modal-body">
                 <div id="greetingTemplateFormError" class="alert alert-danger d-none" role="alert"></div>
+                <div class="greetings-audience-tabs" role="tablist" aria-label="Template audience">
+                    <button type="button" class="btn btn-sm btn-outline-primary active" role="tab"
+                            aria-selected="true" data-template-audience="PERSONAL">Personal</button>
+                    <button type="button" class="btn btn-sm btn-outline-primary" role="tab"
+                            aria-selected="false" data-template-audience="TEAM">Team</button>
+                    <button type="button" class="btn btn-sm btn-outline-primary" role="tab"
+                            aria-selected="false" data-template-audience="ORGANISATION">Organisation</button>
+                </div>
+                <p id="templateAudienceHelp" class="form-text">
+                    Personal sends to the person the occasion is about.
+                </p>
                 <div class="greetings-template-choice mb-3">
                     <div class="form-check">
                         <input class="form-check-input" type="radio" name="templateMode" id="templateModeDefault" value="DEFAULT">
@@ -231,7 +471,11 @@
                                 <button type="button" class="btn btn-sm btn-outline-secondary" data-rich-command="justifyLeft" aria-label="Align left">Left</button>
                                 <button type="button" class="btn btn-sm btn-outline-secondary" data-rich-command="justifyCenter" aria-label="Align centre">Centre</button>
                                 <button type="button" class="btn btn-sm btn-outline-secondary" data-rich-command="createLink" aria-label="Insert link">Link</button>
-                                <button type="button" class="btn btn-sm btn-outline-secondary" data-rich-command="insertImage" aria-label="Insert image">Image</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-rich-command="insertImage" aria-label="Insert image">Image URL</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-rich-command="uploadImage" aria-label="Upload image">Upload</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-rich-command="assetLibrary" aria-label="Image library">Library</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-rich-command="insertTable" aria-label="Insert table">Table</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-rich-command="insertCta" aria-label="Insert call to action">CTA</button>
                             </div>
                             <div id="greetingBody" class="form-control form-control-lg greetings-rich-editor"
                                  contenteditable="true" role="textbox" aria-multiline="true"
@@ -317,6 +561,43 @@
                     <button type="button" class="btn btn-primary" id="saveGreetingTemplateButton">Save custom template</button>
                     <button type="button" class="btn btn-outline-secondary" id="restoreGreetingDefaultButton">Restore system default</button>
                 </div>
+                <details class="greetings-import-panel mt-4">
+                    <summary>Import HTML, .html file or ZIP with images</summary>
+                    <div class="row g-3 mt-1">
+                        <div class="col-md-6">
+                            <label for="templateImportHtmlFile" class="form-label">HTML file</label>
+                            <input type="file" id="templateImportHtmlFile" class="form-control" accept=".html,.htm,text/html">
+                        </div>
+                        <div class="col-md-6">
+                            <label for="templateImportZipFile" class="form-label">ZIP with images (optional)</label>
+                            <input type="file" id="templateImportZipFile" class="form-control" accept=".zip,application/zip">
+                        </div>
+                        <div class="col-12">
+                            <label for="templateImportHtmlPaste" class="form-label">Or paste HTML</label>
+                            <textarea id="templateImportHtmlPaste" class="form-control" rows="5"
+                                      placeholder="<div>Happy {{occasionName}}…</div>"></textarea>
+                        </div>
+                        <div class="col-12 d-flex flex-wrap gap-2">
+                            <button type="button" class="btn btn-outline-primary" id="previewTemplateImportButton">Preview import</button>
+                            <button type="button" class="btn btn-primary" id="confirmTemplateImportButton">Import and replace</button>
+                        </div>
+                        <div class="col-12">
+                            <div id="templateImportStatus" class="form-text" role="status" aria-live="polite"></div>
+                            <iframe id="templateImportPreview" class="greetings-preview-frame d-none mt-2"
+                                    title="Imported template preview" sandbox></iframe>
+                        </div>
+                    </div>
+                </details>
+                <section class="greetings-attachment-panel mt-4" aria-labelledby="templateAttachmentsTitle">
+                    <h3 id="templateAttachmentsTitle" class="h6">Downloadable attachments</h3>
+                    <p class="form-text">Attachments are sent as files. Inline images stay inside the email design.</p>
+                    <div class="d-flex flex-wrap gap-2">
+                        <select id="templateAttachmentSelect" class="form-select" aria-label="Attachment asset"></select>
+                        <button type="button" class="btn btn-outline-primary" id="addTemplateAttachmentButton">Add attachment</button>
+                        <button type="button" class="btn btn-outline-secondary" id="uploadAttachmentButton">Upload file</button>
+                    </div>
+                    <ul id="templateAttachmentList" class="greetings-attachment-list mt-2"></ul>
+                </section>
             </div>
         </div>
     </div>
@@ -345,6 +626,133 @@
                     <button type="submit" class="btn btn-primary">Save planned date</button>
                 </div>
             </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="greetingOccasionImportModal" tabindex="-1" aria-labelledby="greetingOccasionImportTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h2 class="modal-title fs-5" id="greetingOccasionImportTitle">Bulk import occasions</h2>
+                    <p class="small text-muted mb-0">CSV, XLSX or pasted rows. Nothing is created until you confirm.</p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-5">
+                        <label for="occasionImportFile" class="form-label">CSV or XLSX file</label>
+                        <input id="occasionImportFile" type="file" class="form-control" accept=".csv,.xlsx,.xls">
+                    </div>
+                    <div class="col-md-7">
+                        <label for="occasionImportPaste" class="form-label">Or paste rows (first row is a header)</label>
+                        <textarea id="occasionImportPaste" class="form-control" rows="4"
+                                  placeholder="occasionName,occasionType,dateSource,date,recurrence,enabled"></textarea>
+                    </div>
+                    <div class="col-12">
+                        <button type="button" class="btn btn-outline-primary" id="previewOccasionImportButton">Preview import</button>
+                        <a class="btn btn-link" href="/api/org-admin/greetings/bulk/occasions/template">Download CSV template</a>
+                    </div>
+                </div>
+                <div id="occasionImportSummary" class="alert alert-info d-none mt-3" role="status" aria-live="polite"></div>
+                <div id="occasionImportError" class="alert alert-danger d-none mt-2" role="alert"></div>
+                <div class="table-responsive mt-3">
+                    <table class="table table-sm align-middle">
+                        <thead>
+                            <tr>
+                                <th scope="col">Row</th><th scope="col">Occasion</th><th scope="col">Date</th>
+                                <th scope="col">Recurrence</th><th scope="col">Enabled</th>
+                                <th scope="col">Status</th><th scope="col">Message</th>
+                            </tr>
+                        </thead>
+                        <tbody id="occasionImportRows"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" id="confirmOccasionImportButton" disabled>Import valid rows</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="greetingTemplateMappingModal" tabindex="-1" aria-labelledby="greetingTemplateMappingTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h2 class="modal-title fs-5" id="greetingTemplateMappingTitle">Bulk template import</h2>
+                    <p class="small text-muted mb-0">Map HTML files to occasions and audiences with CSV/XLSX.</p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="templateMappingFile" class="form-label">Mapping CSV or XLSX</label>
+                        <input id="templateMappingFile" type="file" class="form-control" accept=".csv,.xlsx,.xls">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="templateMappingZip" class="form-label">ZIP containing HTML and images</label>
+                        <input id="templateMappingZip" type="file" class="form-control" accept=".zip,application/zip">
+                    </div>
+                    <div class="col-12">
+                        <button type="button" class="btn btn-outline-primary" id="previewTemplateMappingButton">Preview mapping</button>
+                        <a class="btn btn-link" href="/api/org-admin/greetings/bulk/templates/mapping/template">Download mapping template</a>
+                    </div>
+                </div>
+                <div id="templateMappingSummary" class="alert alert-info d-none mt-3" role="status" aria-live="polite"></div>
+                <div id="templateMappingError" class="alert alert-danger d-none mt-2" role="alert"></div>
+                <div class="table-responsive mt-3">
+                    <table class="table table-sm align-middle">
+                        <thead>
+                            <tr>
+                                <th scope="col">Row</th><th scope="col">Occasion</th><th scope="col">Audience</th>
+                                <th scope="col">HTML file</th><th scope="col">Status</th><th scope="col">Message</th>
+                            </tr>
+                        </thead>
+                        <tbody id="templateMappingRows"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" id="confirmTemplateMappingButton" disabled>Import valid rows</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="greetingAssetModal" tabindex="-1" aria-labelledby="greetingAssetModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h2 class="modal-title fs-5" id="greetingAssetModalTitle">Greeting images</h2>
+                    <p class="small text-muted mb-0" id="greetingAssetModalHelp">Upload an image or choose one from this organisation's library.</p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="greetingAssetError" class="alert alert-danger d-none" role="alert"></div>
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-8">
+                        <label for="greetingAssetFile" class="form-label">Image file</label>
+                        <input id="greetingAssetFile" type="file" class="form-control"
+                               accept="image/png,image/jpeg,image/webp">
+                    </div>
+                    <div class="col-md-4">
+                        <button type="button" class="btn btn-primary w-100" id="uploadGreetingAssetButton">Upload</button>
+                    </div>
+                </div>
+                <div id="greetingAssetGrid" class="greetings-asset-grid mt-3"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
         </div>
     </div>
 </div>

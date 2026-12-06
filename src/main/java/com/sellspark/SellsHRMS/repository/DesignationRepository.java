@@ -11,13 +11,13 @@ import java.util.List;
 
 public interface DesignationRepository extends JpaRepository<Designation, Long> {
 
-    List<Designation> findByOrganisationId(Long orgId);
+    List<Designation> findByOrganisationIdOrderByIdDesc(Long orgId);
 
     void deleteById(Long id);
 
-    List<Designation> findByDepartment_Id(Long departmentId);
+    List<Designation> findByDepartment_IdOrderByIdDesc(Long departmentId);
 
-    List<Designation> findByDepartmentId(Long departmentId);
+    List<Designation> findByDepartmentIdOrderByIdDesc(Long departmentId);
 
     @Query("""
              SELECT new com.sellspark.SellsHRMS.dto.common.DropdownOption(

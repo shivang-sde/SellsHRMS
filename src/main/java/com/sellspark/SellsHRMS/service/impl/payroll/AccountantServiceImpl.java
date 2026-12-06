@@ -96,7 +96,9 @@ public class AccountantServiceImpl implements AccountantService {
         }
 
         // 2. Pagination + Sorting
-        Sort sortSpec = Sort.unsorted();
+        Sort sortSpec = Sort.by(Sort.Direction.DESC, "payRun.year")
+                .and(Sort.by(Sort.Direction.DESC, "payRun.month"))
+                .and(Sort.by(Sort.Direction.DESC, "id"));
         if (sort != null && !sort.isBlank()) {
             String[] parts = sort.split(","); // (field, direction) i.e name , desc
             String field = parts[0]; // name

@@ -31,7 +31,12 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
 
         List<Employee> findByOrganisationIdAndDeletedFalse(Long orgId);
 
+        List<Employee> findByOrganisationIdAndDeletedFalseOrderByIdDesc(Long orgId);
+
         List<Employee> findByOrganisationIdAndDeletedFalseAndStatus(Long orgId, EmployeeStatus status);
+
+        List<Employee> findByOrganisationIdAndDeletedFalseAndStatusOrderByIdDesc(Long orgId,
+                EmployeeStatus status);
 
         Optional<Employee> findByIdAndOrganisationId(Long id, Long organisationId);
 

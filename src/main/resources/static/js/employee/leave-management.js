@@ -59,7 +59,6 @@ $(document).ready(function() {
       return matchesSearch && matchesStatus && matchesStartDate && matchesEndDate;
     });
 
-    filtered.sort((a, b) => new Date(b.startDate) - new Date(a.startDate));
     renderLeavesTable(filtered);
   }
 

@@ -33,6 +33,7 @@ public class GreetingOccasionService {
     private final GreetingOccasionCatalogRepository catalogRepository;
     private final GreetingOccasionRepository occasionRepository;
     private final OrganisationEmailConfigRepository emailConfigRepository;
+    private final EmployeeGreetingOccasionService employeeGreetingOccasionService;
 
     @Transactional(readOnly = true)
     public List<GreetingOccasionCatalog> getSystemOccasions(UserPrincipal principal) {
@@ -80,7 +81,9 @@ public class GreetingOccasionService {
         }
         occasion.setEnabled(enabled);
         occasion.setUpdatedBy(context.user());
-        return occasionRepository.save(occasion);
+        GreetingOccasion saved = occasionRepository.save(occasion);
+        employeeGreetingOccasionService.syncOccasion(context.organisation().getId(), saved.getOccasionKey());
+        return saved;
     }
 
     @Transactional
@@ -220,7 +223,9 @@ public class GreetingOccasionService {
             occasion.setEnabled(request.enabled());
         }
         occasion.setUpdatedBy(context.user());
-        return occasionRepository.save(occasion);
+        GreetingOccasion saved = occasionRepository.save(occasion);
+        employeeGreetingOccasionService.syncOccasion(context.organisation().getId(), saved.getOccasionKey());
+        return saved;
     }
 
     private void requireActiveSmtpConfiguration(Long organisationId) {

@@ -30,7 +30,9 @@ import com.sellspark.SellsHRMS.entity.User;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingOccasion;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateDefault;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingDeliveryRepository;
+import com.sellspark.SellsHRMS.repository.greetings.GreetingAssetRepository;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingOccasionRepository;
+import com.sellspark.SellsHRMS.repository.greetings.GreetingTemplateAttachmentRepository;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingTemplateDefaultRepository;
 import com.sellspark.SellsHRMS.repository.greetings.GreetingTemplateOverrideRepository;
 import com.sellspark.SellsHRMS.service.greetings.GreetingOccasionService;
@@ -56,6 +58,10 @@ class GreetingAdminRestControllerPreviewTest {
     private GreetingTemplateDefaultRepository defaultRepository;
     @Mock
     private GreetingTemplateOverrideRepository overrideRepository;
+    @Mock
+    private GreetingTemplateAttachmentRepository attachmentRepository;
+    @Mock
+    private GreetingAssetRepository assetRepository;
     @Mock
     private GreetingDeliveryService deliveryService;
     @Mock
@@ -98,7 +104,6 @@ class GreetingAdminRestControllerPreviewTest {
         when(contextService.requireAdministrator(principal))
                 .thenReturn(new GreetingAdministratorContext(user, organisation));
         when(occasionRepository.findByIdAndOrganisation_Id(2L, 10L)).thenReturn(Optional.of(occasion));
-        when(overrideRepository.findByOrganisation_IdAndOccasion_Id(10L, 2L)).thenReturn(Optional.empty());
         when(defaultRepository.findTopByOccasionKeyAndActiveTrueOrderByVersionDesc("CHRISTMAS"))
                 .thenReturn(Optional.of(defaultTemplate));
         when(employeeRepository.findFirstByOrganisationIdAndDeletedFalseAndStatusOrderByIdAsc(
@@ -118,11 +123,13 @@ class GreetingAdminRestControllerPreviewTest {
                 occasionRepository,
                 defaultRepository,
                 overrideRepository,
+                attachmentRepository,
+                assetRepository,
                 new GreetingTemplateRenderer(),
                 employeeRepository);
         GreetingAdminRestController controller = new GreetingAdminRestController(
                 occasionService, templateService, occurrenceService, deliveryService,
-                contextService, deliveryRepository);
+                contextService, deliveryRepository, null, null, null, null);
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .build();

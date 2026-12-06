@@ -98,9 +98,6 @@ $(document).ready(function () {
             return matchesSearch && matchesStatus && matchesType && matchesStartDate && matchesEndDate;
         });
 
-        // Sort by start date (newest first)
-        filtered.sort((a, b) => new Date(b.startDate) - new Date(a.startDate));
-
         renderLeavesTable(filtered);
     }
 

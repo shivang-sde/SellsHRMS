@@ -14,6 +14,8 @@ public interface EmployeeSalaryAssignmentRepository extends JpaRepository<Employ
 
     List<EmployeeSalaryAssignment> findByOrganisationIdAndActiveTrue(Long orgId);
 
+    List<EmployeeSalaryAssignment> findByOrganisationIdAndActiveTrueOrderByIdDesc(Long orgId);
+
     boolean existsBySalaryStructureIdAndActiveTrue(Long structureId);
 
     Optional<EmployeeSalaryAssignment> findByEmployeeIdAndEffectiveFromLessThanEqualAndEffectiveToGreaterThanEqual(

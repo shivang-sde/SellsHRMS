@@ -48,7 +48,7 @@ public class VendorServiceImpl implements VendorService {
     @Override
     @Transactional(readOnly = true)
     public List<VendorDTO> getAllByOrgId(Long orgId) {
-        return repo.findByOrganisation_Id(orgId).stream()
+        return repo.findByOrganisation_IdOrderByIdDesc(orgId).stream()
                 .map(mapper::toDTO).toList();
     }
 

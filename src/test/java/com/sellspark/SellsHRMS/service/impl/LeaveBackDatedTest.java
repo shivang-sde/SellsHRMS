@@ -64,6 +64,7 @@ import com.sellspark.SellsHRMS.util.LeaveBalanceCalculator;
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({
+        LeaveYearRolloverServiceImpl.class,
         LeaveServiceImpl.class,
         AttendanceLeaveSettlementServiceImpl.class,
         AttendanceLeaveSyncServiceImpl.class,

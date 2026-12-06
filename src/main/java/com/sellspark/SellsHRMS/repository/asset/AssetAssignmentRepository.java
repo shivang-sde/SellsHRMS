@@ -8,6 +8,8 @@ import java.util.Optional;
 public interface AssetAssignmentRepository extends JpaRepository<AssetAssignment, Long> {
     List<AssetAssignment> findByOrganisation_Id(Long orgId);
 
+    List<AssetAssignment> findByOrganisation_IdOrderByIdDesc(Long orgId);
+
     List<AssetAssignment> findByAsset_Id(Long assetId);
 
     Optional<AssetAssignment> findByAsset_IdAndActiveFlagTrue(Long assetId);

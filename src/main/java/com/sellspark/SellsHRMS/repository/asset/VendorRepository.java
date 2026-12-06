@@ -6,4 +6,6 @@ import java.util.List;
 
 public interface VendorRepository extends JpaRepository<Vendor, Long> {
     List<Vendor> findByOrganisation_Id(Long orgId);
+
+    List<Vendor> findByOrganisation_IdOrderByIdDesc(Long orgId);
 }

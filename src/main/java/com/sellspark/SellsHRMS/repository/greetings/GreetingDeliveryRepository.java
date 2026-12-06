@@ -14,6 +14,7 @@ import org.springframework.data.repository.query.Param;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingDelivery;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingDeliveryStatus;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingOccurrenceStatus;
+import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateAudience;
 
 public interface GreetingDeliveryRepository extends JpaRepository<GreetingDelivery, Long> {
     List<GreetingDelivery> findAllByOrganisation_IdAndOccurrence_Id(Long organisationId, Long occurrenceId);
@@ -21,7 +22,16 @@ public interface GreetingDeliveryRepository extends JpaRepository<GreetingDelive
     Optional<GreetingDelivery> findByOrganisation_IdAndOccurrence_IdAndEmployee_Id(Long organisationId,
             Long occurrenceId, Long employeeId);
 
+    Optional<GreetingDelivery> findByOrganisation_IdAndOccurrence_IdAndEmployee_IdAndAudience(
+            Long organisationId, Long occurrenceId, Long employeeId, GreetingTemplateAudience audience);
+
     Optional<GreetingDelivery> findByIdAndOrganisation_Id(Long id, Long organisationId);
+
+    boolean existsByOrganisation_IdAndOccurrence_IdAndEmployee_Id(Long organisationId, Long occurrenceId,
+            Long employeeId);
+
+    boolean existsByOrganisation_IdAndOccurrence_IdAndEmployee_IdAndAudience(Long organisationId, Long occurrenceId,
+            Long employeeId, GreetingTemplateAudience audience);
 
     @Query("""
             select d from GreetingDelivery d
@@ -31,14 +41,6 @@ public interface GreetingDeliveryRepository extends JpaRepository<GreetingDelive
     Optional<GreetingDelivery> findWithEmployeeByIdAndOrganisation_Id(
             @Param("id") Long id, @Param("organisationId") Long organisationId);
 
-    boolean existsByOrganisation_IdAndOccurrence_IdAndEmployee_Id(Long organisationId, Long occurrenceId,
-            Long employeeId);
-
-    /**
-     * Atomically claims a delivery for processing. The added nextAttemptAt
-     * condition ensures RETRYING deliveries are not claimed before their retry
-     * time, and PENDING deliveries (nextAttemptAt null) remain claimable.
-     */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
             update GreetingDelivery d

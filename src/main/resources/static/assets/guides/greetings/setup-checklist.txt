@@ -1,0 +1,57 @@
+SELLSHRMS - OCCASION AND GREETING SETUP CHECKLIST
+=================================================
+
+Before you start
+[ ] Confirm you can sign in as an Organisation Administrator.
+[ ] Open Employee Greetings and check the banner: an active organisation SMTP
+    configuration is required before any occasion can be enabled.
+[ ] Decide which occasions your organisation celebrates this year.
+
+Step 1 - Prepare occasions
+[ ] Fill the occasion CSV with six columns in this exact order:
+    occasionName,occasionType,dateSource,date,recurrence,enabled
+[ ] Use YYYY-MM-DD for FIXED_DATE, MM-DD for ANNUAL_DATE, blank for
+    VARIABLE_ANNUAL_DATE.
+[ ] Use Yes or No for enabled. Blank means No.
+[ ] Import Employee Birthday and Work Anniversary with the exact names, so the
+    keys become EMPLOYEE_BIRTHDAY and WORK_ANNIVERSARY.
+[ ] Preview the file, fix INVALID rows, then confirm the import.
+
+Step 2 - Generate templates with AI
+[ ] Copy the AI prompt from the Setup Guide.
+[ ] Add your occasion list to the prompt.
+[ ] Ask the AI for a mapping CSV plus a ZIP of HTML templates and images.
+[ ] Use only the 19 supported placeholders.
+[ ] Ask the AI to use HTTPS image links or package local images in the ZIP.
+
+Step 3 - Map templates
+[ ] Mapping CSV columns: occasionKey,audience,subject,htmlFile
+[ ] Audience is PERSONAL, TEAM or ORGANISATION.
+[ ] Do not use commas inside a CSV subject. Use XLSX if a subject needs commas.
+[ ] Every htmlFile must exist in the ZIP.
+
+Step 4 - Preview and import
+[ ] Upload the mapping CSV and ZIP in Bulk template import.
+[ ] Press Preview mapping.
+[ ] Check every row is VALID or REPLACEMENT_REQUIRED.
+[ ] Remember: preview uploads local images into the greeting image library.
+[ ] Press Import valid rows. Existing templates for the same occasion and
+    audience are replaced.
+
+Step 5 - Employee birthday and work anniversary
+[ ] Make sure both employee occasions exist and are enabled.
+[ ] Open Employee Greetings > Employee occasions.
+[ ] Press Configure for all employees.
+[ ] Review missing dates, unverified birth dates and needs-correction rows.
+[ ] Correct the official date for real data errors.
+[ ] Use a celebration-date override when the official date should stay unchanged.
+[ ] Press Sync future dates after bulk changes or a joining-date correction.
+
+Delivery
+[ ] Enabling an occasion does not send an email immediately.
+[ ] Email delivery also needs the deployment-level delivery switch and scheduler
+    to be enabled by your platform administrator, plus working SMTP.
+[ ] If greetings do not go out, check SMTP readiness and delivery configuration
+    before re-importing templates.
+
+Generated from the SellsHRMS Occasion and Greeting Management implementation.

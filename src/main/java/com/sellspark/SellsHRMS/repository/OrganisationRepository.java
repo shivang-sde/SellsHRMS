@@ -2,9 +2,12 @@ package com.sellspark.SellsHRMS.repository;
 
 import com.sellspark.SellsHRMS.entity.Organisation;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+
+import jakarta.persistence.LockModeType;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -13,6 +16,11 @@ import java.util.Optional;
 public interface OrganisationRepository extends JpaRepository<Organisation, Long> {
 
     Optional<Organisation> findByName(String name);
+
+    /** Serializes leave-year preparation and lifecycle balance creation per organisation. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT o FROM Organisation o WHERE o.id = :id")
+    Optional<Organisation> findByIdForUpdate(@Param("id") Long id);
 
     @Modifying
     @Query("UPDATE Organisation o SET o.isActive = :active, o.suspendedReason = :reason WHERE o.id = :id")

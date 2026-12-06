@@ -218,18 +218,19 @@ function renderLeaveLedger(balances) {
   tbody.empty();
 
   if (!balances || balances.length === 0) {
-    tbody.append(`<tr><td colspan="7" class="text-center py-3 text-muted">No balances to display</td></tr>`);
+    tbody.append(`<tr><td colspan="8" class="text-center py-3 text-muted">No balances to display</td></tr>`);
     return;
   }
 
   // Totals
-  let totals = { opening: 0, accrued: 0, carried: 0, encashed: 0, used: 0, available: 0 };
+  let totals = { opening: 0, accrued: 0, carried: 0, encashed: 0, adjusted: 0, used: 0, available: 0 };
 
   balances.forEach(b => {
     const opening = Number(b.openingBalance ?? 0);
     const accrued = Number(b.accrued ?? 0);
     const carried = Number(b.carriedForward ?? 0);
     const encashed = Number(b.encashed ?? 0);
+    const adjusted = Number(b.adjusted ?? 0);
     const used = Number(b.availed ?? 0);
     const available = Number(b.closingBalance ?? 0);
 
@@ -237,6 +238,7 @@ function renderLeaveLedger(balances) {
     totals.accrued += accrued;
     totals.carried += carried;
     totals.encashed += encashed;
+    totals.adjusted += adjusted;
     totals.used += used;
     totals.available += available;
 
@@ -252,6 +254,9 @@ function renderLeaveLedger(balances) {
         <td class="text-end text-success">${accrued > 0 ? '+' + accrued : '—'}</td>
         <td class="text-end text-success">${carried > 0 ? '+' + carried : '—'}</td>
         <td class="text-end text-warning">${encashed > 0 ? '−' + encashed : '—'}</td>
+        <td class="text-end ${adjusted < 0 ? 'text-danger' : adjusted > 0 ? 'text-success' : 'text-muted'}">
+          ${adjusted > 0 ? '+' + adjusted : adjusted < 0 ? '−' + Math.abs(adjusted) : '—'}
+        </td>
         <td class="text-end text-danger">
           <button type="button" class="btn btn-link btn-sm text-danger p-0 fw-semibold js-leave-breakdown"
                   data-leave-type-id="${b.leaveTypeId}" data-leave-type-name="${b.leaveTypeName}">
@@ -273,6 +278,9 @@ function renderLeaveLedger(balances) {
       <td class="text-end text-success">${totals.accrued > 0 ? '+' + totals.accrued : '—'}</td>
       <td class="text-end text-success">${totals.carried > 0 ? '+' + totals.carried : '—'}</td>
       <td class="text-end text-warning">${totals.encashed > 0 ? '−' + totals.encashed : '—'}</td>
+      <td class="text-end ${totals.adjusted < 0 ? 'text-danger' : totals.adjusted > 0 ? 'text-success' : ''}">
+        ${totals.adjusted > 0 ? '+' + totals.adjusted : totals.adjusted < 0 ? '−' + Math.abs(totals.adjusted) : '—'}
+      </td>
       <td class="text-end text-danger">${totals.used}</td>
       <td class="text-end pe-3 ${totals.available < 0 ? 'text-danger' : 'text-dark'}">${totals.available}</td>
     </tr>

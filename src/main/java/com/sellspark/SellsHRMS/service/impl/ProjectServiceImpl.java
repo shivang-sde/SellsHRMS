@@ -319,7 +319,7 @@ public class ProjectServiceImpl implements ProjectService {
     // --------------------------------------------------------------------
     @Override
     public List<ProjectDTO> getAllProjects(Long organisationId) {
-        return projectRepo.findByOrganisationIdAndIsActiveTrue(organisationId)
+        return projectRepo.findByOrganisationIdAndIsActiveTrueOrderByIdDesc(organisationId)
                 .stream()
                 .map(p -> ProjectMapper.toDTO(p, null))
                 .collect(Collectors.toList());
@@ -327,21 +327,21 @@ public class ProjectServiceImpl implements ProjectService {
 
     @Override
     public List<ProjectDTO> getProjectsByStatus(Long organisationId, ProjectStatus status) {
-        return projectRepo.findByOrganisationIdAndStatusAndIsActiveTrue(organisationId, status)
+        return projectRepo.findByOrganisationIdAndStatusAndIsActiveTrueOrderByIdDesc(organisationId, status)
                 .stream().map(p -> ProjectMapper.toDTO(p, null))
                 .collect(Collectors.toList());
     }
 
     @Override
     public List<ProjectDTO> getProjectsByType(Long organisationId, ProjectType type) {
-        return projectRepo.findByOrganisationIdAndProjectTypeAndIsActiveTrue(organisationId, type)
+        return projectRepo.findByOrganisationIdAndProjectTypeAndIsActiveTrueOrderByIdDesc(organisationId, type)
                 .stream().map(p -> ProjectMapper.toDTO(p, null))
                 .collect(Collectors.toList());
     }
 
     @Override
     public List<ProjectDTO> getProjectsByDepartment(Long organisationId, Long deptId) {
-        return projectRepo.findByOrganisationIdAndDepartmentIdAndIsActiveTrue(organisationId, deptId)
+        return projectRepo.findByOrganisationIdAndDepartmentIdAndIsActiveTrueOrderByIdDesc(organisationId, deptId)
                 .stream().map(p -> ProjectMapper.toDTO(p, null))
                 .collect(Collectors.toList());
     }

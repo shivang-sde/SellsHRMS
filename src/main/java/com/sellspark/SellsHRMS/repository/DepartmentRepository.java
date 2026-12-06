@@ -12,7 +12,7 @@ import com.sellspark.SellsHRMS.entity.Organisation;
 
 public interface DepartmentRepository extends JpaRepository<Department, Long> {
 
-    List<Department> findByOrganisationId(Long orgId);
+    List<Department> findByOrganisationIdOrderByIdDesc(Long orgId);
 
     void deleteById(Long id);
 

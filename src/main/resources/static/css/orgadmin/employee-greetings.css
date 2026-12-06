@@ -542,3 +542,135 @@
         transition: none;
     }
 }
+
+/* Audience, import and asset management */
+.greetings-audience-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-bottom: 0.5rem;
+}
+
+.greetings-audience-tabs .btn.active {
+    background: var(--hrms-primary, #1f5fbf);
+    color: #fff;
+    border-color: var(--hrms-primary, #1f5fbf);
+}
+
+.greetings-import-panel {
+    border: 1px solid var(--hrms-border-color, #d7dee8);
+    border-radius: 0.65rem;
+    padding: 0.85rem 1rem;
+    background: var(--hrms-surface-subtle, #f8fafc);
+}
+
+.greetings-import-panel summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.greetings-import-panel .greetings-preview-frame {
+    width: 100%;
+    height: 18rem;
+}
+
+.greetings-attachment-panel {
+    border-top: 1px solid var(--hrms-border-color, #d7dee8);
+    padding-top: 1rem;
+}
+
+.greetings-attachment-panel .form-select {
+    max-width: 20rem;
+}
+
+.greetings-attachment-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.35rem;
+}
+
+.greetings-attachment-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.4rem 0.65rem;
+    border: 1px solid var(--hrms-border-color, #d7dee8);
+    border-radius: 0.45rem;
+    background: var(--hrms-surface, #fff);
+}
+
+.greetings-asset-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.greetings-asset-card {
+    position: relative;
+    margin: 0;
+    border: 1px solid var(--hrms-border-color, #d7dee8);
+    border-radius: 0.6rem;
+    overflow: hidden;
+    background: var(--hrms-surface, #fff);
+    cursor: pointer;
+}
+
+.greetings-asset-card img,
+.greetings-asset-file {
+    display: block;
+    width: 100%;
+    height: 6.5rem;
+    object-fit: cover;
+    background: var(--hrms-surface-subtle, #f1f5f9);
+}
+
+.greetings-asset-file {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.75rem;
+    color: var(--hrms-text-muted, #64748b);
+}
+
+.greetings-asset-card figcaption {
+    display: grid;
+    padding: 0.4rem 0.5rem;
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+}
+
+.greetings-asset-card figcaption small {
+    color: var(--hrms-text-muted, #64748b);
+}
+
+.greetings-asset-delete {
+    position: absolute;
+    top: 0.3rem;
+    right: 0.3rem;
+    padding: 0.15rem 0.35rem;
+}
+
+.greetings-asset-card:hover,
+.greetings-asset-card:focus-visible {
+    outline: 2px solid var(--hrms-primary, #1f5fbf);
+    outline-offset: 1px;
+}
+
+@media (max-width: 1023.98px) {
+    .greetings-asset-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 575.98px) {
+    .greetings-asset-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .greetings-attachment-panel .form-select {
+        max-width: none;
+    }
+}

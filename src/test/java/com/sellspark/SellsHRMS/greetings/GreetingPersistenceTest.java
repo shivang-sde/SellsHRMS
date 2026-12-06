@@ -52,7 +52,7 @@ import jakarta.persistence.PersistenceException;
 @DataJpaTest(properties = {
         "spring.flyway.enabled=false",
         "spring.jpa.hibernate.ddl-auto=create-drop",
-        "spring.datasource.url=jdbc:h2:mem:greetingtest;MODE=MySQL;DB_CLOSE_DELAY=-1"
+        "spring.datasource.url=jdbc:h2:mem:greetingtest;MODE=MySQL;NON_KEYWORDS=MONTH,YEAR;DB_CLOSE_DELAY=-1"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.ANY)
 @Import(AesEncryptionUtil.class)
@@ -121,7 +121,7 @@ class GreetingPersistenceTest {
 
         assertEquals(v1.getId(), overrideRepository
                 .findByOrganisation_IdAndOccasion_Id(org.getId(), occasion.getId())
-                .orElseThrow()
+                .get(0)
                 .getDefaultTemplate()
                 .getId());
         assertEquals(2, defaultRepository.findAllByOccasionKeyAndActiveTrueOrderByVersionDesc("DIWALI").size());

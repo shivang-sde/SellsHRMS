@@ -44,6 +44,14 @@ public interface LeaveRepository extends JpaRepository<Leave, Long> {
 
         List<Leave> findByOrganisationId(Long organisationId);
 
+        List<Leave> findByOrganisationIdOrderByStartDateDescIdDesc(Long organisationId);
+
+        List<Leave> findByOrganisationIdAndEmployeeIdInOrderByStartDateDescIdDesc(Long orgId, Collection<Long> employeeIds);
+
+        List<Leave> findByOrganisationAndLeaveStatusOrderByStartDateDescIdDesc(Organisation org, Leave.LeaveStatus status);
+
+        List<Leave> findByOrganisationAndLeaveStatusOrderByStartDateAscIdAsc(Organisation org, Leave.LeaveStatus status);
+
         Optional<LeaveType> findByIdAndOrganisation(Long id, Organisation org);
 
         @Query("""
@@ -144,10 +152,11 @@ public interface LeaveRepository extends JpaRepository<Leave, Long> {
                         Long orgId, Leave.LeaveStatus status, LocalDate endDate, LocalDate startDate);
 
         @Query("SELECT l FROM Leave l WHERE l.organisation.id = :orgId " +
-                        "AND l.leaveStatus = 'PENDING' ORDER BY l.startDate ASC")
+                        "AND l.leaveStatus = 'PENDING' ORDER BY l.startDate ASC, l.id ASC")
         List<Leave> findPendingLeavesByOrg(@Param("orgId") Long orgId);
 
-        @Query("SELECT l FROM Leave l WHERE l.organisation = :org AND l.startDate BETWEEN :from AND :to")
+        @Query("SELECT l FROM Leave l WHERE l.organisation = :org AND l.startDate BETWEEN :from AND :to " +
+                        "ORDER BY l.startDate ASC, l.id ASC")
         List<Leave> findLeavesBetweenDates(@Param("org") Organisation org,
                         @Param("from") LocalDate from,
                         @Param("to") LocalDate to);
@@ -186,7 +195,7 @@ public interface LeaveRepository extends JpaRepository<Leave, Long> {
                         "AND ((l.startDate BETWEEN :startDate AND :endDate) " +
                         "OR (l.endDate BETWEEN :startDate AND :endDate) " +
                         "OR (l.startDate <= :startDate AND l.endDate >= :endDate)) " +
-                        "ORDER BY l.startDate DESC")
+                        "ORDER BY l.startDate DESC, l.id DESC")
         List<Leave> findByEmployeeAndDateRange(
                         @Param("employeeId") Long employeeId,
                         @Param("startDate") LocalDate startDate,

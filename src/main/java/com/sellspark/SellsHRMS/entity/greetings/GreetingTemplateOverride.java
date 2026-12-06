@@ -27,8 +27,9 @@ import lombok.Setter;
 
 @Entity
 @Table(name = "tbl_greeting_template_overrides", uniqueConstraints = {
-        @UniqueConstraint(name = "uk_greeting_template_override_org_occasion", columnNames = { "organisation_id",
-                "occasion_id" })
+        @UniqueConstraint(name = "uk_greeting_template_override_org_occasion_audience", columnNames = {
+                "organisation_id", "occasion_id", "audience" }),
+        @UniqueConstraint(name = "uk_greeting_template_override_id_org", columnNames = { "id", "organisation_id" })
 })
 @Getter
 @Setter
@@ -56,6 +57,10 @@ public class GreetingTemplateOverride {
     @Enumerated(EnumType.STRING)
     @Column(name = "template_mode", nullable = false, length = 16)
     private GreetingTemplateMode templateMode;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "audience", length = 32)
+    private GreetingTemplateAudience audience;
 
     @Column(name = "custom_subject", length = 500)
     private String customSubject;

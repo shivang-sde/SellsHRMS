@@ -10,7 +10,11 @@ public interface SalaryComponentRepository extends JpaRepository<SalaryComponent
 
     List<SalaryComponent> findByOrganisationId(Long organisationId);
 
+    List<SalaryComponent> findByOrganisationIdOrderByIdDesc(Long organisationId);
+
      List<SalaryComponent> findByOrganisationIdAndActiveTrue(Long orgId);
+
+    List<SalaryComponent> findByOrganisationIdAndActiveTrueOrderByIdDesc(Long orgId);
 
     //  List<SalaryComponent> findByOrganisation_CountryCodeAndActiveTrue(String code);
 

@@ -42,9 +42,11 @@ class LeaveModuleArchitectureTest {
     private static final ArchRule G2 = noClasses()
             .that().haveNameNotMatching(
                     ".*\\.(LeaveServiceImpl|LeaveReconciliationServiceImpl|LeaveBalanceGuard"
-                            + "|LeaveBalanceCalculator|LeaveTypeServiceImpl)")
+                            + "|LeaveBalanceCalculator|LeaveTypeServiceImpl|LeaveBalanceAdjustmentServiceImpl"
+                            + "|LeaveYearRolloverServiceImpl)")
             .should().callMethodWhere(target(owner(assignableTo(EmployeeLeaveBalanceRepository.class))))
-            .because("balance rows must only be mutated by LeaveServiceImpl/heal and read via LeaveBalanceGuard");
+            .because("balance rows must only be mutated by LeaveServiceImpl/heal/adjustments "
+                    + "and read via LeaveBalanceGuard");
 
     private static final ArchRule G3 = noClasses()
             .that().haveSimpleName("AttendanceLeaveSyncServiceImpl")

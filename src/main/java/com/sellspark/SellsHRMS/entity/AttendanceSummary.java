@@ -16,7 +16,7 @@ import lombok.*;
 @Builder
 @Table(name = "tbl_attendance_summary", uniqueConstraints = {
         @UniqueConstraint(columnNames = { "employee_id", "attendance_date" }) }, indexes = {
-                @Index(name = "idx_org_date", columnList = "organisation_id, attendance_date"),
+                @Index(name = "idx_org_attendance_date", columnList = "organisation_id, attendance_date"),
                 @Index(name = "idx_emp_date", columnList = "employee_id, attendance_date"),
                 @Index(name = "idx_org_date_status", columnList = "organisation_id, attendance_date, status")
         })

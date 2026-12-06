@@ -34,6 +34,7 @@ import com.sellspark.SellsHRMS.entity.greetings.GreetingOccasionCatalog;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingOccurrence;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingOccurrenceStatus;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingRecurrenceType;
+import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateAudience;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateDefault;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateMode;
 import com.sellspark.SellsHRMS.entity.greetings.GreetingTemplateOverride;
@@ -61,7 +62,7 @@ import com.sellspark.SellsHRMS.service.greetings.GreetingTemplateService;
 @DataJpaTest(properties = {
         "spring.flyway.enabled=false",
         "spring.jpa.hibernate.ddl-auto=create-drop",
-        "spring.datasource.url=jdbc:h2:mem:greetingreliability;MODE=MySQL;DB_CLOSE_DELAY=-1"
+        "spring.datasource.url=jdbc:h2:mem:greetingreliability;MODE=MySQL;NON_KEYWORDS=MONTH,YEAR;DB_CLOSE_DELAY=-1"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.ANY)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -132,6 +133,7 @@ class GreetingDeliveryReliabilityTest {
                 .organisation(organisation)
                 .occurrence(occurrence)
                 .employee(existing)
+                .audience(GreetingTemplateAudience.ORGANISATION)
                 .build());
 
         GreetingDeliveryPreparation preparation = deliveryService.prepareDeliveries(occurrence.getId());

@@ -83,7 +83,7 @@ public class LeaveTypeServiceImpl implements LeaveTypeService {
         Organisation org = organisationRepository.findById(orgId)
                 .orElseThrow(() -> new OrganisationNotFoundException(orgId));
 
-        return leaveTypeRepository.findByOrganisation(org)
+        return leaveTypeRepository.findByOrganisationOrderByIdDesc(org)
                 .stream()
                 .map(this::toResponseDTO)
                 .collect(Collectors.toList());
