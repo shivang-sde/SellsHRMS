@@ -1,5 +1,34 @@
 app:
   base-url: ${APP_BASE_URL:http://localhost:8080}
+  security:
+    # Phase 5.7-B2: one-time first-admin bootstrap token (Option A).
+    # Set HRMS_BOOTSTRAP_TOKEN in the secret store only during first setup.
+    # Empty/missing = bootstrap unavailable (fail closed). Startup never
+    # requires it. No fallback value. See docs/bootstrap-first-admin.md.
+    bootstrap-token: ${HRMS_BOOTSTRAP_TOKEN:}
+    cors:
+      # Phase 5.7-B: only these origins may call the API with credentials.
+      # Add an origin only for a real HRMS integration. Comma-separate multiple values.
+      allowed-origins: ${CORS_ALLOWED_ORIGINS:https://hrms.sellspark.in}
+
+# Connect Meet service client (Phase 5.5). The credential is server-side only:
+# it is supplied by environment and never exposed to the browser.
+connect:
+  meet:
+    enabled: ${CONNECT_MEET_ENABLED:false}
+    base-url: ${CONNECT_MEET_BASE_URL:http://localhost:3200}
+    credential: ${CONNECT_MEET_CREDENTIAL:}
+    connect-timeout-ms: ${CONNECT_MEET_CONNECT_TIMEOUT_MS:5000}
+    read-timeout-ms: ${CONNECT_MEET_READ_TIMEOUT_MS:15000}
+
+  # Connect Remote Desk service client (Phase 5.6). Server-side only; the
+  # browser never sees this credential.
+  remote:
+    enabled: ${CONNECT_REMOTE_ENABLED:false}
+    base-url: ${CONNECT_REMOTE_BASE_URL:http://localhost:3200}
+    credential: ${CONNECT_REMOTE_CREDENTIAL:}
+    connect-timeout-ms: ${CONNECT_REMOTE_CONNECT_TIMEOUT_MS:5000}
+    read-timeout-ms: ${CONNECT_REMOTE_READ_TIMEOUT_MS:15000}
 
   upload:
     base-dir: ${UPLOAD_BASE_DIR}
@@ -22,7 +51,8 @@ sandbox:
 
 notification:
   encryption:
-    key: ${NOTIFICATION_ENCRYPTION_KEY:change-this-in-production-32-chars-se  !}
+    # Phase 5.7-B: no weak fallback value. Set NOTIFICATION_ENCRYPTION_KEY in every real environment.
+    key: ${NOTIFICATION_ENCRYPTION_KEY}
 
   system:
     smtp-host: ${SYSTEM_SMTP_HOST:smtp.sendgrid.net}
@@ -108,6 +138,10 @@ spring:
     placeholder-replacement: false
     placeholder-prefix: "@{"
     placeholder-suffix: "}"
+    # Phase 5.7-A: let already-migrated databases ignore the new V1.1 baseline
+    # schema migration (it only creates tables on a fresh database).
+    ignore-migration-patterns:
+      - "*:ignored"
 
   jpa:
     hibernate:

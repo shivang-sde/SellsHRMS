@@ -4,6 +4,10 @@ import com.sellspark.SellsHRMS.dto.LoginRequest;
 import com.sellspark.SellsHRMS.dto.LoginResponse;
 import com.sellspark.SellsHRMS.dto.auth.OtpLoginVerificationRequest;
 import com.sellspark.SellsHRMS.config.UserPrincipal;
+import com.sellspark.SellsHRMS.exception.BootstrapRequestInvalidException;
+import com.sellspark.SellsHRMS.exception.BootstrapTokenInvalidException;
+import com.sellspark.SellsHRMS.exception.BootstrapTokenUnavailableException;
+import com.sellspark.SellsHRMS.exception.SuperAdminAlreadyExistsException;
 import com.sellspark.SellsHRMS.service.AccessService;
 import com.sellspark.SellsHRMS.service.AuthService;
 import com.sellspark.SellsHRMS.service.SuperAdminService;
@@ -39,13 +43,33 @@ public class AuthRestController {
     private final LoginOtpAuthenticationService loginOtpAuthenticationService;
     private final OtpService otpService;
 
+    // Phase 5.7-B2 (approved Option A): first-super-admin bootstrap.
+    // The token is accepted ONLY from the X-HRMS-Bootstrap-Token request
+    // header. It is never read from the URL, query, form, or body, and is
+    // never logged or returned. There is no session yet, so this endpoint
+    // is CSRF-ignored in SecurityConfig like the device-punch endpoint
+    // (which has its own header check instead of a session).
     @PostMapping("/register-superadmin")
-    public ResponseEntity<?> registerSuperAdmin(@RequestBody LoginRequest request) {
-
-        var user = superAdminService.create(request.getEmail(), request.getPassword());
-
-        System.out.println(user);
-        return ResponseEntity.ok(user);
+    public ResponseEntity<?> registerSuperAdmin(
+            @RequestHeader(value = "X-HRMS-Bootstrap-Token", required = false) String bootstrapToken,
+            @RequestBody LoginRequest request) {
+        try {
+            var user = superAdminService.createFirstSuperAdmin(
+                    request.getEmail(), request.getPassword(), bootstrapToken);
+            return ResponseEntity.ok(Map.of("message", "First super admin created"));
+        } catch (BootstrapRequestInvalidException e) {
+            return ResponseEntity.status(400)
+                    .body(Map.of("error", "A valid email and password are required"));
+        } catch (BootstrapTokenUnavailableException e) {
+            return ResponseEntity.status(503)
+                    .body(Map.of("error", "Bootstrap is not available"));
+        } catch (BootstrapTokenInvalidException e) {
+            return ResponseEntity.status(401)
+                    .body(Map.of("error", "Bootstrap token is invalid"));
+        } catch (SuperAdminAlreadyExistsException e) {
+            return ResponseEntity.status(403)
+                    .body(Map.of("error", "Super admin already exists"));
+        }
     }
 
     // --------------------------
@@ -223,7 +247,7 @@ public class AuthRestController {
 
         return Map.of(
                 "sessionExists", session != null,
-                "sessionId", session != null ? session.getId() : null,
+                // Phase 5.7-B: never return the raw session id to the browser.
                 "authPrincipal",
                 context.getAuthentication() != null ? context.getAuthentication().getPrincipal() : null,
                 "authorities",

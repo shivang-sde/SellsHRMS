@@ -7,6 +7,8 @@ import com.sellspark.SellsHRMS.repository.EmployeeRepository;
 import com.sellspark.SellsHRMS.repository.OrganisationRepository;
 import com.sellspark.SellsHRMS.repository.RoleRepository;
 import com.sellspark.SellsHRMS.repository.UserRepository;
+import com.sellspark.SellsHRMS.config.UserPrincipal;
+import com.sellspark.SellsHRMS.security.CurrentUserAccess;
 import com.sellspark.SellsHRMS.service.UserService;
 
 import lombok.RequiredArgsConstructor;
@@ -14,6 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.time.LocalDateTime;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -178,19 +181,50 @@ public class UserServiceImpl implements UserService {
         userRepository.save(user);
     }
 
-    @Override
+        @Override
     public void adminResetPassword(Long userId, String newPassword) {
-        log.info(" [ADMIN_RESET_PASSWORD] userId={}", userId);
+        // Phase 5.7-B3 authorization. Policy from the existing role model:
+        // - SUPER_ADMIN may reset any user's password (cross-organisation).
+        // - ORG_ADMIN, or a user with the USER_ADMIN permission (the employee
+        //   list UI already shows Reset to them), may reset only users in
+        //   their own organisation.
+        // - Everyone else is refused before any password is touched.
+        // Ownership comes from the logged-in principal, never from the request.
+        UserPrincipal principal = CurrentUserAccess.currentPrincipalOrNull();
+        boolean superAdmin = CurrentUserAccess.isSuperAdmin(principal);
+        boolean orgAdmin = CurrentUserAccess.isOrgAdmin(principal);
+        boolean userAdminPermission = CurrentUserAccess.hasPermissionUserAdmin(principal);
 
+        if (principal == null || (!superAdmin && !orgAdmin && !userAdminPermission)) {
+            log.warn("[ADMIN_RESET_PASSWORD] denied: caller is not allowed to reset passwords");
+            throw new AccessDeniedException("Access denied");
+        }
+
+        if (userId == null) {
+            log.warn("[ADMIN_RESET_PASSWORD] denied: target user id is missing");
+            throw new AccessDeniedException("Access denied");
+        }
+
+        // One message for "no such user" and "not your organisation", so an
+        // unrelated account cannot be probed by id.
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found: " + userId));
+                .orElseThrow(() -> new AccessDeniedException("Access denied"));
+
+        Long targetOrganisationId = user.getOrganisation() != null ? user.getOrganisation().getId() : null;
+        if (!superAdmin && !CurrentUserAccess.canAccessOrganisation(principal, targetOrganisationId)) {
+            log.warn("[ADMIN_RESET_PASSWORD] denied: target is outside the caller organisation");
+            throw new AccessDeniedException("Access denied");
+        }
+
+        log.info("[ADMIN_RESET_PASSWORD] callerId={} callerRole={} targetUserId={}",
+                principal.getId(), principal.getSystemRole(), userId);
 
         // No need to validate current password (admin override)
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         user.setChangePasswordDate(LocalDateTime.now());
         userRepository.save(user);
 
-        log.info("Admin successfully reset password for {}", user.getEmail());
+        log.info("Admin successfully reset password for userId={}", userId);
     }
 
 }

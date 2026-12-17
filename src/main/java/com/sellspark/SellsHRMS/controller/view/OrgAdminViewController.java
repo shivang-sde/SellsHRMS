@@ -123,6 +123,63 @@ public class OrgAdminViewController {
     }
 
     @PreAuthorize("hasAuthority('ORG_ADMIN')")
+    @GetMapping("/connect-launch")
+    public String connectLaunchPage(Model model) {
+        model.addAttribute("pageTitle", "Launch Connect");
+        model.addAttribute("contentPage", "orgadmin/connect-launch");
+        model.addAttribute("pageScript", "orgadmin/connect-launch");
+        return "layout/main-layout";
+    }
+
+    /** HRMS-native Meet landing (Phase 5.5): any authenticated user; the API enforces roles. */
+    @GetMapping("/meet")
+    public String meetLandingPage(Model model) {
+        model.addAttribute("pageTitle", "Meet");
+        model.addAttribute("contentPage", "orgadmin/meet");
+        model.addAttribute("pageScript", "orgadmin/meet");
+        return "layout/main-layout";
+    }
+
+    /** HRMS-native meeting room (Phase 5.5): joins via the join-token API, never a Connect page. */
+    @GetMapping("/meet/{ref}/room")
+    public String meetRoomPage(Model model, @PathVariable String ref) {
+        model.addAttribute("meetingRef", ref);
+        model.addAttribute("pageTitle", "Meeting Room");
+        model.addAttribute("contentPage", "orgadmin/meet-room");
+        model.addAttribute("pageScript", "orgadmin/meet-room");
+        return "layout/main-layout";
+    }
+
+    /** HRMS-native Remote Desk landing (Phase 5.6): any authenticated user; the API enforces remote.view/remote.control. */
+    @GetMapping("/remote")
+    public String remoteLandingPage(Model model) {
+        model.addAttribute("pageTitle", "Remote Desk");
+        model.addAttribute("contentPage", "orgadmin/remote-desk");
+        model.addAttribute("pageScript", "orgadmin/remote-desk");
+        return "layout/main-layout";
+    }
+
+    /** Active remote session (Phase 5.6): state and actions come from the API; no control UI without control permission. */
+    @GetMapping("/remote/{ref}")
+    public String remoteSessionPage(Model model, @PathVariable String ref) {
+        model.addAttribute("remoteRef", ref);
+        model.addAttribute("pageTitle", "Remote Session");
+        model.addAttribute("contentPage", "orgadmin/remote-session");
+        model.addAttribute("pageScript", "orgadmin/remote-session");
+        return "layout/main-layout";
+    }
+
+    /** Employee consent screen (Phase 5.6): visible request details; the decision is enforced server-side by Connect. */
+    @GetMapping("/remote/{ref}/consent")
+    public String remoteConsentPage(Model model, @PathVariable String ref) {
+        model.addAttribute("remoteRef", ref);
+        model.addAttribute("pageTitle", "Remote Access Consent");
+        model.addAttribute("contentPage", "orgadmin/remote-consent");
+        model.addAttribute("pageScript", "orgadmin/remote-consent");
+        return "layout/main-layout";
+    }
+
+    @PreAuthorize("hasAuthority('ORG_ADMIN')")
     @GetMapping("/employee-greetings")
     public String employeeGreetingsPage(Model model) {
         model.addAttribute("pageTitle", "Employee Greetings");

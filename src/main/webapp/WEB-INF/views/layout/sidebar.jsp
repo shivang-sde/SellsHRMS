@@ -87,6 +87,15 @@
                 <a class="nav-group nav-link" href="${pageContext.request.contextPath}/org/dashboard">
                   <i class="fa-solid fa-home"></i> <span class="nav-text">Home</span>
                 </a>
+                <a class="nav-link" href="${pageContext.request.contextPath}/org/connect-launch">
+                  <i class="fa-solid fa-arrow-up-right-from-square"></i> <span class="nav-text">Launch Connect</span>
+                </a>
+                <a class="nav-link" href="${pageContext.request.contextPath}/org/meet">
+                  <i class="fa-solid fa-video"></i> <span class="nav-text">Meet</span>
+                </a>
+                <a class="nav-link" href="${pageContext.request.contextPath}/org/remote">
+                  <i class="fa-solid fa-desktop"></i> <span class="nav-text">Remote Desk</span>
+                </a>
 
                 <!-- <div class="nav-group">
                   <a class="nav-link toggle-link" href="javascript:void(0)">
@@ -274,6 +283,12 @@
                 </a>
                 <a class="nav-link" href="${pageContext.request.contextPath}/employee/salaries">
                   <i class="fa-solid fa-file-invoice-dollar"></i> <span class="nav-text">My Salaries</span>
+                </a>
+                <a class="nav-link" href="${pageContext.request.contextPath}/org/meet">
+                  <i class="fa-solid fa-video"></i> <span class="nav-text">Meet</span>
+                </a>
+                <a class="nav-link" href="${pageContext.request.contextPath}/org/remote">
+                  <i class="fa-solid fa-desktop"></i> <span class="nav-text">Remote Desk</span>
                 </a>
 
                 <sec:authorize access="hasAnyAuthority('EMPLOYEE_VIEW_ALL', 'EMPLOYEE_VIEW_TEAM')">

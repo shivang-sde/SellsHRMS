@@ -68,14 +68,9 @@ public class LoginPageController {
         return "auth/terms";
     }
 
-    @GetMapping("/logout")
-    public String logoutPage(HttpSession session) {
-        if (session != null) {
-            session.invalidate();
-        }
-        SecurityContextHolder.clearContext();
-        return "redirect:/login";
-    }
+    // Phase 5.7-B1: no GET /logout handler. Logout is state-changing, so it
+    // is POST-only via Spring Security (.logout() in SecurityConfig), which
+    // is protected by CSRF and invalidates the session.
 
     private String extractDomain(HttpServletRequest request) {
         String host = request.getServerName().toLowerCase();

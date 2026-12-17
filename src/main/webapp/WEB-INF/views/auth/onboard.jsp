@@ -1,4 +1,5 @@
 
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -15,6 +16,8 @@
     <link rel="stylesheet" href="/css/design-system/design-tokens.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <link rel="stylesheet" href="/css/public-onboard.css">
+<!-- Phase 5.7-B: CSRF token for login/JavaScript calls -->
+<c:if test="${not empty _csrf}"><meta name="_csrf" content="${_csrf.token}"><meta name="_csrf_header" content="${_csrf.headerName}"></c:if>
 </head>
 
 <body class="onboard-page">
@@ -255,6 +258,7 @@
     </main>
 
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="${pageContext.request.contextPath}/js/utils/csrf.js"></script>
     <script src="/js/public-onboard.js"></script>
 </body>
 </html>

@@ -8,6 +8,14 @@ import com.sellspark.SellsHRMS.dto.organisation.*;
 public interface OrganisationService {
     OrganisationDTO create(OrganisationDTO dto);
 
+    /**
+     * Phase 5.7-B3: super-admin organisation provisioning. Same work as
+     * {@link #create(OrganisationDTO)}, but the caller must be a logged-in
+     * super admin. Used by the super-admin organisation flow so any present
+     * or future caller is checked at the service layer.
+     */
+    OrganisationDTO createBySuperAdmin(OrganisationDTO dto);
+
     OrganisationDTO getById(Long id);
 
     List<OrganisationDTO> getAll();

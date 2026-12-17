@@ -1,4 +1,5 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
+    <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
     <!DOCTYPE html>
     <html lang="en">
 
@@ -32,7 +33,10 @@
                     <span class="verified-counter" id="progressBadge">
                         <strong id="verifiedCountBadge">0</strong> / 4 verified
                     </span>
-                    <a href="/logout" class="logout-link"><i class="fas fa-sign-out-alt"></i> Logout</a>
+                    <form method="post" action="/logout" class="m-0 d-inline">
+                        <c:if test="${not empty _csrf}"><input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}"></c:if>
+                        <button type="submit" class="logout-link btn btn-link border-0 bg-transparent p-0"><i class="fas fa-sign-out-alt"></i> Logout</button>
+                    </form>
                 </div>
             </header>
 

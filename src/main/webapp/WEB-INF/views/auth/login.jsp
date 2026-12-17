@@ -263,6 +263,8 @@
                     margin-bottom: 1.5rem;
                 }
             </style>
+<!-- Phase 5.7-B: CSRF token for login/JavaScript calls -->
+<c:if test="${not empty _csrf}"><meta name="_csrf" content="${_csrf.token}"><meta name="_csrf_header" content="${_csrf.headerName}"></c:if>
         </head>
 
         <body>
@@ -374,6 +376,7 @@
             </div>
 
             <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="${pageContext.request.contextPath}/js/utils/csrf.js"></script>
             <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
             <script>

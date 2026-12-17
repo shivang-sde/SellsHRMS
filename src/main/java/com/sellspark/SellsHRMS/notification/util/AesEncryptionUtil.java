@@ -18,7 +18,7 @@ public class AesEncryptionUtil {
     private static final String ALGORITHM = "AES";
     private static final String TRANSFORMATION = "AES/ECB/PKCS5Padding";
 
-    @Value("${notification.encryption.key:default-32-char-encryption-key-sellspark!!}")
+    @Value("${notification.encryption.key}")
     private String encryptionKey;
 
     private SecretKeySpec getSecretKey() {

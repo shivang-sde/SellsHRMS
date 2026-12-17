@@ -10,6 +10,11 @@
                 <title>${fn:escapeXml(pageTitle)} | SellsHRMS</title>
                 <meta name="viewport" content="width=device-width,initial-scale=1">
                 <meta name="description" content="SellsHRMS workforce operations and human resources management">
+                <!-- Phase 5.7-B: CSRF token for JavaScript calls -->
+                <c:if test="${not empty _csrf}">
+                    <meta name="_csrf" content="${_csrf.token}">
+                    <meta name="_csrf_header" content="${_csrf.headerName}">
+                </c:if>
                 <link rel="icon" href="${pageContext.request.contextPath}/favicon.ico">
 
                 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap"
@@ -158,6 +163,7 @@
 
 
                 <!-- Utilities (must come before tasks.js) -->
+                <script src="${pageContext.request.contextPath}/js/utils/csrf.js"></script>
                 <script src="${pageContext.request.contextPath}/js/utils/modalUtils.js"></script>
                 <script src="${pageContext.request.contextPath}/js/utils/ui-feedback.js"></script>
                 <script src="${pageContext.request.contextPath}/js/utils/apiClient.js"></script>

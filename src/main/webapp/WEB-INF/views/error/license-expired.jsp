@@ -1,3 +1,4 @@
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <div class="card border-0 shadow-lg p-5 mx-auto text-center" style="max-width: 550px; border-radius: 20px;">
   <div class="mb-4">
     <span class="display-1 text-danger opacity-75">
@@ -20,8 +21,11 @@
     <a href="mailto:support@sellspark.in" class="btn btn-primary py-2">
       <i class="fa-solid fa-envelope me-2"></i>Contact SellsPark Support
     </a>
-    <a href="/logout" class="btn btn-link text-decoration-none text-muted">
+    <form method="post" action="/logout" class="m-0">
+      <c:if test="${not empty _csrf}"><input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}"></c:if>
+      <button type="submit" class="btn btn-link text-decoration-none text-muted border-0 bg-transparent">
       <i class="fa-solid fa-right-from-bracket me-2"></i>Sign in as different user
-    </a>
+      </button>
+    </form>
   </div>
 </div>

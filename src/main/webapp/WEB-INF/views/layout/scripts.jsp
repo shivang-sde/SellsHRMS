@@ -1,5 +1,12 @@
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 
+<!-- Phase 5.7-B: CSRF token + helper for jQuery/$.post calls on legacy pages -->
+<c:if test="${not empty _csrf}">
+    <meta name="_csrf" content="${_csrf.token}">
+    <meta name="_csrf_header" content="${_csrf.headerName}">
+</c:if>
+<script src="${pageContext.request.contextPath}/js/utils/csrf.js"></script>
+
 <!-- jQuery first -->
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 
@@ -16,9 +23,21 @@
 <script>
     function logout(e) {
         e.preventDefault();
-        $.post("/api/auth/logout")
-            .done(function(){ window.location.href = "/login"; })
-            .fail(function(){ Swal.fire('Logout Failed', 'Please try again', 'error'); });
+        // Phase 5.7-B1: logout is POST-only (CSRF-protected). Submit the page's
+        // POST /logout form if present; otherwise create one on the fly.
+        var form = document.querySelector('form[action$="/logout"]');
+        if (!form) {
+            form = document.createElement('form');
+            form.method = 'post';
+            form.action = '/logout';
+            var input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = '${_csrf.parameterName}';
+            input.value = '${_csrf.token}';
+            form.appendChild(input);
+            document.body.appendChild(form);
+        }
+        form.submit();
     }
 
     // helper to show toast

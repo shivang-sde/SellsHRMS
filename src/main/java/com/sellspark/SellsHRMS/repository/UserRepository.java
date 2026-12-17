@@ -20,6 +20,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     List<User> findByOrganisationId(Long organisationId);
 
+    List<User> findByOrganisationIdAndIdGreaterThanOrderByIdAsc(Long organisationId, Long id,
+            org.springframework.data.domain.Pageable pageable);
+
     @Query("SELECT u FROM User u JOIN FETCH u.organisation WHERE u.email = :email")
     Optional<User> findByEmailWithOrganisation(@Param("email") String email);
 

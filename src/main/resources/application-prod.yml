@@ -51,6 +51,10 @@ spring:
         placeholder-replacement: false
         placeholder-prefix: "@{"
         placeholder-suffix: "}"
+        # Phase 5.7-A: let already-migrated databases ignore the new V1.1 baseline
+        # schema migration (it only creates tables on a fresh database).
+        ignore-migration-patterns:
+          - "*:ignored"
 
     # JPA / Hibernate settings
     jpa:
@@ -98,6 +102,12 @@ spring:
 
 # Application specific settings - FIXED: Added super-admin section
 app:
+    security:
+        # Phase 5.7-B2: first-admin bootstrap token from secret store only.
+        # Empty/missing = bootstrap unavailable. No fallback. Remove after setup.
+        bootstrap-token: ${HRMS_BOOTSTRAP_TOKEN:}
+        cors:
+            allowed-origins: ${CORS_ALLOWED_ORIGINS:https://hrms.sellspark.in}
     super-admin:
         email: ${SUPER_ADMIN_EMAIL}
         password: ${SUPER_ADMIN_PASSWORD}
@@ -123,7 +133,8 @@ sandbox:
 
 notification:
     encryption:
-        key: ${NOTIFICATION_ENCRYPTION_KEY:change-this-in-production-32-chars-se  !}
+        # Phase 5.7-B: required from the secret store. No fallback value in production.
+        key: ${NOTIFICATION_ENCRYPTION_KEY}
 
     system:
         smtp-host: ${SYSTEM_SMTP_HOST:smtp.sendgrid.net}

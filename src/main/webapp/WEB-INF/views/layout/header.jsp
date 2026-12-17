@@ -56,8 +56,10 @@
                 <div class="dropdown-divider"></div>
                 <li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#changePasswordModal">
                     <i class="fa-solid fa-key"></i> Password</a></li>
-                <li><a class="dropdown-item text-danger" href="${pageContext.request.contextPath}/logout">
-                    <i class="fa-solid fa-arrow-right-from-bracket"></i> Sign Out</a></li>
+                <li><form method="post" action="${pageContext.request.contextPath}/logout" class="m-0">
+                    <c:if test="${not empty _csrf}"><input type="hidden" name="${_csrf.parameterName}" value="${_csrf.token}"></c:if>
+                    <button type="submit" class="dropdown-item text-danger border-0 bg-transparent w-100 text-start">
+                    <i class="fa-solid fa-arrow-right-from-bracket"></i> Sign Out</button></form></li>
               </ul>
             </div>
           </div>
@@ -129,7 +131,9 @@
                 $("#changePasswordModal").modal("hide");
                 $("#changePasswordForm")[0].reset();
                 $("#changePasswordMessage").empty();
-                window.location.href = "${pageContext.request.contextPath}/logout";
+                // Phase 5.7-B: password change ends the session via the POST logout form (CSRF-safe).
+                var logoutForm = document.querySelector('form[action$="/logout"]');
+                if (logoutForm) { logoutForm.submit(); } else { window.location.href = "${pageContext.request.contextPath}/login"; }
               },
               error: function (xhr) {
                 console.error("Password change failed:", xhr);

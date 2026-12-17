@@ -26,9 +26,12 @@ public class OrganisationRestController {
     private final OrganisationAdminService orgAdminService;
 
     // Create organisation (option A: may include admin inside create DTO)
+    // Phase 5.7-B3: super admin only. The service checks again, so this is
+    // not the only line of defence.
+    @PreAuthorize("hasAuthority('SUPER_ADMIN')")
     @PostMapping("/create")
     public ResponseEntity<OrganisationDTO> create(@RequestBody OrganisationDTO dto) {
-        OrganisationDTO saved = organisationService.create(dto);
+        OrganisationDTO saved = organisationService.createBySuperAdmin(dto);
         return ResponseEntity.ok(saved);
     }
 

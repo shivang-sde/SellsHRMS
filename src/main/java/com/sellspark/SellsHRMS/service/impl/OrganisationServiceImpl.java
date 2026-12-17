@@ -8,6 +8,8 @@ import com.sellspark.SellsHRMS.repository.DepartmentRepository;
 import com.sellspark.SellsHRMS.repository.EmployeeRepository;
 import com.sellspark.SellsHRMS.repository.OrganisationAdminRepository;
 import com.sellspark.SellsHRMS.repository.OrganisationRepository;
+import com.sellspark.SellsHRMS.config.UserPrincipal;
+import com.sellspark.SellsHRMS.security.CurrentUserAccess;
 import com.sellspark.SellsHRMS.service.OrganisationModuleService;
 import com.sellspark.SellsHRMS.service.OrganisationService;
 import com.sellspark.SellsHRMS.service.UserService;
@@ -17,6 +19,7 @@ import lombok.extern.slf4j.Slf4j;
 import com.sellspark.SellsHRMS.entity.User;
 import com.sellspark.SellsHRMS.service.OrganisationPolicyService;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,7 +47,37 @@ public class OrganisationServiceImpl implements OrganisationService {
 
     @Override
     public OrganisationDTO create(OrganisationDTO dto) {
-        // 1) create organisation
+        // Phase 5.7-B3:
+        // - Anonymous request (no logged-in HRMS user): allowed ONLY on the
+        //   intentional public onboarding path (POST /api/public/onboard).
+        //   That path sets its own fixed trial defaults, then calls this.
+        // - Logged-in caller: must be a super admin. Ordinary employees and
+        //   organisation admins cannot create organisations.
+        // This keeps the public onboarding flow working and closes the
+        // logged-in create path at the service layer, for every caller.
+        UserPrincipal principal = CurrentUserAccess.currentPrincipalOrNull();
+        if (principal != null && !CurrentUserAccess.isSuperAdmin(principal)) {
+            log.warn("[ORG_CREATE] denied: caller is not a super admin");
+            throw new AccessDeniedException("Access denied");
+        }
+        if (principal != null) {
+            log.info("[ORG_CREATE] callerId={} role=SUPER_ADMIN", principal.getId());
+        }
+        return createOrganisation(dto);
+    }
+
+    @Override
+    public OrganisationDTO createBySuperAdmin(OrganisationDTO dto) {
+        UserPrincipal principal = CurrentUserAccess.currentPrincipalOrNull();
+        if (principal == null || !CurrentUserAccess.isSuperAdmin(principal)) {
+            log.warn("[ORG_CREATE] denied: super admin required");
+            throw new AccessDeniedException("Access denied");
+        }
+        log.info("[ORG_CREATE] callerId={} role=SUPER_ADMIN", principal.getId());
+        return createOrganisation(dto);
+    }
+
+    private OrganisationDTO createOrganisation(OrganisationDTO dto) {
         Organisation org = mapper.toOrganisationEntity(dto);
         organisationRepo.save(org);
 

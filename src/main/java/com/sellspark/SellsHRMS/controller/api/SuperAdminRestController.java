@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -22,11 +23,14 @@ public class SuperAdminRestController {
     private final OrganisationService organisationService;
     private final OrganisationAdminService organisationAdminService;
 
-    // Create organisation + admin in one go
+    // Create organisation + admin in one go.
+    // Phase 5.7-B3: super admin only (also enforced by the /api/superadmin/**
+    // route rule and re-checked in the service).
+    @PreAuthorize("hasAuthority('SUPER_ADMIN')")
     @PostMapping("/organisation")
     public ResponseEntity<OrganisationDTO> createOrganisation(@RequestBody OrganisationDTO dto) {
-        log.info("org dto {}, {}, {}, {}", dto, dto.getAdminEmail(), dto.getAdminFullName(), dto.getAdminPassword());
-        OrganisationDTO org = organisationService.create(dto);
+        log.info("org dto {}, {}, {}", dto.getName(), dto.getAdminEmail(), dto.getAdminFullName());
+        OrganisationDTO org = organisationService.createBySuperAdmin(dto);
         return ResponseEntity.ok(org);
     }
 
