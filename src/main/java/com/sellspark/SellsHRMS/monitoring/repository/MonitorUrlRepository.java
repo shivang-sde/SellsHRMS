@@ -86,7 +86,8 @@ Page<MonitorUrl> findUrlsWithFilters(
                         "WHERE u.isActive = true AND " +
                         "(:orgId IS NULL OR u.organisation.id = :orgId) AND " +
                         "(u.lastCheckedAt IS NULL OR " +
-                        "FUNCTION('TIMESTAMPDIFF', SECOND, u.lastCheckedAt, CURRENT_TIMESTAMP) >= u.checkInterval)")
+                        "FUNCTION('TIMESTAMPDIFF', SECOND, u.lastCheckedAt, CURRENT_TIMESTAMP) >= u.checkInterval) " +
+                        "ORDER BY u.lastCheckedAt ASC")
         Page<MonitorUrl> findUrlsDueForCheck(@Param("orgId") Long orgId, Pageable pageable);
 
         // For dashboard - get URLs by status list

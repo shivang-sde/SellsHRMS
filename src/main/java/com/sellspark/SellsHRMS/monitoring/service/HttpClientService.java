@@ -3,153 +3,347 @@ package com.sellspark.SellsHRMS.monitoring.service;
 import com.sellspark.SellsHRMS.monitoring.dto.HttpCheckResult;
 import com.sellspark.SellsHRMS.monitoring.entity.MonitorUrl;
 
-import lombok.RequiredArgsConstructor;
+import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpStatusCode;
-import org.springframework.http.client.ClientHttpResponse;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.apache.hc.client5.http.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager;
+import org.apache.hc.client5.http.ssl.NoopHostnameVerifier;
+import org.apache.hc.core5.ssl.SSLContexts;
+import org.apache.hc.core5.util.Timeout;
+import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class HttpClientService {
 
-    /**
-     * Create a new RestClient instance per request to allow different timeouts per
-     * URL
-     */
-    private RestClient createRestClient(MonitorUrl url) {
-        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout((int) Duration.ofSeconds(url.getTimeout()).toMillis());
-        factory.setReadTimeout((int) Duration.ofSeconds(url.getTimeout()).toMillis());
+    private static final int DEFAULT_TIMEOUT_SECONDS = 10;
 
-        return RestClient.builder()
-                .requestFactory(factory)
+    private final ConcurrentHashMap<Integer, RestClient> clients = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Integer, RestClient> relaxedClients = new ConcurrentHashMap<>();
+
+    private final List<CloseableHttpClient> closeableClients = new ArrayList<>();
+    private final List<PoolingHttpClientConnectionManager> connectionManagers = new ArrayList<>();
+
+    public HttpClientService() {
+    }
+
+    private int normalizeTimeout(Integer timeout) {
+        if (timeout == null || timeout <= 0) {
+            return DEFAULT_TIMEOUT_SECONDS;
+        }
+        return timeout;
+    }
+
+    private MonitorUrl.RequestMethod normalizeMethod(MonitorUrl url) {
+        if (url.getMethod() == null) {
+            return MonitorUrl.RequestMethod.GET;
+        }
+        return url.getMethod();
+    }
+
+    private RestClient createRestClient(int timeoutSeconds, boolean relaxed) {
+        PoolingHttpClientConnectionManager cm = new PoolingHttpClientConnectionManager();
+        cm.setMaxTotal(20);
+        cm.setDefaultMaxPerRoute(5);
+        connectionManagers.add(cm);
+
+        Timeout t = Timeout.ofSeconds(timeoutSeconds);
+        org.apache.hc.client5.http.config.RequestConfig requestConfig = org.apache.hc.client5.http.config.RequestConfig.custom()
+                .setConnectTimeout(t)
+                .setConnectionRequestTimeout(t)
+                .setResponseTimeout(t)
                 .build();
+
+        org.apache.hc.client5.http.impl.classic.HttpClientBuilder builder = HttpClients.custom()
+                .setConnectionManager(cm)
+                .setDefaultRequestConfig(requestConfig)
+                .disableAutomaticRetries();
+
+        if (relaxed) {
+            try {
+                javax.net.ssl.SSLContext sslContext = SSLContexts.custom()
+                        .loadTrustMaterial(null, (chain, authType) -> true)
+                        .build();
+                builder.setSSLContext(sslContext);
+                builder.setSSLHostnameVerifier(NoopHostnameVerifier.INSTANCE);
+            } catch (Exception e) {
+                log.error("Failed to build relaxed SSL context", e);
+            }
+        }
+
+        CloseableHttpClient httpClient = builder.build();
+        closeableClients.add(httpClient);
+
+        HttpComponentsClientHttpRequestFactory factory = new HttpComponentsClientHttpRequestFactory(httpClient);
+        return RestClient.builder().requestFactory(factory).build();
+    }
+
+    private RestClient getClient(MonitorUrl url) {
+        int timeout = normalizeTimeout(url.getTimeout());
+        boolean relaxed = url.getTlsPolicy() == MonitorUrl.TlsPolicy.IGNORE;
+        Map<Integer, RestClient> cache = relaxed ? relaxedClients : clients;
+        return cache.computeIfAbsent(timeout, t -> createRestClient(t, relaxed));
     }
 
     public HttpCheckResult checkUrl(MonitorUrl url) {
         long startTime = System.currentTimeMillis();
 
+        // Guard method null
+        MonitorUrl.RequestMethod method = normalizeMethod(url);
+
         try {
-            RestClient restClient = createRestClient(url);
-            ClientHttpResponse response = makeRequest(restClient, url);
+            RestClient restClient = getClient(url);
+            HttpResponse httpResponse = executeRequest(restClient, url, method);
 
             long responseTime = System.currentTimeMillis() - startTime;
-            int statusCodeValue = response.getStatusCode().value();
+            int statusCodeValue = httpResponse.statusCode();
 
-            // FIXED: Match Node.js logic - 2xx AND 3xx are considered UP
-            // Node.js original: response.status >= 200 && response.status < 400
             boolean isUp = statusCodeValue >= 200 && statusCodeValue < 400;
 
-            // Consume and close response body to release resources
-            if (response.getBody() != null) {
-                response.getBody().close();
+            String error = null;
+            if (!isUp && httpResponse.body() != null && !httpResponse.body().isBlank()) {
+                error = "HTTP " + statusCodeValue + " \u2014 " + httpResponse.body();
             }
 
-            return HttpCheckResult.success(
-                    statusCodeValue,
-                    (int) responseTime,
-                    isUp);
+            return HttpCheckResult.builder()
+                    .statusCode(statusCodeValue)
+                    .responseTime((int) responseTime)
+                    .isUp(isUp)
+                    .error(error)
+                    .build();
 
         } catch (Exception e) {
-    long responseTime = System.currentTimeMillis() - startTime;
-    String errorMessage = classifyError(e, url);
-    log.error("HTTP check failed for URL: {} — {} (root: {})",
-            url.getUrl(), errorMessage, rootCauseName(e), e);
+            long responseTime = System.currentTimeMillis() - startTime;
 
-    return HttpCheckResult.failure(null, (int) responseTime, false, errorMessage);
-}
+            // WARN policy: accepted expired cert
+            if (url.getTlsPolicy() == MonitorUrl.TlsPolicy.WARN && isTlsCertFailure(e)) {
+                String notAfter = extractNotAfter(e);
+                String warnMsg = "WARN: certificate expired (NotAfter " + notAfter + ") \u2014 accepted by policy";
+                return HttpCheckResult.failure(null, (int) responseTime, true, warnMsg);
+            }
+
+            String errorMessage = classifyError(e, url);
+            log.error("HTTP check failed for URL: {} \u2014 {} (root: {})", url.getUrl(), errorMessage, rootCauseName(e), e);
+
+            return HttpCheckResult.failure(null, (int) responseTime, false, errorMessage);
+        }
     }
 
-    /**
-     * Make the actual HTTP request with the specified URL
-     */
-    private ClientHttpResponse makeRequest(RestClient restClient, MonitorUrl url) {
+    private HttpResponse executeRequest(RestClient restClient, MonitorUrl url, MonitorUrl.RequestMethod method) {
         String targetUrl = url.getUrl();
 
-        // Ensure URL has protocol
         if (!targetUrl.startsWith("http://") && !targetUrl.startsWith("https://")) {
             targetUrl = "https://" + targetUrl;
             log.debug("Added https:// prefix to URL: {}", targetUrl);
         }
 
-        switch (url.getMethod()) {
-            case GET:
-                return restClient.get()
-                        .uri(targetUrl)
-                        .exchange((req, res) -> res);
-            case POST:
-                return restClient.post()
-                        .uri(targetUrl)
-                        .exchange((req, res) -> res);
-            case HEAD:
-                return restClient.head()
-                        .uri(targetUrl)
-                        .exchange((req, res) -> res);
-            default:
-                return restClient.get()
-                        .uri(targetUrl)
-                        .exchange((req, res) -> res);
+        final String finalUrl = targetUrl;
+
+        if (method == MonitorUrl.RequestMethod.POST) {
+            return restClient.post().uri(finalUrl).exchange((req, res) -> {
+                int code = res.getStatusCode().value();
+                String body = readBody(res);
+                if (body != null && body.length() > 300) {
+                    body = body.substring(0, 300);
+                }
+                return new HttpResponse(code, body);
+            });
+        }
+        if (method == MonitorUrl.RequestMethod.HEAD) {
+            return restClient.head().uri(finalUrl).exchange((req, res) -> {
+                int code = res.getStatusCode().value();
+                String body = readBody(res);
+                if (body != null && body.length() > 300) {
+                    body = body.substring(0, 300);
+                }
+                return new HttpResponse(code, body);
+            });
+        }
+        return restClient.get().uri(finalUrl).exchange((req, res) -> {
+            int code = res.getStatusCode().value();
+            String body = readBody(res);
+            if (body != null && body.length() > 300) {
+                body = body.substring(0, 300);
+            }
+            return new HttpResponse(code, body);
+        });
+    }
+
+    private String readBody(org.springframework.http.client.ClientHttpResponse res) {
+        try (InputStream is = res.getBody()) {
+            if (is == null) {
+                return null;
+            }
+            byte[] bytes = is.readAllBytes();
+            return new String(bytes, StandardCharsets.UTF_8).trim();
+        } catch (Exception ex) {
+            return null;
         }
     }
 
+    private record HttpResponse(int statusCode, String body) {
+    }
 
-    private String classifyError(Throwable e, MonitorUrl url) {
-    Throwable root = e;
-    while (root.getCause() != null && root.getCause() != root) {
-        root = root.getCause();
+    public String classifyError(Throwable e, MonitorUrl url) {
+        return classifyError(e);
     }
-    String rootName = root.getClass().getSimpleName();
-    String msg = root.getMessage() == null ? "" : root.getMessage().toLowerCase(Locale.ROOT);
 
-    // TCP connect timeout: SYN sent, no SYN-ACK — almost always a firewall drop / IP block
-    if (rootName.contains("ConnectTimeout")
-            || msg.contains("connect timed out")
-            || (rootName.contains("SocketTimeout") && msg.contains("connect"))) {
-        return "TCP connect timeout after " + url.getTimeout()
-                + "s (destination unreachable or IP blocked)";
-    }
-    // Read timeout: TCP connected, but server never sent a response
-    if (rootName.contains("SocketTimeout") && !msg.contains("connect")) {
-        return "Read timeout after " + url.getTimeout()
-                + "s (connected, no response — backend slow or hung)";
-    }
-    if (rootName.contains("ConnectException") || msg.contains("connection refused")) {
-        return "Connection refused (port closed or host firewall REJECT)";
-    }
-    if (rootName.contains("UnknownHost")
-            || msg.contains("name or service not known")
-            || msg.contains("nodename nor servname")) {
-        return "DNS lookup failed - Unknown host";
-    }
-    if (rootName.contains("SSLHandshake")
-            || rootName.contains("SSLException")
-            || msg.contains("certificate")
-            || msg.contains("pkix")) {
-        // keep the original SSL message — it's genuinely informative
-        return "TLS handshake failed: " + (root.getMessage() == null ? rootName : root.getMessage());
-    }
-    if (rootName.contains("SocketException")
-            && (msg.contains("reset") || msg.contains("broken pipe"))) {
-        return "Connection reset by peer";
-    }
-    if (rootName.contains("ProtocolException") || msg.contains("invalid http")) {
-        return "Invalid HTTP response: " + (root.getMessage() == null ? rootName : root.getMessage());
-    }
-    // fallback — include exception class so future errors are diagnosable
-    return (root.getMessage() == null ? rootName : root.getMessage())
-            + " [" + rootName + "]";
-}
+    public String classifyError(Throwable e) {
+        Throwable root = e;
+        while (root.getCause() != null && root.getCause() != root) {
+            root = root.getCause();
+        }
+        String rootName = root.getClass().getSimpleName();
+        String msg = root.getMessage() == null ? "" : root.getMessage().toLowerCase(Locale.ROOT);
 
-private String rootCauseName(Throwable t) {
-    Throwable r = t;
-    while (r.getCause() != null && r.getCause() != r) r = r.getCause();
-    return r.getClass().getSimpleName();
-}
+        // TCP connect timeout
+        if (rootName.contains("ConnectTimeout")
+                || msg.contains("connect timed out")
+                || (rootName.contains("SocketTimeout") && msg.contains("connect"))) {
+            return "TCP connect timeout after configured s (destination unreachable or IP blocked)";
+        }
+        // Read timeout
+        if (rootName.contains("SocketTimeout") && !msg.contains("connect")) {
+            return "Read timeout after configured s (connected, no response \u2014 backend slow or hung)";
+        }
+        if (rootName.contains("ConnectException") || msg.contains("connection refused")) {
+            return "Connection refused (port closed or host firewall REJECT)";
+        }
+        if (rootName.contains("UnknownHost")
+                || msg.contains("name or service not known")
+                || msg.contains("nodename nor servname")) {
+            return "DNS lookup failed - Unknown host";
+        }
+        if (rootName.contains("SSLHandshake")
+                || rootName.contains("SSLException")
+                || msg.contains("certificate")
+                || msg.contains("pkix")) {
+            // keep original SSL message
+            String base = (root.getMessage() == null ? rootName : root.getMessage());
+            if (rootName.toLowerCase(Locale.ROOT).contains("certificateexpired") || msg.contains("notafter")) {
+                return "TLS handshake failed: " + base; // contains NotAfter if present
+            }
+            return "TLS handshake failed: " + base;
+        }
+        if (rootName.contains("SocketException")
+                && (msg.contains("reset") || msg.contains("broken pipe"))) {
+            return "Connection reset by peer";
+        }
+        if (rootName.contains("ProtocolException") || msg.contains("invalid http")) {
+            return "Invalid HTTP response: " + (root.getMessage() == null ? rootName : root.getMessage());
+        }
+        return (root.getMessage() == null ? rootName : root.getMessage())
+                + " [" + rootName + "]";
+    }
+
+    // Overload with url for timeout-aware messages
+    public String classifyError(Throwable e, MonitorUrl url) {
+        Throwable root = e;
+        while (root.getCause() != null && root.getCause() != root) {
+            root = root.getCause();
+        }
+        String rootName = root.getClass().getSimpleName();
+        String msg = root.getMessage() == null ? "" : root.getMessage().toLowerCase(Locale.ROOT);
+        int timeout = normalizeTimeout(url == null ? null : url.getTimeout());
+
+        if (rootName.contains("ConnectTimeout")
+                || msg.contains("connect timed out")
+                || (rootName.contains("SocketTimeout") && msg.contains("connect"))) {
+            return "TCP connect timeout after " + timeout
+                    + "s (destination unreachable or IP blocked)";
+        }
+        if (rootName.contains("SocketTimeout") && !msg.contains("connect")) {
+            return "Read timeout after " + timeout
+                    + "s (connected, no response \u2014 backend slow or hung)";
+        }
+        if (rootName.contains("ConnectException") || msg.contains("connection refused")) {
+            return "Connection refused (port closed or host firewall REJECT)";
+        }
+        if (rootName.contains("UnknownHost")
+                || msg.contains("name or service not known")
+                || msg.contains("nodename nor servname")) {
+            return "DNS lookup failed - Unknown host";
+        }
+        if (rootName.contains("SSLHandshake")
+                || rootName.contains("SSLException")
+                || msg.contains("certificate")
+                || msg.contains("pkix")) {
+            return "TLS handshake failed: " + (root.getMessage() == null ? rootName : root.getMessage());
+        }
+        if (rootName.contains("SocketException")
+                && (msg.contains("reset") || msg.contains("broken pipe"))) {
+            return "Connection reset by peer";
+        }
+        if (rootName.contains("ProtocolException") || msg.contains("invalid http")) {
+            return "Invalid HTTP response: " + (root.getMessage() == null ? rootName : root.getMessage());
+        }
+        return (root.getMessage() == null ? rootName : root.getMessage())
+                + " [" + rootName + "]";
+    }
+
+    private boolean isTlsCertFailure(Throwable e) {
+        Throwable root = e;
+        while (root.getCause() != null && root.getCause() != root) {
+            root = root.getCause();
+        }
+        String rootName = root.getClass().getSimpleName().toLowerCase(Locale.ROOT);
+        String msg = root.getMessage() == null ? "" : root.getMessage().toLowerCase(Locale.ROOT);
+        return rootName.contains("certificateexpired")
+                || rootName.contains("certpathvalidatorexception")
+                || rootName.contains("pkix")
+                || msg.contains("pkix")
+                || (msg.contains("certificate") && msg.contains("expired"));
+    }
+
+    private String extractNotAfter(Throwable e) {
+        Throwable root = e;
+        while (root.getCause() != null && root.getCause() != root) {
+            root = root.getCause();
+        }
+        String message = root.getMessage();
+        if (message == null) {
+            return "unknown";
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("(?i)notafter[:\\s]+([^)\\r\\n]+)")
+                .matcher(message);
+        if (m.find()) {
+            return m.group(1).trim();
+        }
+        return "unknown";
+    }
+
+    private String rootCauseName(Throwable t) {
+        Throwable r = t;
+        while (r.getCause() != null && r.getCause() != r) r = r.getCause();
+        return r.getClass().getSimpleName();
+    }
+
+    @PreDestroy
+    public void destroy() {
+        for (CloseableHttpClient c : closeableClients) {
+            try {
+                c.close();
+            } catch (Exception ignored) {
+            }
+        }
+        for (PoolingHttpClientConnectionManager m : connectionManagers) {
+            try {
+                m.close();
+            } catch (Exception ignored) {
+            }
+        }
+    }
 }

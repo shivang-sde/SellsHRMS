@@ -61,8 +61,8 @@ public class MonitorCheckServiceImpl implements MonitorCheckService {
             double percentage = (upCount * 100.0) / total;
             return BigDecimal.valueOf(percentage).setScale(2, RoundingMode.HALF_UP);
         } catch (Exception e) {
-            log.warn("Failed to calculate uptime for URL: {}", urlId, e);
-            return BigDecimal.valueOf(100.00);
+            log.error("Failed to calculate uptime for URL: {}", urlId, e);
+            return null;
         }
     }
 
@@ -90,17 +90,17 @@ public class MonitorCheckServiceImpl implements MonitorCheckService {
         Status newStatus = determineNewStatus(result.isUp(), newConsecutiveFailures, url);
 
         if (newStatus == Status.down) {
-    incidentRepository.findByUrlIdAndIsResolvedFalse(url.getId())
-        .ifPresent(inc -> {
-            String current = result.getError() != null
-                    ? result.getError()
-                    : "HTTP " + result.getStatusCode();
-            if (!java.util.Objects.equals(inc.getCause(), current)) {
-                inc.setCause(current);
-                incidentRepository.save(inc);
-            }
-        });
-}
+            incidentRepository.findFirstByUrlIdAndIsResolvedFalseOrderByStartedAtDesc(url.getId())
+                .ifPresent(inc -> {
+                    String current = result.getError() != null
+                            ? result.getError()
+                            : (result.getStatusCode() != null ? "HTTP " + result.getStatusCode() : "Unknown failure");
+                    if (!java.util.Objects.equals(inc.getCause(), current)) {
+                        inc.setCause(current);
+                        incidentRepository.save(inc);
+                    }
+                });
+        }
 
         BigDecimal uptime = calculateUptimePercentage(url.getId());
 
@@ -128,7 +128,8 @@ public class MonitorCheckServiceImpl implements MonitorCheckService {
             // Create incident record
             MonitorIncident incident = MonitorIncident.builder()
                     .url(url)
-                    .cause(result.getError() != null ? result.getError() : "HTTP " + result.getStatusCode())
+                    .cause(result.getError() != null ? result.getError()
+                            : (result.getStatusCode() != null ? "HTTP " + result.getStatusCode() : "Unknown failure"))
                     .notificationSent(true)
                     .build();
             incidentRepository.save(incident);
@@ -219,20 +220,19 @@ public class MonitorCheckServiceImpl implements MonitorCheckService {
         }
 
         for (User superAdmin : superAdmins) {
+            java.util.HashMap<String, Object> vars = new java.util.HashMap<>();
+            vars.put("urlName", url.getName());
+            vars.put("urlAddress", url.getUrl());
+            vars.put("organisationName", url.getOrganisation() != null ? url.getOrganisation().getName() : "Unknown");
+            vars.put("downTime", incident.getStartedAt().format(DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm:ss a")));
+            vars.put("cause", incident.getCause());
             NotificationEventData superAdminEvent = NotificationEventData.builder()
                     .orgId(null)
                     .eventCode("MONITOR_URL_DOWN")
                     .targetRole(TargetRole.SUPERADMIN)
                     .recipientEmail(superAdmin.getEmail())
                     .recipientName("Super Admin")
-                    .templateVariables(Map.of(
-                            "urlName", url.getName(),
-                            "urlAddress", url.getUrl(),
-                            "organisationName",
-                            url.getOrganisation() != null ? url.getOrganisation().getName() : "Unknown",
-                            "downTime",
-                            incident.getStartedAt().format(DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm:ss a")),
-                            "cause", incident.getCause()))
+                    .templateVariables(vars)
                     .build();
             notificationEventPublisher.publish(superAdminEvent);
         }
@@ -264,7 +264,11 @@ public class MonitorCheckServiceImpl implements MonitorCheckService {
     }
 
     private String formatDuration(Integer seconds) {
-        if (seconds == null || seconds == 0) {
+        if (seconds == null) {
+            log.warn("formatDuration called with null seconds");
+            return "unknown";
+        }
+        if (seconds == 0) {
             return "Less than a minute";
         }
         if (seconds < 60) {

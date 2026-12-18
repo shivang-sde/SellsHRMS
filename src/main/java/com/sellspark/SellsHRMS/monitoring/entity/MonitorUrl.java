@@ -57,6 +57,11 @@ public class MonitorUrl {
     @Column(name = "current_status", nullable = false)
     private Status currentStatus = Status.pending;
 
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    @Column(name = "tls_policy", nullable = false)
+    private TlsPolicy tlsPolicy = TlsPolicy.ENFORCE;
+
     @Column(name = "last_checked_at")
     private LocalDateTime lastCheckedAt;
 
@@ -98,6 +103,10 @@ public class MonitorUrl {
 
     public enum Status {
         up, down, pending
+    }
+
+    public enum TlsPolicy {
+        ENFORCE, WARN, IGNORE
     }
 
     @PrePersist

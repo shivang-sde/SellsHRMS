@@ -22,6 +22,13 @@ public interface MonitorIncidentRepository extends JpaRepository<MonitorIncident
 
     Optional<MonitorIncident> findByUrlIdAndIsResolvedFalse(String urlId);
 
+    Optional<MonitorIncident> findFirstByUrlIdAndIsResolvedFalseOrderByStartedAtDesc(String urlId);
+
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.transaction.annotation.Transactional
+    @org.springframework.data.jpa.repository.Query("DELETE FROM MonitorIncident i WHERE i.isResolved = true AND i.endedAt < :cutoff")
+    int deleteResolvedIncidentsEndedBefore(@org.springframework.data.repository.query.Param("cutoff") java.time.LocalDateTime cutoff);
+
     @Query("SELECT i FROM MonitorIncident i JOIN i.url u WHERE u.organisation.id = :orgId AND i.isResolved = false")
     List<MonitorIncident> findActiveIncidentsByOrganisation(@Param("orgId") Long orgId);
 
