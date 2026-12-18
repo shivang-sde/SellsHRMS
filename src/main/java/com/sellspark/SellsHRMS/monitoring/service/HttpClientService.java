@@ -5,7 +5,7 @@ import com.sellspark.SellsHRMS.monitoring.entity.MonitorUrl;
 
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.hc.client5.http.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager;
 import org.apache.hc.client5.http.ssl.NoopHostnameVerifier;
@@ -54,9 +54,27 @@ public class HttpClientService {
     }
 
     private RestClient createRestClient(int timeoutSeconds, boolean relaxed) {
-        PoolingHttpClientConnectionManager cm = new PoolingHttpClientConnectionManager();
-        cm.setMaxTotal(20);
-        cm.setDefaultMaxPerRoute(5);
+        org.apache.hc.client5.http.ssl.SSLConnectionSocketFactory sslSocketFactory = null;
+        if (relaxed) {
+            try {
+                javax.net.ssl.SSLContext sslContext = SSLContexts.custom()
+                        .loadTrustMaterial(null, (chain, authType) -> true)
+                        .build();
+                sslSocketFactory = new org.apache.hc.client5.http.ssl.SSLConnectionSocketFactory(
+                        sslContext, NoopHostnameVerifier.INSTANCE);
+            } catch (Exception e) {
+                log.error("Failed to build relaxed SSL context", e);
+            }
+        }
+
+        org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder cmb =
+                org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder.create()
+                        .setMaxConnTotal(20)
+                        .setMaxConnPerRoute(5);
+        if (sslSocketFactory != null) {
+            cmb.setSSLSocketFactory(sslSocketFactory);
+        }
+        PoolingHttpClientConnectionManager cm = cmb.build();
         connectionManagers.add(cm);
 
         Timeout t = Timeout.ofSeconds(timeoutSeconds);
@@ -71,18 +89,6 @@ public class HttpClientService {
                 .setDefaultRequestConfig(requestConfig)
                 .disableAutomaticRetries();
 
-        if (relaxed) {
-            try {
-                javax.net.ssl.SSLContext sslContext = SSLContexts.custom()
-                        .loadTrustMaterial(null, (chain, authType) -> true)
-                        .build();
-                builder.setSSLContext(sslContext);
-                builder.setSSLHostnameVerifier(NoopHostnameVerifier.INSTANCE);
-            } catch (Exception e) {
-                log.error("Failed to build relaxed SSL context", e);
-            }
-        }
-
         CloseableHttpClient httpClient = builder.build();
         closeableClients.add(httpClient);
 
@@ -90,9 +96,13 @@ public class HttpClientService {
         return RestClient.builder().requestFactory(factory).build();
     }
 
+    private MonitorUrl.TlsPolicy policy(MonitorUrl url) {
+        return url.getTlsPolicy() == null ? MonitorUrl.TlsPolicy.ENFORCE : url.getTlsPolicy();
+    }
+
     private RestClient getClient(MonitorUrl url) {
         int timeout = normalizeTimeout(url.getTimeout());
-        boolean relaxed = url.getTlsPolicy() == MonitorUrl.TlsPolicy.IGNORE;
+        boolean relaxed = policy(url) == MonitorUrl.TlsPolicy.IGNORE;
         Map<Integer, RestClient> cache = relaxed ? relaxedClients : clients;
         return cache.computeIfAbsent(timeout, t -> createRestClient(t, relaxed));
     }
@@ -128,7 +138,7 @@ public class HttpClientService {
             long responseTime = System.currentTimeMillis() - startTime;
 
             // WARN policy: accepted expired cert
-            if (url.getTlsPolicy() == MonitorUrl.TlsPolicy.WARN && isTlsCertFailure(e)) {
+            if (policy(url) == MonitorUrl.TlsPolicy.WARN && isTlsCertFailure(e)) {
                 String notAfter = extractNotAfter(e);
                 String warnMsg = "WARN: certificate expired (NotAfter " + notAfter + ") \u2014 accepted by policy";
                 return HttpCheckResult.failure(null, (int) responseTime, true, warnMsg);
@@ -194,10 +204,6 @@ public class HttpClientService {
     }
 
     private record HttpResponse(int statusCode, String body) {
-    }
-
-    public String classifyError(Throwable e, MonitorUrl url) {
-        return classifyError(e);
     }
 
     public String classifyError(Throwable e) {
