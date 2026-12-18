@@ -89,6 +89,19 @@ public class MonitorCheckServiceImpl implements MonitorCheckService {
         int newConsecutiveFailures = result.isUp() ? 0 : url.getConsecutiveFailures() + 1;
         Status newStatus = determineNewStatus(result.isUp(), newConsecutiveFailures, url);
 
+        if (newStatus == Status.down) {
+    incidentRepository.findByUrlIdAndIsResolvedFalse(url.getId())
+        .ifPresent(inc -> {
+            String current = result.getError() != null
+                    ? result.getError()
+                    : "HTTP " + result.getStatusCode();
+            if (!java.util.Objects.equals(inc.getCause(), current)) {
+                inc.setCause(current);
+                incidentRepository.save(inc);
+            }
+        });
+}
+
         BigDecimal uptime = calculateUptimePercentage(url.getId());
 
         url.setCurrentStatus(newStatus);

@@ -152,7 +152,7 @@ class ConnectHandoffTokenSignerTest {
         claims.fieldNames().forEachRemaining(names::add);
 
         assertThat(Set.copyOf(names))
-                .containsExactlyInAnyOrder("iss", "aud", "sub", "tenant", "iat", "exp", "jti");
+                .containsExactlyInAnyOrder("iss", "aud", "sub", "tenant", "iat", "exp", "jti", "role", "systemRole", "email");
         assertThat(names).doesNotContain("nbf", "scope", "redirect_uri", "purpose", "source_system");
     }
 

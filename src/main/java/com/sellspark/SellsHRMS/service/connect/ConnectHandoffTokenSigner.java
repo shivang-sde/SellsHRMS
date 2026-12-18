@@ -124,13 +124,22 @@ public class ConnectHandoffTokenSigner {
 
         String tokenId = UUID.randomUUID().toString();
 
-        JWTClaimsSet claims = new JWTClaimsSet.Builder()
+        JWTClaimsSet.Builder claimsBuilder = new JWTClaimsSet.Builder()
                 .issuer(ISSUER)
                 // A JSON string, not ["connect"]: the validator rejects the array form instead of
                 // coercing it, so the issuer must emit the documented shape.
                 .claim(AUDIENCE_CLAIM, AUDIENCE)
                 .subject(principal.getId().toString())
-                .claim(TENANT_CLAIM, principal.getOrganisationId().toString())
+                .claim(TENANT_CLAIM, principal.getOrganisationId().toString());
+        if (principal.getSystemRole() != null && !principal.getSystemRole().isBlank()) {
+            claimsBuilder = claimsBuilder
+                    .claim("role", principal.getSystemRole())
+                    .claim("systemRole", principal.getSystemRole());
+        }
+        if (principal.getEmail() != null && !principal.getEmail().isBlank()) {
+            claimsBuilder = claimsBuilder.claim("email", principal.getEmail());
+        }
+        JWTClaimsSet claims = claimsBuilder
                 .issueTime(Date.from(issuedAt))
                 .expirationTime(Date.from(expiresAt))
                 .jwtID(tokenId)

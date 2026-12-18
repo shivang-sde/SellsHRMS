@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
+import java.util.Locale;
 
 @Slf4j
 @Service
@@ -57,24 +58,13 @@ public class HttpClientService {
                     isUp);
 
         } catch (Exception e) {
-            long responseTime = System.currentTimeMillis() - startTime;
-            log.error("HTTP check failed for URL: {}", url.getUrl(), e);
+    long responseTime = System.currentTimeMillis() - startTime;
+    String errorMessage = classifyError(e, url);
+    log.error("HTTP check failed for URL: {} — {} (root: {})",
+            url.getUrl(), errorMessage, rootCauseName(e), e);
 
-            String errorMessage = e.getMessage();
-            if (e.getMessage() != null && e.getMessage().contains("timeout")) {
-                errorMessage = "Timeout after " + url.getTimeout() + " seconds";
-            } else if (e.getMessage() != null && e.getMessage().contains("Connection refused")) {
-                errorMessage = "Connection refused";
-            } else if (e.getMessage() != null && e.getMessage().contains("Unknown host")) {
-                errorMessage = "DNS lookup failed - Unknown host";
-            }
-
-            return HttpCheckResult.failure(
-                    null,
-                    (int) responseTime,
-                    false,
-                    errorMessage);
-        }
+    return HttpCheckResult.failure(null, (int) responseTime, false, errorMessage);
+}
     }
 
     /**
@@ -108,4 +98,58 @@ public class HttpClientService {
                         .exchange((req, res) -> res);
         }
     }
+
+
+    private String classifyError(Throwable e, MonitorUrl url) {
+    Throwable root = e;
+    while (root.getCause() != null && root.getCause() != root) {
+        root = root.getCause();
+    }
+    String rootName = root.getClass().getSimpleName();
+    String msg = root.getMessage() == null ? "" : root.getMessage().toLowerCase(Locale.ROOT);
+
+    // TCP connect timeout: SYN sent, no SYN-ACK — almost always a firewall drop / IP block
+    if (rootName.contains("ConnectTimeout")
+            || msg.contains("connect timed out")
+            || (rootName.contains("SocketTimeout") && msg.contains("connect"))) {
+        return "TCP connect timeout after " + url.getTimeout()
+                + "s (destination unreachable or IP blocked)";
+    }
+    // Read timeout: TCP connected, but server never sent a response
+    if (rootName.contains("SocketTimeout") && !msg.contains("connect")) {
+        return "Read timeout after " + url.getTimeout()
+                + "s (connected, no response — backend slow or hung)";
+    }
+    if (rootName.contains("ConnectException") || msg.contains("connection refused")) {
+        return "Connection refused (port closed or host firewall REJECT)";
+    }
+    if (rootName.contains("UnknownHost")
+            || msg.contains("name or service not known")
+            || msg.contains("nodename nor servname")) {
+        return "DNS lookup failed - Unknown host";
+    }
+    if (rootName.contains("SSLHandshake")
+            || rootName.contains("SSLException")
+            || msg.contains("certificate")
+            || msg.contains("pkix")) {
+        // keep the original SSL message — it's genuinely informative
+        return "TLS handshake failed: " + (root.getMessage() == null ? rootName : root.getMessage());
+    }
+    if (rootName.contains("SocketException")
+            && (msg.contains("reset") || msg.contains("broken pipe"))) {
+        return "Connection reset by peer";
+    }
+    if (rootName.contains("ProtocolException") || msg.contains("invalid http")) {
+        return "Invalid HTTP response: " + (root.getMessage() == null ? rootName : root.getMessage());
+    }
+    // fallback — include exception class so future errors are diagnosable
+    return (root.getMessage() == null ? rootName : root.getMessage())
+            + " [" + rootName + "]";
+}
+
+private String rootCauseName(Throwable t) {
+    Throwable r = t;
+    while (r.getCause() != null && r.getCause() != r) r = r.getCause();
+    return r.getClass().getSimpleName();
+}
 }

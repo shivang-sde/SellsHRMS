@@ -70,6 +70,13 @@ public class ConnectHandoffService {
             return ConnectHandoffDecision.principalIneligible("Your HRMS account is not active.");
         }
 
+        String systemRole = principal.getSystemRole();
+        if (!"ORG_ADMIN".equals(systemRole) && !"SUPER_ADMIN".equals(systemRole)) {
+            log.warn("connect-handoff rejected: principal ineligible correlationId={} userId={} systemRole={}",
+                    correlationId, principal.getId(), systemRole);
+            return ConnectHandoffDecision.principalIneligible("Your HRMS account is not eligible for Connect.");
+        }
+
         Long organisationId = principal.getOrganisationId();
         Organisation organisation = organisationRepository.findById(organisationId).orElse(null);
 

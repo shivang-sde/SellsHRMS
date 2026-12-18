@@ -71,6 +71,7 @@ services:
       DB_PASSWORD: ${MYSQL_PASSWORD}
       HIBERNATE_DDL_AUTO: ${HIBERNATE_DDL_AUTO:-validate}
       UPLOAD_BASE_DIR: /opt/hrms/uploads
+      CONNECT_SIGNING_KEY_PATH: /run/secrets/hrms_connect_signing_private_key.pem
       ASYNC_CORE_SIZE: ${ASYNC_CORE_SIZE:-4}
       ASYNC_MAX_SIZE: ${ASYNC_MAX_SIZE:-10}
       ASYNC_QUEUE_CAPACITY: ${ASYNC_QUEUE_CAPACITY:-50}
@@ -80,6 +81,7 @@ services:
 
     volumes:
       - hrms_uploads:/opt/hrms/uploads
+      - /etc/sellspark-secrets/hrms/connect-private.pem:/run/secrets/hrms_connect_signing_private_key.pem:ro
 
     networks:
       - hrms-network

@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -33,27 +34,27 @@ public class MonitorServiceImpl implements MonitorService {
     private final MonitorCheckService monitorCheckService;
     private final MonitorCheckRepository checkRepository;
 
+
+    private static final int MAX_CONCURRENT_CHECKS = 5;
+
     @Override
-    @Scheduled(fixedDelay = 300000) // Run every 5 minutes
-    @Transactional
-    public void runChecks() {
-        log.debug("Running URL monitor checks...");
+@Scheduled(fixedDelay = 300_000)
+public void runChecks() {
+    log.debug("Running URL monitor checks...");
 
-        List<Organisation> organisations = organisationRepository.findByIsActiveTrue();
-
+    List<Organisation> organisations = organisationRepository.findByIsActiveTrue();
+    ExecutorService executor = Executors.newFixedThreadPool(MAX_CONCURRENT_CHECKS);
+    try {
         for (Organisation org : organisations) {
             try {
                 Pageable limit = PageRequest.of(0, 20);
-                List<MonitorUrl> urls = urlRepository.findUrlsDueForCheck(org.getId(), limit).getContent();
+                List<MonitorUrl> urls = urlRepository
+                        .findUrlsDueForCheck(org.getId(), limit).getContent();
 
-                if (urls.isEmpty()) {
-                    continue;
-                }
+                if (urls.isEmpty()) continue;
 
                 log.info("Processing {} URLs for organisation: {}", urls.size(), org.getName());
 
-                // Process in parallel with max 5 concurrent threads
-                ExecutorService executor = Executors.newFixedThreadPool(5);
                 List<CompletableFuture<Void>> futures = urls.stream()
                         .map(url -> CompletableFuture.runAsync(() -> {
                             try {
@@ -64,14 +65,22 @@ public class MonitorServiceImpl implements MonitorService {
                         }, executor))
                         .collect(Collectors.toList());
 
-                CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
-                executor.shutdown();
-
+                // Don't block forever — give each batch a bounded wait
+                try {
+                    CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]))
+                            .orTimeout(5, TimeUnit.MINUTES)
+                            .join();
+                } catch (Exception ex) {
+                    log.warn("Batch timed out for org {}: {}", org.getId(), ex.getMessage());
+                }
             } catch (Exception e) {
                 log.error("Error processing checks for org: {}", org.getId(), e);
             }
         }
+    } finally {
+        executor.shutdownNow();   // always shut down, even on exceptions
     }
+}
 
     @Override
     @Scheduled(cron = "0 0 3 * * ?") // Run daily at 3 AM
