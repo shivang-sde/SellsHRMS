@@ -1,5 +1,15 @@
 app:
   base-url: ${APP_BASE_URL:http://localhost:8080}
+  upload:
+    base-dir: ${UPLOAD_BASE_DIR}
+    url-path: /files/hrms
+    employee-photo:
+      max-bytes: ${EMPLOYEE_PHOTO_MAX_BYTES:10485760}
+  async:
+    pool:
+      core-size: ${ASYNC_CORE_SIZE:4}
+      max-size: ${ASYNC_MAX_SIZE:10}
+      queue-capacity: ${ASYNC_QUEUE_CAPACITY:50}
   security:
     # Phase 5.7-B2: one-time first-admin bootstrap token (Option A).
     # Set HRMS_BOOTSTRAP_TOKEN in the secret store only during first setup.
@@ -30,17 +40,6 @@ connect:
     connect-timeout-ms: ${CONNECT_REMOTE_CONNECT_TIMEOUT_MS:5000}
     read-timeout-ms: ${CONNECT_REMOTE_READ_TIMEOUT_MS:15000}
 
-  upload:
-    base-dir: ${UPLOAD_BASE_DIR}
-    url-path: /files/hrms
-    employee-photo:
-      max-bytes: ${EMPLOYEE_PHOTO_MAX_BYTES:10485760}
-
-  async:
-    pool:
-      core-size: ${ASYNC_CORE_SIZE:4}
-      max-size: ${ASYNC_MAX_SIZE:10}
-      queue-capacity: ${ASYNC_QUEUE_CAPACITY:50}
 
 # Sandbox API Configuration (https://developer.sandbox.co.in)
 sandbox:
