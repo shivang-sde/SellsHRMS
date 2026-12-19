@@ -75,6 +75,25 @@ class ConnectHandoffEligibilityTest {
     }
 
     @Test
+    void activeEmployeeReceivesAToken() {
+        ConnectHandoffDecision decision = service(Optional.of(realSigner))
+                .evaluate(principal(true, "EMPLOYEE"), request("7", "10"), "corr");
+
+        assertThat(decision.isFailure()).isFalse();
+        assertThat(decision.status()).isEqualTo(HttpStatus.OK);
+        assertThat(decision.token()).isNotNull();
+    }
+
+    @Test
+    void unsupportedSystemAccountIsIneligible() {
+        ConnectHandoffDecision decision = service(Optional.of(realSigner))
+                .evaluate(principal(true, "SYSTEM_ACCOUNT"), request("7", "10"), "corr");
+
+        assertThat(decision.status()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(decision.error()).isEqualTo("principal_ineligible");
+    }
+
+    @Test
     void inactivePrincipalIsIneligibleAndTheOrganisationIsNeverRead() {
         ConnectHandoffDecision decision = service(Optional.of(realSigner))
                 .evaluate(principal(false), request("7", "10"), "corr");
@@ -216,10 +235,14 @@ class ConnectHandoffEligibilityTest {
     }
 
     private static UserPrincipal principal(boolean active) {
+        return principal(active, "ORG_ADMIN");
+    }
+
+    private static UserPrincipal principal(boolean active, String role) {
         return UserPrincipal.builder()
                 .id(USER_ID)
                 .organisationId(ORGANISATION_ID)
-                .systemRole("ORG_ADMIN")
+                .systemRole(role)
                 .email("admin@sellspark.test")
                 .active(active)
                 .build();

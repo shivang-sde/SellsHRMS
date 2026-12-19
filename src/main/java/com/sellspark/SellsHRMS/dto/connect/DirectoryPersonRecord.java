@@ -25,7 +25,8 @@ public record DirectoryPersonRecord(
         String photoRef,
         boolean orgHidden,
         Instant updatedAt,
-        long revision) {
+        long revision,
+        String systemRole) {
 
     public DirectoryPersonRecord {
         if (sourceSystem == null || sourceSystem.isBlank()) {

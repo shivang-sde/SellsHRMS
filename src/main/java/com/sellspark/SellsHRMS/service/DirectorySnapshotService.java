@@ -118,7 +118,8 @@ public class DirectorySnapshotService {
                 photoRef,
                 false,
                 null,
-                revision);
+                revision,
+                user.getSystemRole() == null ? null : user.getSystemRole().name());
     }
 
     private String mapStatus(User user, Employee emp) {

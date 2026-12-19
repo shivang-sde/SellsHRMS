@@ -129,7 +129,7 @@ public class OrgAdminViewController {
         return "layout/main-layout";
     }
 
-    @PreAuthorize("hasAuthority('ORG_ADMIN')")
+    /** Any authenticated HRMS user may launch Connect; Connect enforces workspace membership. */
     @GetMapping("/connect-launch")
     public String connectLaunchPage(Model model) {
         model.addAttribute("pageTitle", "Launch Connect");

@@ -71,7 +71,10 @@ public class ConnectHandoffService {
         }
 
         String systemRole = principal.getSystemRole();
-        if (!"ORG_ADMIN".equals(systemRole) && !"SUPER_ADMIN".equals(systemRole)) {
+        // Authorized organisation users (admins and employees) may launch Connect.
+        // Connect still decides whether this user is a workspace admin or an ordinary member.
+        if (!"ORG_ADMIN".equals(systemRole) && !"SUPER_ADMIN".equals(systemRole)
+                && !"EMPLOYEE".equals(systemRole) && !"ACCOUNTANT".equals(systemRole)) {
             log.warn("connect-handoff rejected: principal ineligible correlationId={} userId={} systemRole={}",
                     correlationId, principal.getId(), systemRole);
             return ConnectHandoffDecision.principalIneligible("Your HRMS account is not eligible for Connect.");

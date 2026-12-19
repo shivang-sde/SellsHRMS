@@ -59,7 +59,7 @@ public class ConnectHandoffController {
      * @param correlationId optional caller correlation identifier
      * @return the signed token on success, or a contract-shaped error response
      */
-    @PreAuthorize("hasAnyAuthority('ORG_ADMIN','SUPER_ADMIN')")
+    @PreAuthorize("isAuthenticated()")
     @PostMapping("/connect-handoff")
     public ResponseEntity<Object> createHandoff(
             @AuthenticationPrincipal UserPrincipal principal,

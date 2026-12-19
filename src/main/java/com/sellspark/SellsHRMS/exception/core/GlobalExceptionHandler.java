@@ -22,6 +22,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.security.access.AccessDeniedException;
 
 import java.sql.SQLSyntaxErrorException;
@@ -35,6 +37,25 @@ import java.util.Map;
 @RestControllerAdvice
 @Slf4j
 public class GlobalExceptionHandler {
+
+        /**
+         * A path that has no handler is a 404, not an internal server error.
+         * Before this handler, an unmapped page such as /home fell into the
+         * generic Exception handler and returned HTTP 500 with a trace id.
+         */
+        @ExceptionHandler({ NoResourceFoundException.class, NoHandlerFoundException.class })
+        public ResponseEntity<ErrorResponse> handleNotFound(Exception ex, WebRequest request) {
+                String traceId = java.util.UUID.randomUUID().toString();
+                log.warn("TraceID={} | No handler for path: {}", traceId, getPath(request));
+                ErrorResponse errorResponse = ErrorResponse.of(
+                                HttpStatus.NOT_FOUND.value(),
+                                "Not Found",
+                                "NOT_FOUND",
+                                "The requested page was not found.",
+                                getPath(request));
+                errorResponse.setTraceId(traceId);
+                return new ResponseEntity<>(errorResponse, HttpStatus.NOT_FOUND);
+        }
 
         /**
          * Handle all other exceptions

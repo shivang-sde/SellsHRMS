@@ -284,6 +284,9 @@
                 <a class="nav-link" href="${pageContext.request.contextPath}/employee/salaries">
                   <i class="fa-solid fa-file-invoice-dollar"></i> <span class="nav-text">My Salaries</span>
                 </a>
+                <a class="nav-link" href="${pageContext.request.contextPath}/org/connect-launch">
+                  <i class="fa-solid fa-arrow-up-right-from-square"></i> <span class="nav-text">Launch Connect</span>
+                </a>
                 <a class="nav-link" href="${pageContext.request.contextPath}/org/meet">
                   <i class="fa-solid fa-video"></i> <span class="nav-text">Meet</span>
                 </a>

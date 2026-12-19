@@ -289,7 +289,10 @@ public class OrganisationAccessFilter extends OncePerRequestFilter {
     protected boolean shouldNotFilter(HttpServletRequest request) {
 
         String path = request.getRequestURI();
-        return EXCLUDED_PATHS.stream().anyMatch(path::startsWith) || path.contains("/WEB-INF/views/");
+        // "/" and "/home" route by server-side role in LoginPageController;
+        // the dashboard they redirect to still passes through this filter.
+        return "/".equals(path) || "/home".equals(path)
+                || EXCLUDED_PATHS.stream().anyMatch(path::startsWith) || path.contains("/WEB-INF/views/");
     }
 
     /**

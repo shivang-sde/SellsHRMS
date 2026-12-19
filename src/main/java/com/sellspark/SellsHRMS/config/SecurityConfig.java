@@ -107,7 +107,7 @@ public class SecurityConfig {
                                                 .hasAuthority("SUPER_ADMIN")
 
                                                 // 🔓 Public endpoints (no session needed)
-                                                .requestMatchers("/", "/login", "/new-login", "/register",
+                                                .requestMatchers("/", "/home", "/login", "/new-login", "/register",
                                                                 "/error/**", "/error", "/favicon.ico",
                                                                 "/api/auth/login", "/api/auth/logout",
                                                                 "/api/auth/otp/verify", "/api/auth/otp/resend",
