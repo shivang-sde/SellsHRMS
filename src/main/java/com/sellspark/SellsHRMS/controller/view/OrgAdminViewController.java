@@ -1,5 +1,6 @@
 package com.sellspark.SellsHRMS.controller.view;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -14,6 +15,12 @@ import lombok.extern.slf4j.Slf4j;
 @RequestMapping("/org")
 @Slf4j
 public class OrgAdminViewController {
+
+    @Value("${app.connect.api-base-url:https://meet.sellspark.in}")
+    private String connectApiBaseUrl;
+
+    @Value("${app.connect.app-base-url:https://meet.sellspark.in}")
+    private String connectAppBaseUrl;
 
     @GetMapping("/dashboard")
     public String orgDashboardPage(Model model) {
@@ -128,6 +135,8 @@ public class OrgAdminViewController {
         model.addAttribute("pageTitle", "Launch Connect");
         model.addAttribute("contentPage", "orgadmin/connect-launch");
         model.addAttribute("pageScript", "orgadmin/connect-launch");
+        model.addAttribute("connectApiBaseUrl", connectApiBaseUrl);
+        model.addAttribute("connectAppBaseUrl", connectAppBaseUrl);
         return "layout/main-layout";
     }
 

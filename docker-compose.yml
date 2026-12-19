@@ -71,6 +71,7 @@ services:
       DB_PASSWORD: ${MYSQL_PASSWORD}
       HIBERNATE_DDL_AUTO: ${HIBERNATE_DDL_AUTO:-validate}
       UPLOAD_BASE_DIR: /opt/hrms/uploads
+      CONNECT_PUBLIC_URL: ${CONNECT_PUBLIC_URL:-https://meet.sellspark.in}
       CONNECT_SIGNING_KEY_PATH: /run/secrets/hrms_connect_signing_private_key.pem
       ASYNC_CORE_SIZE: ${ASYNC_CORE_SIZE:-4}
       ASYNC_MAX_SIZE: ${ASYNC_MAX_SIZE:-10}

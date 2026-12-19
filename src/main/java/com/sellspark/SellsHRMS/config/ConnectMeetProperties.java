@@ -15,7 +15,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class ConnectMeetProperties {
 
     private boolean enabled;
-    private String baseUrl = "http://localhost:3200";
+    private String baseUrl = "https://meet.sellspark.in";
     private String credential;
     private long connectTimeoutMs = 5000;
     private long readTimeoutMs = 15000;

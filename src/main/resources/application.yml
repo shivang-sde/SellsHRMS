@@ -20,13 +20,18 @@ app:
       # Phase 5.7-B: only these origins may call the API with credentials.
       # Add an origin only for a real HRMS integration. Comma-separate multiple values.
       allowed-origins: ${CORS_ALLOWED_ORIGINS:https://hrms.sellspark.in}
+  connect:
+    # Browser-facing Connect origin for the HRMS -> Connect handoff.
+    # Production uses the public Connect origin for both API exchange and redirect.
+    api-base-url: ${CONNECT_PUBLIC_URL:https://meet.sellspark.in}
+    app-base-url: ${CONNECT_PUBLIC_URL:https://meet.sellspark.in}
 
 # Connect Meet service client (Phase 5.5). The credential is server-side only:
 # it is supplied by environment and never exposed to the browser.
 connect:
   meet:
     enabled: ${CONNECT_MEET_ENABLED:false}
-    base-url: ${CONNECT_MEET_BASE_URL:http://localhost:3200}
+    base-url: ${CONNECT_MEET_BASE_URL:https://meet.sellspark.in}
     credential: ${CONNECT_MEET_CREDENTIAL:}
     connect-timeout-ms: ${CONNECT_MEET_CONNECT_TIMEOUT_MS:5000}
     read-timeout-ms: ${CONNECT_MEET_READ_TIMEOUT_MS:15000}
@@ -35,7 +40,7 @@ connect:
   # browser never sees this credential.
   remote:
     enabled: ${CONNECT_REMOTE_ENABLED:false}
-    base-url: ${CONNECT_REMOTE_BASE_URL:http://localhost:3200}
+    base-url: ${CONNECT_REMOTE_BASE_URL:https://meet.sellspark.in}
     credential: ${CONNECT_REMOTE_CREDENTIAL:}
     connect-timeout-ms: ${CONNECT_REMOTE_CONNECT_TIMEOUT_MS:5000}
     read-timeout-ms: ${CONNECT_REMOTE_READ_TIMEOUT_MS:15000}

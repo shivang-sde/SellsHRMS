@@ -1,0 +1,11 @@
+app:
+  connect:
+    # Local development: Connect API and Connect web app run on separate ports.
+    api-base-url: ${CONNECT_API_BASE_URL:http://localhost:3200}
+    app-base-url: ${CONNECT_APP_BASE_URL:http://localhost:5190}
+
+connect:
+  meet:
+    base-url: ${CONNECT_MEET_BASE_URL:http://localhost:3200}
+  remote:
+    base-url: ${CONNECT_REMOTE_BASE_URL:http://localhost:3200}

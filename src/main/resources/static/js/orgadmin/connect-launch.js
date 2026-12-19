@@ -1,8 +1,13 @@
 (function () {
-  const CONNECT_API = 'http://localhost:3200';
-  const CONNECT_APP = 'http://localhost:5190';
   const btn = document.getElementById('launchConnectBtn');
   const status = document.getElementById('launchStatus');
+
+  function trimSlash(value) {
+    return String(value || '').replace(/\/+$/, '');
+  }
+
+  const CONNECT_API = trimSlash(btn && btn.dataset ? btn.dataset.connectApiBaseUrl : '');
+  const CONNECT_APP = trimSlash(btn && btn.dataset ? btn.dataset.connectAppBaseUrl : '');
 
   function setStatus(msg, isError) {
     if (!status) return;
@@ -11,6 +16,11 @@
   }
 
   async function launch() {
+    if (!CONNECT_API || !CONNECT_APP) {
+      setStatus('Connect is not configured for this deployment.', true);
+      return;
+    }
+
     btn.disabled = true;
     setStatus('Preparing secure handoff...', false);
     try {
