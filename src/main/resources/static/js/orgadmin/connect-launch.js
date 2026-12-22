@@ -3,7 +3,7 @@
   const status = document.getElementById('launchStatus');
 
   function trimSlash(value) {
-    return String(value || '').replace(/\/+$/, '');
+    return String(value || '').replace(/\\/+$/, '');
   }
 
   const CONNECT_API = trimSlash(btn && btn.dataset ? btn.dataset.connectApiBaseUrl : '');
@@ -23,6 +23,15 @@
 
     btn.disabled = true;
     setStatus('Preparing secure handoff...', false);
+
+    // Open a new tab synchronously from the user click to avoid popup blockers.
+    const newTab = window.open('about:blank', '_blank', 'noopener,noreferrer');
+    if (!newTab) {
+      setStatus('Popup blocked. Allow popups for this site and try again.', true);
+      btn.disabled = false;
+      return;
+    }
+
     try {
       const userId = String((window.APP && window.APP.USER_ID) || '');
       const tenantId = String((window.APP && window.APP.ORG_ID) || '');
@@ -52,9 +61,12 @@
       if (!exRes.ok) {
         throw new Error((exData && exData.message) || 'Connect exchange failed');
       }
-      setStatus('Redirecting to Connect...', false);
-      window.location.href = CONNECT_APP + '/chatapp';
+      setStatus('Opening Connect...', false);
+      // Navigate the already-opened tab; the handoff token never appears in the URL.
+      newTab.location.href = CONNECT_APP + '/chatapp';
     } catch (e) {
+      // Close the blank tab on failure so the user is not left with an empty page.
+      try { newTab.close(); } catch (_) { /* ignore */ }
       setStatus(e && e.message ? e.message : 'Launch failed', true);
       btn.disabled = false;
     }

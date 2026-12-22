@@ -60,7 +60,8 @@ public class LoginPageController {
 
         return switch (role) {
             case "ACCOUNTANT" -> "redirect:/accountant-panel";
-            case "ORG_ADMIN", "EMPLOYEE" -> "redirect:/employee/dashboard";
+            case "ORG_ADMIN" -> "redirect:/org/dashboard";
+            case "EMPLOYEE" -> "redirect:/employee/dashboard";
             case "SUPER_ADMIN" -> "redirect:/superadmin/dashboard";
             default -> {
                 response.setStatus(HttpStatus.FORBIDDEN.value());
