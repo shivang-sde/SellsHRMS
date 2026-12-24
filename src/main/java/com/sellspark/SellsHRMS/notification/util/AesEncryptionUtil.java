@@ -38,7 +38,8 @@ public class AesEncryptionUtil {
 
     /**
      * Encrypt a plaintext value with AES-256-GCM.
-     * Format: VERSION:BASE64(NONCE:BASE64(CIPHERTEXT:BASE64(AUTH_TAG))
+     * Format: VERSION:BASE64(NONCE:BASE64(CIPHERTEXT)) 
+     * The authentication tag is embedded by the Java GCM implementation.
      * This format enables versioning and nonce uniqueness.
      */
     public String encrypt(String plainText) {
@@ -57,14 +58,15 @@ public class AesEncryptionUtil {
             GCMParameterSpec gcmSpec = new GCMParameterSpec(GCM_TAG_LENGTH * 8, nonce);
             cipher.init(Cipher.ENCRYPT_MODE, keySpec, gcmSpec);
 
-            byte[] cipherText = cipher.doFinal(plainText.getBytes(StandardCharsets.UTF_8));
+            // Java AES/GCM/NoPadding: doFinal returns ciphertext with the 
+            // authentication tag automatically appended.
+            byte[] cipherTextWithTag = cipher.doFinal(plainText.getBytes(StandardCharsets.UTF_8));
 
-            // Return: version:nonce_b64:ciphertext_b64:tag_b64
+            // Return: version:nonce_b64:ciphertext_b64 (tag embedded)
             String nonceB64 = Base64.getEncoder().encodeToString(nonce);
-            String cipherTextB64 = Base64.getEncoder().encodeToString(cipherText);
-            String tagB64 = Base64.getEncoder().encodeToString(gcmSpec.getTag());
+            String cipherTextB64 = Base64.getEncoder().encodeToString(cipherTextWithTag);
 
-            return String.format("%d:%s:%s:%s", encryptionVersion, nonceB64, cipherTextB64, tagB64);
+            return String.format("%d:%s:%s", encryptionVersion, nonceB64, cipherTextB64);
         } catch (Exception e) {
             log.error("Encryption failed", e);
             throw new RuntimeException("Encryption failed", e);
@@ -81,10 +83,10 @@ public class AesEncryptionUtil {
         }
 
         try {
-            // Parse format: version:nonce_b64:ciphertext_b64:tag_b64
+            // Parse format: version:nonce_b64:ciphertext_b64[:tag_b64]
             String[] parts = encryptedData.split(":", -1);
-            if (parts.length != 4) {
-                log.warn("Invalid encrypted data format: expected 4 parts, got {}", parts.length);
+            if (parts.length < 3) {
+                log.warn("Invalid encrypted data format: expected at least 3 parts, got {}", parts.length);
                 // Try legacy ECB decryption as fallback
                 return decryptLegacy(encryptedData);
             }
@@ -92,18 +94,16 @@ public class AesEncryptionUtil {
             int version = Integer.parseInt(parts[0]);
             String nonceB64 = parts[1];
             String cipherTextB64 = parts[2];
-            String tagB64 = parts[3];
 
             byte[] nonce = Base64.getDecoder().decode(nonceB64);
             byte[] cipherText = Base64.getDecoder().decode(cipherTextB64);
-            byte[] tag = Base64.getDecoder().decode(tagB64);
 
             Cipher cipher = Cipher.getInstance(TRANSFORMATION);
+            // Java AES/GCM/NoPadding: the tag is embedded in the ciphertext
+            // returned by doFinal; use the 2-arg GCMParameterSpec constructor.
             GCMParameterSpec gcmSpec = new GCMParameterSpec(GCM_TAG_LENGTH * 8, nonce);
             cipher.init(Cipher.DECRYPT_MODE, getSecretKey(), gcmSpec);
 
-            // Java GCM requires the tag to be provided via doFinal
-            // We need to set the algorithm parameter with the tag
             byte[] plainText = cipher.doFinal(cipherText);
 
             new String(plainText, StandardCharsets.UTF_8);
