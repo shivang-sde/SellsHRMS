@@ -52,7 +52,7 @@ public class RoleSeeder implements CommandLineRunner {
             // 2. ORG_ADMIN Role (organisation management permissions)
             createRole("ORG_ADMIN", "Organisation Administrator - Manage org settings", rootOrg,
                     permissionRepository.findByModules(
-                            Arrays.asList("EMPLOYEE", "LEAVE", "ATTENDANCE", "PAYROLL", "ORG_HUB", "ROLE_PERMISSION")));
+                            Arrays.asList("EMPLOYEE", "LEAVE", "ATTENDANCE", "PAYROLL", "ORG_HUB", "ROLE_PERMISSION", "remote")));
 
             // 3. ACCOUNTANT Role (financial permissions)
             createRole("ACCOUNTANT", "Accountant - Financial operations", rootOrg,

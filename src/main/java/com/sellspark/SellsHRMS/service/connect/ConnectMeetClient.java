@@ -79,6 +79,18 @@ public class ConnectMeetClient {
         return exchange("POST", "/api/service/v1/meetings", body);
     }
 
+    public Map<String, Object> searchEmployees(String query) {
+        String path = "/api/service/v1/remote/eligible";
+        if (query != null && !query.isBlank()) {
+            path += "?query=" + java.net.URLEncoder.encode(query.trim(), java.nio.charset.StandardCharsets.UTF_8);
+        }
+        return exchange("GET", path, null);
+    }
+
+    public Map<String, Object> inviteParticipant(String ref, Map<String, Object> body) {
+        return exchange("POST", "/api/service/v1/meetings/{ref}/invitations", body, ref);
+    }
+
     public Map<String, Object> getMeeting(String ref) {
         return exchange("GET", "/api/service/v1/meetings/{ref}", null, ref);
     }

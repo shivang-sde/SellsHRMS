@@ -46,15 +46,25 @@
     var video = document.createElement('video');
     video.autoplay = true; video.playsInline = true; video.muted = participant.isLocal;
     video.style.width = '100%'; video.style.height = '100%'; video.style.objectFit = 'cover';
+    var audio = document.createElement('audio');
+    audio.autoplay = true;
+    audio.muted = participant.isLocal;
+    audio.style.display = 'none';
     var label = document.createElement('span');
     label.className = 'position-absolute bottom-0 start-0 m-2 badge text-bg-dark';
     label.textContent = participant.name || id;
-    wrap.appendChild(video); wrap.appendChild(label);
+    wrap.appendChild(video); wrap.appendChild(audio); wrap.appendChild(label);
     col.appendChild(wrap);
     gridEl.appendChild(col);
-    var tile = { col: col, video: video, label: label };
+    var tile = { col: col, video: video, audio: audio, label: label };
     tiles.set(id, tile);
     return tile;
+  }
+
+  function attachTrack(pub, tile) {
+    if (!pub || !pub.track) { return; }
+    if (pub.track.kind === 'video') { pub.track.attach(tile.video); }
+    else if (pub.track.kind === 'audio') { pub.track.attach(tile.audio); }
   }
 
   function attach(participant) {
@@ -65,9 +75,7 @@
     } else if (participant.tracks) {
       participant.tracks.forEach(function (pub) { pubs.push(pub); });
     }
-    pubs.forEach(function (pub) {
-      if (pub.track && pub.track.kind === 'video') { pub.track.attach(tile.video); }
-    });
+    pubs.forEach(function (pub) { attachTrack(pub, tile); });
   }
 
   function cleanup() {
@@ -75,6 +83,7 @@
     left = true;
     tiles.forEach(function (tile) {
       try { tile.video.srcObject = null; } catch (e) { /* noop */ }
+      try { tile.audio.srcObject = null; } catch (e) { /* noop */ }
       tile.col.remove();
     });
     tiles.clear();
@@ -112,11 +121,19 @@
 
     room = new window.LivekitClient.Room({ adaptiveStream: true, dynacast: true });
     room.on(window.LivekitClient.RoomEvent.TrackSubscribed, function (track, pub, participant) {
-      if (track.kind === 'video') { track.attach(tileFor(participant).video); }
+      var tile = tileFor(participant);
+      if (track.kind === 'video') { track.attach(tile.video); }
+      else if (track.kind === 'audio') { track.attach(tile.audio); }
     });
     room.on(window.LivekitClient.RoomEvent.TrackUnsubscribed, function (track, pub, participant) {
       var tile = tiles.get(participant.identity);
-      if (tile) { track.detach(tile.video); }
+      if (tile) {
+        if (track.kind === 'video') { track.detach(tile.video); }
+        else if (track.kind === 'audio') { track.detach(tile.audio); }
+      }
+    });
+    room.on(window.LivekitClient.RoomEvent.TrackMuted, function (pub, participant) {
+      /* keep the last frame; status is reflected by button state */
     });
     room.on(window.LivekitClient.RoomEvent.ParticipantConnected, function (p) {
       tileFor(p);

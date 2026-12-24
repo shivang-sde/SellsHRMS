@@ -294,10 +294,19 @@ public class ConnectRemoteService {
         if (deviceId == null || deviceId.isBlank()) {
             throw new RemoteException("connect_unavailable", HttpStatus.BAD_GATEWAY);
         }
+        // Bind the assertion to the source tenant reported by Connect for this
+        // session, so it matches the tenant-scoped service credential.
+        String tenantId = string(session.get("sourceTenantId"));
+        if (tenantId == null || tenantId.isBlank()) {
+            tenantId = string(session.get("source_tenant_id"));
+        }
+        if (tenantId == null || tenantId.isBlank()) {
+            throw new RemoteException("invalid_request", HttpStatus.BAD_REQUEST);
+        }
 
         String assertion;
         try {
-            assertion = requireSigner().sign(principal, ref, access, decision, deviceId);
+            assertion = requireSigner().sign(principal, ref, access, decision, deviceId, tenantId);
         } catch (IllegalArgumentException ex) {
             throw new RemoteException("invalid_request", HttpStatus.BAD_REQUEST);
         }

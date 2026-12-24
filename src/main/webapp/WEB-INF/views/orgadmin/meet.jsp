@@ -37,6 +37,16 @@
             <label class="form-label" for="meetDescription">Description (optional)</label>
             <textarea id="meetDescription" class="form-control" rows="2" maxlength="2000"></textarea>
           </div>
+          <div class="col-12">
+            <label class="form-label" for="meetEmployeeSearch">Invite employees (optional)</label>
+            <input id="meetEmployeeSearch" class="form-control" type="search"
+              placeholder="Search by name or email" autocomplete="off"
+              aria-controls="meetEmployeeResults" aria-expanded="false">
+            <div id="meetEmployeeResults" class="list-group mt-1" style="display:none;max-height:220px;overflow:auto"
+              role="listbox" aria-label="Employee search results"></div>
+            <div id="meetSelectedEmployees" class="d-flex flex-wrap gap-2 mt-2" aria-live="polite"></div>
+            <div id="meetEmployeeSearchStatus" class="small text-muted mt-1" role="status" aria-live="polite"></div>
+          </div>
         </div>
         <button class="btn btn-primary mt-3" type="submit">
           <i class="fa-solid fa-video me-1"></i>Create meeting

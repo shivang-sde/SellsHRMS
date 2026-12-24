@@ -7,6 +7,8 @@
   var createCard = document.getElementById('remoteCreateCard');
   var warnEl = document.getElementById('remoteAccessWarn');
   var employeeSel = document.getElementById('remoteEmployee');
+  var employeeNames = {};
+  var employeeEmails = {};
 
   function esc(value) {
     return String(value == null ? '' : value)
@@ -36,19 +38,27 @@
     return esc(String(iso).replace('T', ' ').slice(0, 16));
   }
 
+  function employeeLabel(id) {
+    var name = employeeNames[id];
+    return name ? name : 'Employee';
+  }
+
   function render(sessions) {
     listEl.innerHTML = '';
     emptyEl.style.display = sessions.length ? 'none' : 'block';
     sessions.forEach(function (s) {
       var col = document.createElement('div');
       col.className = 'col-12 col-md-6 col-xl-4';
+      var employeeLine = esc(employeeLabel(s.employeeSourceUserId));
+      var email = employeeEmails[s.employeeSourceUserId];
+      if (email) { employeeLine += '<br><span class="text-muted">' + esc(email) + '</span>'; }
       var html = '<div class="card h-100"><div class="card-body">' +
         '<div class="d-flex justify-content-between align-items-start gap-2">' +
         '<h5 class="card-title mb-1">Remote session</h5>' +
         '<span class="badge text-bg-secondary">' + esc(s.status || '') + '</span></div>' +
         '<p class="text-muted small mb-2">Viewing: ' + esc(s.viewStatus || '—') +
         ' · Control: ' + esc(s.controlStatus || '—') + '</p>' +
-        '<p class="small mb-2">Employee: ' + esc(s.employeeSourceUserId || '—') +
+        '<p class="small mb-2">Employee: ' + employeeLine +
         '<br>Device: ' + esc(s.deviceId || '—') +
         '<br>Started: ' + whenText(s.createdAt) + '</p>' +
         '<div class="d-flex flex-wrap gap-2">' +
@@ -64,7 +74,31 @@
 
   function load() {
     statusEl.textContent = 'Loading sessions…';
-    fetch(ctx + '/api/hrms/remote/sessions', { credentials: 'same-origin' })
+    fetch(ctx + '/api/hrms/remote/eligible', { credentials: 'same-origin' })
+      .then(function (res) {
+        return res.json().then(function (body) { return { ok: res.ok, body: body }; });
+      })
+      .then(function (r) {
+        if (!r.ok) { throw r.body; }
+        employeeNames = {};
+        employeeEmails = {};
+        employeeSel.innerHTML = '';
+        (r.body.employees || []).forEach(function (e) {
+          employeeNames[e.sourceUserId] = e.displayName || 'Employee';
+          if (e.email) { employeeEmails[e.sourceUserId] = e.email; }
+          var opt = document.createElement('option');
+          opt.value = e.sourceUserId;
+          opt.textContent = (e.displayName || 'Employee') + (e.email ? ' — ' + e.email : '');
+          employeeSel.appendChild(opt);
+        });
+        if (!(r.body.employees || []).length) {
+          var emptyOpt = document.createElement('option');
+          emptyOpt.value = '';
+          emptyOpt.textContent = 'No mapped employees available';
+          employeeSel.appendChild(emptyOpt);
+        }
+        return fetch(ctx + '/api/hrms/remote/sessions', { credentials: 'same-origin' });
+      })
       .then(function (res) {
         return res.json().then(function (body) { return { ok: res.ok, body: body }; });
       })
@@ -77,22 +111,6 @@
           warnEl.textContent = 'You do not have the remote.view permission. Ask your administrator to grant it.';
         }
         render(r.body.sessions || []);
-        return fetch(ctx + '/api/hrms/remote/eligible', { credentials: 'same-origin' });
-      })
-      .then(function (res) {
-        if (!res) { return null; }
-        return res.json().then(function (body) { return { ok: res.ok, body: body }; });
-      })
-      .then(function (r) {
-        if (!r) { return; }
-        if (!r.ok) { throw r.body; }
-        employeeSel.innerHTML = '';
-        (r.body.employees || []).forEach(function (e) {
-          var opt = document.createElement('option');
-          opt.value = e.sourceUserId;
-          opt.textContent = (e.displayName || e.sourceUserId) + ' (#' + e.sourceUserId + ')';
-          employeeSel.appendChild(opt);
-        });
       })
       .catch(function (err) {
         statusEl.innerHTML = '<span class="text-danger">' + esc(friendly(err)) + '</span>';

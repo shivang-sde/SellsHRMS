@@ -74,6 +74,7 @@ class ConnectRemoteServiceTest {
     private Map<String, Object> sessionJson() {
         return Map.of(
                 "externalRemoteRef", "HRMS-REMOTE-x",
+                "sourceTenantId", "org-1",
                 "requesterSourceUserId", "7",
                 "employeeSourceUserId", "8",
                 "deviceId", "laptop-1",
@@ -136,7 +137,7 @@ class ConnectRemoteServiceTest {
     @Test
     void consentIsSignedOnlyForTheSessionEmployee() {
         when(connect.get("HRMS-REMOTE-x")).thenReturn(sessionJson());
-        when(signer.sign(any(UserPrincipal.class), eq("HRMS-REMOTE-x"), eq("view"), eq("accept"), eq("laptop-1")))
+        when(signer.sign(any(UserPrincipal.class), eq("HRMS-REMOTE-x"), eq("view"), eq("accept"), eq("laptop-1"), eq("org-1")))
                 .thenReturn("assertion-value");
         when(connect.consentView(eq("HRMS-REMOTE-x"), anyMap()))
                 .thenReturn(Map.of("session", sessionJson()));
@@ -145,11 +146,11 @@ class ConnectRemoteServiceTest {
         assertThatThrownBy(() -> service.consent(viewer(), "HRMS-REMOTE-x", "view", "accept"))
                 .isInstanceOfSatisfying(ConnectRemoteService.RemoteException.class,
                         ex -> assertThat(ex.getCode()).isEqualTo("forbidden"));
-        verify(signer, never()).sign(any(), anyString(), anyString(), anyString(), anyString());
+        verify(signer, never()).sign(any(), anyString(), anyString(), anyString(), anyString(), anyString());
 
         Map<String, Object> out = service.consent(employee(), "HRMS-REMOTE-x", "view", "accept");
         assertThat(out.containsKey("session")).isTrue();
-        verify(signer).sign(any(UserPrincipal.class), eq("HRMS-REMOTE-x"), eq("view"), eq("accept"), eq("laptop-1"));
+        verify(signer).sign(any(UserPrincipal.class), eq("HRMS-REMOTE-x"), eq("view"), eq("accept"), eq("laptop-1"), eq("org-1"));
     }
 
     @Test
@@ -170,7 +171,7 @@ class ConnectRemoteServiceTest {
     @Test
     void withdrawGoesThroughControlConsentRoute() {
         when(connect.get("HRMS-REMOTE-x")).thenReturn(sessionJson());
-        when(signer.sign(any(UserPrincipal.class), eq("HRMS-REMOTE-x"), eq("control"), eq("withdraw"), eq("laptop-1")))
+        when(signer.sign(any(UserPrincipal.class), eq("HRMS-REMOTE-x"), eq("control"), eq("withdraw"), eq("laptop-1"), eq("org-1")))
                 .thenReturn("assertion-value");
         when(connect.withdraw(eq("HRMS-REMOTE-x"), anyMap()))
                 .thenReturn(Map.of("session", sessionJson()));

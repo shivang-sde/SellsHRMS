@@ -47,6 +47,20 @@ public class ConnectMeetController {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.create(principal, body));
     }
 
+    @GetMapping("/employees")
+    public ResponseEntity<Map<String, Object>> employees(@AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) String query) {
+        return ResponseEntity.ok(service.searchEmployees(principal, query));
+    }
+
+    @PostMapping("/{ref}/invitations")
+    @PreAuthorize("hasAnyAuthority('ORG_ADMIN','SUPER_ADMIN')")
+    public ResponseEntity<Map<String, Object>> invite(@AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable String ref, @RequestBody Map<String, Object> body) {
+        String participant = body == null ? null : String.valueOf(body.getOrDefault("participantSourceUserId", ""));
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.invite(principal, ref, participant));
+    }
+
     @GetMapping("/{ref}")
     public ResponseEntity<Map<String, Object>> retrieve(@AuthenticationPrincipal UserPrincipal principal,
             @PathVariable String ref) {

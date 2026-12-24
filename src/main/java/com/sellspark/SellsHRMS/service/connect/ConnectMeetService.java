@@ -273,6 +273,56 @@ public class ConnectMeetService {
     }
 
     @Transactional(readOnly = true)
+    public Map<String, Object> searchEmployees(UserPrincipal principal, String query) {
+        requireEligible(principal);
+        requireConfigured();
+        try {
+            Map<String, Object> remote = connect.searchEmployees(query);
+            // Keep Connect principal ids out of the HRMS-facing response: they
+            // are internal identity material, not display identity.
+            Object employees = remote.get("employees");
+            if (employees instanceof List<?> list) {
+                List<Map<String, Object>> safe = new ArrayList<>();
+                for (Object item : list) {
+                    if (item instanceof Map<?, ?> m) {
+                        @SuppressWarnings("unchecked")
+                        Map<String, Object> row = new LinkedHashMap<>((Map<String, Object>) m);
+                        row.remove("principalId");
+                        safe.add(row);
+                    }
+                }
+                remote = new LinkedHashMap<>(remote);
+                remote.put("employees", safe);
+            }
+            return remote;
+        } catch (ConnectMeetClient.ConnectMeetException ex) {
+            throw mapConnect(ex);
+        }
+    }
+
+    @Transactional
+    public Map<String, Object> invite(UserPrincipal principal, String ref, String participantSourceUserId) {
+        requireEligible(principal);
+        if (!canManage(principal)) {
+            throw new MeetException("forbidden", HttpStatus.FORBIDDEN);
+        }
+        requireConfigured();
+        if (participantSourceUserId == null || participantSourceUserId.isBlank()) {
+            throw new MeetException("invalid_request", HttpStatus.BAD_REQUEST);
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("sourceUserId", sourceUserId(principal));
+        body.put("externalInvitationRef", "HRMS-MEET-INVITE-" + java.util.UUID.randomUUID());
+        body.put("participantType", "internal");
+        body.put("participantSourceUserId", participantSourceUserId.trim());
+        try {
+            return connect.inviteParticipant(ref, body);
+        } catch (ConnectMeetClient.ConnectMeetException ex) {
+            throw mapConnect(ex);
+        }
+    }
+
+    @Transactional(readOnly = true)
     public Map<String, Object> joinToken(UserPrincipal principal, String ref, String device) {
         requireEligible(principal);
         requireConfigured();

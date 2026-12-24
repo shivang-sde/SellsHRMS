@@ -64,6 +64,7 @@ class ConnectRemoteControllerTest {
                 "deviceId", "laptop-1", "connectMeetingId", "m-1"));
         when(connect.get(anyString())).thenReturn(Map.of(
                 "externalRemoteRef", "HRMS-REMOTE-x", "status", "VIEW_ACTIVE",
+                "sourceTenantId", "org-1",
                 "requesterSourceUserId", "7", "employeeSourceUserId", "8",
                 "deviceId", "laptop-1", "viewStatus", "ACTIVE", "controlStatus", "NONE"));
         when(connect.viewToken(anyString(), anyMap()))
@@ -72,7 +73,7 @@ class ConnectRemoteControllerTest {
                 .thenReturn(Map.of("session", Map.of("status", "TERMINATED"), "alreadyTerminated", false));
 
         ConnectRemoteConsentSigner signer = mock(ConnectRemoteConsentSigner.class);
-        when(signer.sign(any(UserPrincipal.class), anyString(), anyString(), anyString(), anyString()))
+        when(signer.sign(any(UserPrincipal.class), anyString(), anyString(), anyString(), anyString(), anyString()))
                 .thenReturn("assertion-value");
         when(connect.consentView(anyString(), anyMap()))
                 .thenReturn(Map.of("session", Map.of("status", "VIEW_ACTIVE")));

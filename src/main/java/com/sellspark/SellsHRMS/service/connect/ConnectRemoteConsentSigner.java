@@ -75,13 +75,31 @@ public class ConnectRemoteConsentSigner {
      * @param deviceId   device label bound into the session row by Connect
      * @return the compact JWS assertion; never logged
      */
-    public String sign(UserPrincipal principal, String sessionRef, String access, String decision, String deviceId) {
-        if (principal == null || principal.getId() == null || principal.getOrganisationId() == null) {
+    // The source tenant must always come from the server-fetched session binding;
+    // there is no safe default derived from the HRMS organisation id.
+
+    /**
+     * Signs one session-specific consent decision, binding the assertion to the
+     * source tenant id reported by Connect for the session (which is the
+     * tenant the service credential is scoped to), rather than to the HRMS
+     * organisation id.
+     */
+    public String sign(UserPrincipal principal, String sessionRef, String access, String decision, String deviceId, String tenantId) {
+        if (principal == null || principal.getId() == null) {
             throw new IllegalArgumentException("an already-resolved authenticated employee principal is required");
         }
         if (sessionRef == null || sessionRef.isBlank() || access == null || decision == null
                 || deviceId == null || deviceId.isBlank()) {
             throw new IllegalArgumentException("session binding is required to sign a consent assertion");
+        }
+        if (!"view".equals(access) && !"control".equals(access)) {
+            throw new IllegalArgumentException("access must be view or control");
+        }
+        if (!"accept".equals(decision) && !"reject".equals(decision) && !"withdraw".equals(decision)) {
+            throw new IllegalArgumentException("decision must be accept, reject or withdraw");
+        }
+        if (tenantId == null || tenantId.isBlank()) {
+            throw new IllegalArgumentException("a source tenant id is required to sign a consent assertion");
         }
 
         Instant issuedAt = Instant.now(clock).truncatedTo(ChronoUnit.SECONDS);
@@ -91,7 +109,7 @@ public class ConnectRemoteConsentSigner {
                 .issuer(ISSUER)
                 .claim("aud", AUDIENCE)
                 .subject(principal.getId().toString())
-                .claim("tenant", principal.getOrganisationId().toString())
+                .claim("tenant", tenantId)
                 .claim("sessionRef", sessionRef)
                 .claim("access", access)
                 .claim("decision", decision)
@@ -114,7 +132,7 @@ public class ConnectRemoteConsentSigner {
         }
 
         log.debug("remote consent assertion signed kid={} sub={} tenant={} access={} decision={}",
-                keyId, principal.getId(), principal.getOrganisationId(), access, decision);
+                keyId, principal.getId(), tenantId, access, decision);
         return jwt.serialize();
     }
 }

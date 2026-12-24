@@ -5,6 +5,14 @@
   var statusEl = document.getElementById('meetListStatus');
   var emptyEl = document.getElementById('meetEmpty');
   var createCard = document.getElementById('meetCreateCard');
+  var searchInput = document.getElementById('meetEmployeeSearch');
+  var resultsEl = document.getElementById('meetEmployeeResults');
+  var selectedEl = document.getElementById('meetSelectedEmployees');
+  var searchStatus = document.getElementById('meetEmployeeSearchStatus');
+  var selectedEmployees = [];
+  var searchTimer = null;
+  var searchResults = [];
+  var activeResultIndex = -1;
 
   function esc(value) {
     return String(value == null ? '' : value)
@@ -24,6 +32,127 @@
       return 'Your account or organisation is not active.';
     }
     return 'Could not load meetings. Please refresh.';
+  }
+
+  function isSelected(id) {
+    return selectedEmployees.some(function (e) { return e.sourceUserId === id; });
+  }
+
+  function renderSelected() {
+    selectedEl.innerHTML = '';
+    selectedEmployees.forEach(function (e) {
+      var chip = document.createElement('span');
+      chip.className = 'badge text-bg-light border d-inline-flex align-items-center gap-1';
+      chip.innerHTML = esc(e.displayName || 'Employee') +
+        (e.email ? ' <span class="text-muted">(' + esc(e.email) + ')</span>' : '') +
+        ' <button type="button" class="btn-close btn-close-sm" aria-label="Remove ' + esc(e.displayName || 'employee') + '"></button>';
+      chip.querySelector('button').addEventListener('click', function () {
+        selectedEmployees = selectedEmployees.filter(function (x) { return x.sourceUserId !== e.sourceUserId; });
+        renderSelected();
+      });
+      selectedEl.appendChild(chip);
+    });
+  }
+
+  function renderSearchResults() {
+    resultsEl.innerHTML = '';
+    if (!searchResults.length) {
+      resultsEl.style.display = 'none';
+      searchInput.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    searchResults.forEach(function (e, index) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'list-group-item list-group-item-action' + (index === activeResultIndex ? ' active' : '');
+      button.setAttribute('role', 'option');
+      button.innerHTML = '<span class="fw-semibold">' + esc(e.displayName || 'Employee') + '</span>' +
+        (e.email ? '<br><small class="text-muted">' + esc(e.email) + '</small>' : '');
+      if (isSelected(e.sourceUserId)) {
+        button.disabled = true;
+        button.classList.add('disabled');
+      }
+      button.addEventListener('click', function () {
+        if (isSelected(e.sourceUserId)) { return; }
+        selectedEmployees.push({ sourceUserId: e.sourceUserId, displayName: e.displayName, email: e.email });
+        renderSelected();
+        searchInput.value = '';
+        searchResults = [];
+        renderSearchResults();
+        searchStatus.textContent = 'Added ' + (e.displayName || 'employee') + '.';
+      });
+      resultsEl.appendChild(button);
+    });
+    resultsEl.style.display = 'block';
+    searchInput.setAttribute('aria-expanded', 'true');
+  }
+
+  function runSearch() {
+    var query = searchInput.value.trim();
+    if (query.length < 2) {
+      searchResults = [];
+      renderSearchResults();
+      searchStatus.textContent = query.length ? 'Type at least 2 characters.' : '';
+      return;
+    }
+    searchStatus.textContent = 'Searching…';
+    fetch(ctx + '/api/hrms/meet/employees?query=' + encodeURIComponent(query), { credentials: 'same-origin' })
+      .then(function (res) {
+        return res.json().then(function (body) { return { ok: res.ok, body: body }; });
+      })
+      .then(function (r) {
+        if (!r.ok) { throw r.body; }
+        searchResults = r.body.employees || [];
+        activeResultIndex = searchResults.length ? 0 : -1;
+        renderSearchResults();
+        if (!searchResults.length) {
+          searchStatus.textContent = 'No matching employees.';
+        } else {
+          searchStatus.textContent = searchResults.length + ' result' + (searchResults.length === 1 ? '' : 's') + '.';
+        }
+      })
+      .catch(function (err) {
+        searchResults = [];
+        renderSearchResults();
+        searchStatus.innerHTML = '<span class="text-danger">' + esc(friendly(err)) + '</span>';
+      });
+  }
+
+  if (searchInput) {
+    searchInput.addEventListener('input', function () {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(runSearch, 300);
+    });
+    searchInput.addEventListener('keydown', function (ev) {
+      if (ev.key === 'ArrowDown') {
+        if (searchResults.length) {
+          activeResultIndex = Math.min(activeResultIndex + 1, searchResults.length - 1);
+          renderSearchResults();
+          ev.preventDefault();
+        }
+      } else if (ev.key === 'ArrowUp') {
+        if (searchResults.length) {
+          activeResultIndex = Math.max(activeResultIndex - 1, 0);
+          renderSearchResults();
+          ev.preventDefault();
+        }
+      } else if (ev.key === 'Enter') {
+        if (activeResultIndex >= 0 && searchResults[activeResultIndex]) {
+          var item = resultsEl.querySelectorAll('button')[activeResultIndex];
+          if (item && !item.disabled) { item.click(); }
+          ev.preventDefault();
+        }
+      } else if (ev.key === 'Escape') {
+        searchResults = [];
+        renderSearchResults();
+      }
+    });
+    document.addEventListener('click', function (ev) {
+      if (!resultsEl.contains(ev.target) && ev.target !== searchInput) {
+        searchResults = [];
+        renderSearchResults();
+      }
+    });
   }
 
   function whenText(m) {
@@ -123,9 +252,36 @@
         return res.json().then(function (data) { return { ok: res.ok, body: data }; });
       }).then(function (r) {
         if (!r.ok) { createStatus.innerHTML = '<span class="text-danger">' + esc(friendly(r.body)) + '</span>'; return; }
-        createStatus.innerHTML = '<span class="text-success">Created.</span>';
-        form.reset();
-        load();
+        var ref = r.body.externalMeetingRef || r.body.externalMeetingRef;
+        var toInvite = selectedEmployees.slice();
+        if (!ref || !toInvite.length) {
+          createStatus.innerHTML = '<span class="text-success">Created.</span>';
+          selectedEmployees = [];
+          renderSelected();
+          form.reset();
+          load();
+          return;
+        }
+        createStatus.textContent = 'Inviting selected employees…';
+        var inviteChain = Promise.resolve();
+        toInvite.forEach(function (e) {
+          inviteChain = inviteChain.then(function () {
+            return fetch(ctx + '/api/hrms/meet/' + encodeURIComponent(ref) + '/invitations', {
+              method: 'POST', credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ participantSourceUserId: e.sourceUserId })
+            }).then(function (res) {
+              return res.json().then(function (data) { return { ok: res.ok, body: data }; });
+            }).catch(function () { return { ok: false, body: {} }; });
+          });
+        });
+        inviteChain.then(function () {
+          createStatus.innerHTML = '<span class="text-success">Created and invitations sent.</span>';
+          selectedEmployees = [];
+          renderSelected();
+          form.reset();
+          load();
+        });
       }).catch(function () {
         createStatus.innerHTML = '<span class="text-danger">Could not create the meeting.</span>';
       });
