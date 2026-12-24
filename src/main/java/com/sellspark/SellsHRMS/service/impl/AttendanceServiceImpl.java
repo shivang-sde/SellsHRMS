@@ -52,8 +52,9 @@ import java.util.Collections;
 @Slf4j
 public class AttendanceServiceImpl implements AttendanceService {
 
-    private final PunchInOutRepository punchRepo;
+        private final PunchInOutRepository punchRepo;
     private final AttendanceSummaryRepository summaryRepo;
+    private final AttendanceAuditRepository auditRepo;
 
     private final EmployeeRepository employeeRepo;
     private final EmployeeHierarchyUtil employeeHierarchyUtil;
@@ -100,12 +101,9 @@ public class AttendanceServiceImpl implements AttendanceService {
         }
 
         attendancePolicyService.validatePunchIn(employee, at);
-
-        AttendanceSummary summary = existingSummary == null
+        // Determine if today is a holiday or week-off, and set the appropriate worked status.        boolean isWeekOff = attendancePolicyService.isWeekOff(attendanceDate, attendancePolicyService.requirePolicy(employee));        Optional<Holiday> holidayOpt = attendancePolicyService.holiday(employee, attendanceDate);        AttendanceSummary.AttendanceStatus workedStatus;        if (holidayOpt.isPresent()) {            workedStatus = AttendanceSummary.AttendanceStatus.HOLIDAY_WORKED;        } else if (isWeekOff) {            workedStatus = AttendanceSummary.AttendanceStatus.WEEK_OFF_WORKED;        } else {            workedStatus = null;        }        AttendanceSummary summary = existingSummary == null
                 ? attendancePolicyService.newSummary(employee, attendanceDate)
-                : existingSummary;
-
-        PunchInOut.PUNCHFROM punchedFrom = parsePunchedFrom(request.getPunchedFrom());
+                : existingSummary;                PunchInOut.PUNCHFROM punchedFrom = parsePunchedFrom(request.getPunchedFrom());
         PunchInOut punch = PunchInOut.builder()
                 .organisation(employee.getOrganisation())
                 .employee(employee)
@@ -126,7 +124,11 @@ public class AttendanceServiceImpl implements AttendanceService {
             throw e;
         }
 
-        summary.setStatus(AttendanceSummary.AttendanceStatus.PRESENT);
+        if (workedStatus != null) {
+            summary.setStatus(workedStatus);
+        } else {
+            summary.setStatus(AttendanceSummary.AttendanceStatus.PRESENT);
+        }
         summary.setPunchRecord(punch);
         summary.setEffectivePunchIn(at);
         summary.setSource(AttendanceSummary.AttendanceSource.PUNCH_SYSTEM);
@@ -291,6 +293,17 @@ public class AttendanceServiceImpl implements AttendanceService {
             throw new InvalidOperationException("You are not authorized to edit this attendance record");
         }
 
+        // Require a reason for manual changes.
+        String reason = request.getRemarks();
+        if (reason == null || reason.isBlank()) {
+            throw new InvalidOperationException("A reason is required for manual attendance changes");
+        }
+
+        // Capture old values before overwriting.
+        Instant oldPunchIn = summary.getEffectivePunchIn();
+        Instant oldPunchOut = summary.getEffectivePunchOut();
+        String oldSummaryStatus = summary.getStatus() != null ? summary.getStatus().name() : null;
+
         Long targetEmployeeId = summary.getEmployee().getId();
 
         if (!isOrgAdmin) {
@@ -392,6 +405,28 @@ public class AttendanceServiceImpl implements AttendanceService {
             summary.setRemarks(request.getRemarks());
         }
         summaryRepo.save(summary);
+
+        // Write audit record for the manual change.
+        try {
+            AttendanceAudit audit = AttendanceAudit.builder()
+                    .organisationId(summary.getOrganisation().getId())
+                    .summaryId(summary.getId())
+                    .employeeId(targetEmployeeId)
+                    .editorId(principal.getEmployeeId())
+                    .editorRole(role)
+                    .attendanceDate(summary.getAttendanceDate())
+                    .oldPunchIn(oldPunchIn)
+                    .oldPunchOut(oldPunchOut)
+                    .oldStatus(oldSummaryStatus)
+                    .newPunchIn(punchIn)
+                    .newPunchOut(punchOut)
+                    .newStatus(summary.getStatus() != null ? summary.getStatus().name() : null)
+                    .reason(reason)
+                    .build();
+            auditRepo.save(audit);
+        } catch (Exception ex) {
+            log.error("Failed to write attendance audit record: {}", ex.getMessage());
+        }
 
         notificationEventPublisher.publish(
                 NotificationEventData.builder()

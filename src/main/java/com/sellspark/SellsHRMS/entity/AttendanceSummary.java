@@ -94,7 +94,7 @@ public class AttendanceSummary {
     }
 
     public enum AttendanceStatus {
-        ABSENT, PRESENT, HALF_DAY, SHORT_DAY, ON_LEAVE, HOLIDAY, WEEK_OFF, PENDING, WFH, ON_DUTY
+        ABSENT, PRESENT, HALF_DAY, SHORT_DAY, ON_LEAVE, HOLIDAY, WEEK_OFF, WEEK_OFF_WORKED, HOLIDAY_WORKED, PENDING, WFH, ON_DUTY
     }
 
     public enum AttendanceSource {

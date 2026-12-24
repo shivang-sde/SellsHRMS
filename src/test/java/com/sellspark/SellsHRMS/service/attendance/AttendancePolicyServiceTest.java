@@ -111,8 +111,6 @@ class AttendancePolicyServiceTest {
     void approvedLeaveBlocksPunchIn() {
         Leave leave = Leave.builder().build();
         when(policyRepo.findByOrganisation(employee.getOrganisation())).thenReturn(Optional.of(policy));
-        when(holidayRepo.findByOrganisationIdAndHolidayDate(eq(1L), any(LocalDate.class)))
-                .thenReturn(Optional.empty());
         when(leaveRepo.findApprovedLeaveByEmployeeAndDate(eq(10L), any(LocalDate.class)))
                 .thenReturn(Optional.of(leave));
 
@@ -123,23 +121,19 @@ class AttendancePolicyServiceTest {
     }
 
     @Test
-    void weekOffBlocksPunchIn() {
+    void weekOffAllowsPunchIn() {
         service = new AttendancePolicyService(employeeRepo, summaryRepo, holidayRepo, leaveRepo, policyRepo,
                 punchRepo, Clock.fixed(Instant.parse("2026-11-21T04:35:00Z"), ZoneOffset.UTC)); // Saturday 10:05 IST
         when(policyRepo.findByOrganisation(employee.getOrganisation())).thenReturn(Optional.of(policy));
-        when(holidayRepo.findByOrganisationIdAndHolidayDate(eq(1L), any(LocalDate.class)))
-                .thenReturn(Optional.empty());
         when(leaveRepo.findApprovedLeaveByEmployeeAndDate(eq(10L), any(LocalDate.class)))
                 .thenReturn(Optional.empty());
 
-        AttendancePolicyException error = assertThrows(AttendancePolicyException.class,
-                () -> service.validatePunchIn(employee, Instant.parse("2026-11-21T04:35:00Z")));
-
-        assertEquals("ATTENDANCE_WEEK_OFF", error.getErrorCode());
+        // Punch-in on a week-off must not throw; the status will be recorded as WEEK_OFF_WORKED.
+        service.validatePunchIn(employee, Instant.parse("2026-11-21T04:35:00Z"));
     }
 
     @Test
-    void holidayBlocksPunchIn() {
+    void holidayAllowsPunchIn() {
         when(employeeRepo.findById(10L)).thenReturn(Optional.of(employee));
         when(policyRepo.findByOrganisation(employee.getOrganisation())).thenReturn(Optional.of(policy));
         when(holidayRepo.findByOrganisationIdAndHolidayDate(eq(1L), any(LocalDate.class)))
@@ -150,7 +144,7 @@ class AttendancePolicyServiceTest {
 
         assertEquals("HOLIDAY", state.getState());
         assertEquals("HOLIDAY", state.getReasonCode());
-        assertFalse(state.isCanPunchIn());
+        assertTrue(state.isCanPunchIn());
         assertTrue(state.isHoliday());
     }
 
@@ -303,15 +297,13 @@ class AttendancePolicyServiceTest {
     }
 
     @Test
-    void validatePunchInRejectsHolidayWithTypedReason() {
+    void holidayDoesNotBlockPunchIn() {
         when(policyRepo.findByOrganisation(employee.getOrganisation())).thenReturn(Optional.of(policy));
         when(holidayRepo.findByOrganisationIdAndHolidayDate(eq(1L), any(LocalDate.class)))
                 .thenReturn(Optional.of(Holiday.builder().holidayName("Founders Day").build()));
 
-        AttendancePolicyException error = assertThrows(AttendancePolicyException.class,
-                () -> service.validatePunchIn(employee, AT));
-
-        assertEquals("ATTENDANCE_HOLIDAY", error.getErrorCode());
+        // Punch-in on a holiday must not throw; the status will be recorded as HOLIDAY_WORKED.
+        service.validatePunchIn(employee, AT);
     }
 
     @Test

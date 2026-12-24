@@ -179,6 +179,8 @@ public class AttendanceScheduler {
 
                     if (summary.getStatus() == AttendanceSummary.AttendanceStatus.HOLIDAY
                             || summary.getStatus() == AttendanceSummary.AttendanceStatus.WEEK_OFF
+                            || summary.getStatus() == AttendanceSummary.AttendanceStatus.HOLIDAY_WORKED
+                            || summary.getStatus() == AttendanceSummary.AttendanceStatus.WEEK_OFF_WORKED
                             || summary.getStatus() == AttendanceSummary.AttendanceStatus.ON_LEAVE) {
                         skipped++;
                         continue;

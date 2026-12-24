@@ -112,7 +112,9 @@ $(document).ready(function () {
             d.status === 'HALF_DAY' ||
             d.status === 'WFH' ||
             d.status === 'WFO' ||
-            d.status === 'SHORT_DAY'
+            d.status === 'SHORT_DAY' ||
+            d.status === 'HOLIDAY_WORKED' ||
+            d.status === 'WEEK_OFF_WORKED'
         ).length;
 
         const absent = data.filter(d => d.status === 'ABSENT').length;
@@ -267,6 +269,8 @@ $(document).ready(function () {
             'SHORT_DAY': '<span class="badge bg-warning">Short Day</span>',
             'HOLIDAY': '<span class="badge bg-secondary">Holiday</span>',
             'WEEK_OFF': '<span class="badge bg-secondary">Week Off</span>',
+            'HOLIDAY_WORKED': '<span class="badge bg-success">Holiday Worked</span>',
+            'WEEK_OFF_WORKED': '<span class="badge bg-success">Week Off Worked</span>',
             'WFH': '<span class="badge bg-primary">WFH</span>'
         };
         return badges[status] || '<span class="badge bg-secondary">' + status + '</span>';
@@ -326,6 +330,15 @@ $(document).ready(function () {
         $('#editStatus').val(record.status || '');
         $('#editRemarks').val(record.remarks || '');
 
+        // Determine day type for display
+        let dayType = 'Normal working day';
+        if (record.status === 'HOLIDAY' || record.status === 'HOLIDAY_WORKED') {
+            dayType = 'Holiday';
+        } else if (record.status === 'WEEK_OFF' || record.status === 'WEEK_OFF_WORKED') {
+            dayType = 'Weekly off';
+        }
+        $('#editDayType').val(dayType);
+
         const lateEarly = [];
         if (record.isLate) lateEarly.push("Late");
         if (record.isEarlyOut) lateEarly.push("Early");
@@ -341,8 +354,52 @@ $(document).ready(function () {
 
         $('#editStatus').trigger('change');
 
+        // Load audit history for this record.
+        loadAuditHistory(attendanceId);
+
         $('#editAttendanceModal').modal('show');
     };
+
+    function loadAuditHistory(summaryId) {
+        const container = $('#auditHistoryList');
+        container.html('<div class="text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Loading audit history...</div>');
+
+        $.ajax({
+            url: `/api/attendance/audit/summary/${summaryId}`,
+            method: 'GET',
+            success: function (data) {
+                if (!data || data.length === 0) {
+                    container.html('<div class="text-muted">No audit history available.</div>');
+                    return;
+                }
+                let html = '';
+                data.forEach(function (a) {
+                    const oldIn = a.oldPunchIn ? formatTime(a.oldPunchIn) : '--:--';
+                    const oldOut = a.oldPunchOut ? formatTime(a.oldPunchOut) : '--:--';
+                    const newIn = a.newPunchIn ? formatTime(a.newPunchIn) : '--:--';
+                    const newOut = a.newPunchOut ? formatTime(a.newPunchOut) : '--:--';
+                    html += `
+                        <div class="border rounded p-2 mb-2 bg-light">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <strong>${escapeHtml(a.editorName || 'System')}</strong>
+                                <small class="text-muted">${escapeHtml(a.editorRole || '')}</small>
+                            </div>
+                            <div class="text-muted mb-1" style="font-size:0.75rem;">${escapeHtml(a.editedAt || '')}</div>
+                            <div>Punch In: ${oldIn} &rarr; ${newIn}</div>
+                            <div>Punch Out: ${oldOut} &rarr; ${newOut}</div>
+                            <div>Status: ${escapeHtml(a.oldStatus || '--')} &rarr; ${escapeHtml(a.newStatus || '--')}</div>
+                            <div>Reason: ${escapeHtml(a.reason || '--')}</div>
+                        </div>
+                    `;
+                });
+                container.html(html);
+            },
+            error: function (xhr) {
+                const msg = xhr.responseJSON?.message || 'Failed to load audit history';
+                container.html(`<div class="text-danger">${escapeHtml(msg)}</div>`);
+            }
+        });
+    }
 
     $('#editStatus').on('change', function() {
         const status = $(this).val();
@@ -390,6 +447,11 @@ $(document).ready(function () {
 
         const status = $('#editStatus').val();
         const remarks = $('#editRemarks').val();
+
+        if (!remarks || remarks.trim() === '') {
+            showToast('error', 'A reason is required for manual attendance changes');
+            return;
+        }
 
         const oldRecord = allAttendance.find(r => (r.summaryId || r.id) == attendanceId);
         if (!oldRecord) return;

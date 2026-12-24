@@ -161,6 +161,8 @@
                 <option value="SHORT_DAY">Short Day</option>
                 <option value="HOLIDAY">Holiday</option>
                 <option value="WEEK_OFF">Week Off</option>
+                <option value="HOLIDAY_WORKED">Holiday Worked</option>
+                <option value="WEEK_OFF_WORKED">Week Off Worked</option>
                 <option value="WFH">Work From Home</option>
                 <option value="WFO">Work From Office</option>
             </select>
@@ -302,6 +304,10 @@
                                 <label for="editAttendanceDate" class="form-label small fw-semibold text-muted">Date</label>
                                 <input type="date" id="editAttendanceDate" class="form-control bg-light" readonly>
                             </div>
+                            <div class="col-12 col-md-6">
+                                <label for="editDayType" class="form-label small fw-semibold text-muted">Day Type</label>
+                                <input type="text" id="editDayType" class="form-control bg-light" readonly>
+                            </div>
                         </div>
                     </div>
 
@@ -336,6 +342,8 @@
                                     <option value="SHORT_DAY">Short Day</option>
                                     <option value="HOLIDAY">Holiday</option>
                                     <option value="WEEK_OFF">Week Off</option>
+                                    <option value="HOLIDAY_WORKED">Holiday Worked</option>
+                                    <option value="WEEK_OFF_WORKED">Week Off Worked</option>
                                     <option value="WFH">Work From Home</option>
                                     <option value="WFO">Work From Office</option>
                                 </select>
@@ -405,8 +413,24 @@
                             </div>
                         </div>
                         <div>
-                            <label for="editRemarks" class="form-label small fw-semibold text-muted">Remarks</label>
-                            <textarea id="editRemarks" class="form-control" rows="3" placeholder="Enter remarks (optional)"></textarea>
+                            <label for="editRemarks" class="form-label small fw-semibold text-muted">Reason <span class="text-danger">*</span></label>
+                            <textarea id="editRemarks" class="form-control" rows="3" placeholder="Enter reason for this change (required)" required></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Audit History Section -->
+                    <div class="bg-white border rounded-3 p-3 mb-3 shadow-sm" id="auditHistoryContainer">
+                        <div class="d-flex align-items-center gap-2 mb-3 border-bottom pb-2">
+                            <div class="bg-primary bg-opacity-10 text-primary rounded-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                                <i class="fas fa-history"></i>
+                            </div>
+                            <div>
+                                <h6 class="mb-0 fw-bold text-dark">Audit history</h6>
+                                <small class="text-muted">Previous changes to this attendance record</small>
+                            </div>
+                        </div>
+                        <div id="auditHistoryList" class="small text-muted">
+                            No audit history available.
                         </div>
                     </div>
 

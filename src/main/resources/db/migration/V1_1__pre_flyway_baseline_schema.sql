@@ -364,7 +364,7 @@ CREATE TABLE IF NOT EXISTS `tbl_attendance_summary` (
   `is_late` bit(1) DEFAULT NULL,
   `remarks` varchar(500) DEFAULT NULL,
   `source` enum('AUTO_SYSTEM','BIOMETRIC','LEAVE_SYSTEM','MANUAL_HR','PUNCH_SYSTEM','REGULARIZATION') DEFAULT NULL,
-  `status` enum('ABSENT','HALF_DAY','HOLIDAY','ON_DUTY','ON_LEAVE','PENDING','PRESENT','SHORT_DAY','WEEK_OFF','WFH') NOT NULL,
+  `status` enum('ABSENT','HALF_DAY','HOLIDAY','HOLIDAY_WORKED','ON_DUTY','ON_LEAVE','PENDING','PRESENT','SHORT_DAY','WEEK_OFF','WEEK_OFF_WORKED','WFH') NOT NULL,
   `updated_at` datetime(6) DEFAULT NULL,
   `work_hours` double DEFAULT NULL,
   `employee_id` bigint NOT NULL,

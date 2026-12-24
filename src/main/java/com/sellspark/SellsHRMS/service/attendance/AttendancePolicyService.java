@@ -73,23 +73,22 @@ public class AttendancePolicyService {
         ZoneId zone = zoneId(employee);
         LocalDate date = LocalDate.ofInstant(at, zone);
 
-        if (holiday(employee, date).isPresent()) {
-            throw new AttendancePolicyException("HOLIDAY", "Today is a holiday. Punch-in is not required.");
-        }
         if (approvedLeave(employee, date).isPresent()) {
             throw new AttendancePolicyException("ON_LEAVE", "You are on approved leave today.");
         }
-        if (isWeekOff(date, policy)) {
-            throw new AttendancePolicyException("WEEK_OFF", "Today is a week off.");
-        }
-
-        ShiftWindow window = shiftWindow(policy, LocalTime.ofInstant(at, zone));
-        if (!window.within()) {
-            String code = "BEFORE_SHIFT".equals(window.status()) ? "BEFORE_SHIFT" : "AFTER_SHIFT";
-            String message = "BEFORE_SHIFT".equals(window.status())
-                    ? "Punch-in opens at " + window.punchWindowOpen() + "."
-                    : "Punch-in is closed for today.";
-            throw new AttendancePolicyException(code, message);
+        // Allow punch-in on holidays and week-offs; the status will be recorded accordingly.
+        // The shift-window check below still applies for normal working days.
+        // Allow punch-in on holidays and week-offs; the status will be recorded accordingly.
+        // The shift-window check below still applies for normal working days.
+        if (!isWeekOff(date, policy) && !holiday(employee, date).isPresent()) {
+            ShiftWindow window = shiftWindow(policy, LocalTime.ofInstant(at, zone));
+            if (!window.within()) {
+                String code = "BEFORE_SHIFT".equals(window.status()) ? "BEFORE_SHIFT" : "AFTER_SHIFT";
+                String message = "BEFORE_SHIFT".equals(window.status())
+                        ? "Punch-in opens at " + window.punchWindowOpen() + "."
+                        : "Punch-in is closed for today.";
+                throw new AttendancePolicyException(code, message);
+            }
         }
     }
 
@@ -145,7 +144,7 @@ public class AttendancePolicyService {
         for (AttendanceSummary row : rows) {
             if (row.getStatus() != null) {
                 switch (row.getStatus()) {
-                    case PRESENT, WFH, ON_DUTY -> present++;
+                    case PRESENT, WFH, ON_DUTY, HOLIDAY_WORKED, WEEK_OFF_WORKED -> present++;
                     case HALF_DAY -> halfDay++;
                     case SHORT_DAY -> shortDay++;
                     case ABSENT -> absent++;
@@ -237,6 +236,7 @@ public class AttendancePolicyService {
             state = "HOLIDAY";
             reasonCode = "HOLIDAY";
             reason = holiday == null ? "Today is a holiday." : "Today is a holiday: " + holiday.getHolidayName() + ".";
+            canPunchIn = true;
         } else if (leave != null || (summary != null && summary.getStatus() == AttendanceSummary.AttendanceStatus.ON_LEAVE)) {
             state = "ON_LEAVE";
             reasonCode = "ON_LEAVE";
@@ -245,6 +245,7 @@ public class AttendancePolicyService {
             state = "WEEK_OFF";
             reasonCode = "WEEK_OFF";
             reason = "Today is a week off.";
+            canPunchIn = true;
         } else if (policy == null) {
             state = "POLICY_BLOCKED";
             reasonCode = "POLICY_MISSING";
@@ -316,7 +317,7 @@ public class AttendancePolicyService {
         return policyRepo.findByOrganisation(employee.getOrganisation());
     }
 
-    private Optional<Holiday> holiday(Employee employee, LocalDate date) {
+    public Optional<Holiday> holiday(Employee employee, LocalDate date) {
         if (employee.getOrganisation() == null) {
             return Optional.empty();
         }
@@ -327,7 +328,7 @@ public class AttendancePolicyService {
         return leaveRepo.findApprovedLeaveByEmployeeAndDate(employee.getId(), date);
     }
 
-    private boolean isWeekOff(LocalDate date, OrganisationPolicy policy) {
+    public boolean isWeekOff(LocalDate date, OrganisationPolicy policy) {
         List<DayOfWeek> days = policy.getWeekOffDays();
         return days != null && days.contains(date.getDayOfWeek());
     }

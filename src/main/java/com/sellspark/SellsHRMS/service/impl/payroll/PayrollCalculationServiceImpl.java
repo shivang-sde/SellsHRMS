@@ -389,8 +389,8 @@ public class PayrollCalculationServiceImpl implements PayrollCalculationService 
                 case PRESENT -> present++;
                 case HALF_DAY -> half++;
                 case SHORT_DAY -> shortDay++;
-                case HOLIDAY -> holiday++;
-                case WEEK_OFF -> weekOff++;
+                case HOLIDAY, HOLIDAY_WORKED -> holiday++;
+                case WEEK_OFF, WEEK_OFF_WORKED -> weekOff++;
                 case ABSENT -> absent++;
                 case ON_LEAVE -> onLeave++;
                 default -> log.warn("⚠️ Unhandled attendance status '{}' for employee {} — skipping",

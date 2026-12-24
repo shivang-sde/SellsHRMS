@@ -3,7 +3,7 @@
   const status = document.getElementById('launchStatus');
 
   function trimSlash(value) {
-    return String(value || '').replace(/\\/+$/, '');
+    return String(value || '').replace(/\/+$/, '');
   }
 
   const CONNECT_API = trimSlash(btn && btn.dataset ? btn.dataset.connectApiBaseUrl : '');

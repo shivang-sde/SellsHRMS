@@ -38,6 +38,7 @@ import com.sellspark.SellsHRMS.entity.OrganisationPolicy;
 import com.sellspark.SellsHRMS.entity.PunchInOut;
 import com.sellspark.SellsHRMS.exception.AttendancePolicyException;
 import com.sellspark.SellsHRMS.notification.event.NotificationEventPublisher;
+import com.sellspark.SellsHRMS.repository.AttendanceAuditRepository;
 import com.sellspark.SellsHRMS.repository.AttendanceSummaryRepository;
 import com.sellspark.SellsHRMS.repository.DeviceRepository;
 import com.sellspark.SellsHRMS.repository.EmployeeRepository;
@@ -78,6 +79,8 @@ class AttendanceServiceImplPunchTest {
     @Mock
     private NotificationEventPublisher notificationEventPublisher;
     @Mock
+    private AttendanceAuditRepository auditRepo;
+    @Mock
     private Clock clock;
 
     private AttendanceServiceImpl service;
@@ -87,7 +90,7 @@ class AttendanceServiceImplPunchTest {
 
     @BeforeEach
     void setUp() {
-        service = new AttendanceServiceImpl(punchRepo, summaryRepo, employeeRepo, employeeHierarchyUtil, leaveRepo,
+        service = new AttendanceServiceImpl(punchRepo, summaryRepo, auditRepo, employeeRepo, employeeHierarchyUtil, leaveRepo,
                 holidayRepo, policyRepo, deviceRepo, settlementService, attendancePolicyService, clock,
                 notificationEventPublisher);
 

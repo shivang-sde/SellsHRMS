@@ -241,7 +241,9 @@ public class AttendanceReportScheduler {
             case "SHORT_DAY": return "status-short_day";
             case "ON_LEAVE": return "status-on_leave";
             case "WEEK_OFF": return "status-week_off";
+            case "WEEK_OFF_WORKED": return "status-week_off_worked";
             case "HOLIDAY": return "status-holiday";
+            case "HOLIDAY_WORKED": return "status-holiday_worked";
             default: return "status-default";
         }
     }
