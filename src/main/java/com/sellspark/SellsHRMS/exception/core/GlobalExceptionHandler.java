@@ -235,6 +235,9 @@ public ResponseEntity<ErrorResponse> handleDataIntegrityViolation(
         public ResponseEntity<ErrorResponse> handleInvalidSql(Exception ex,
                         WebRequest request) {
 
+                String traceId = java.util.UUID.randomUUID().toString();
+                MDC.put("traceId", traceId);
+
                 HRMSException translated = DbExceptionTranslator.translate(ex);
 
                 if (translated == null) {
@@ -243,7 +246,7 @@ public ResponseEntity<ErrorResponse> handleDataIntegrityViolation(
                                         "SQL_SYNTAX_ERROR",
                                         HttpStatus.INTERNAL_SERVER_ERROR);
                 }
-                log.error("Database query syntax error: {}", translated.getMessage(), ex);
+                log.error("TraceID={} | Database query syntax error: {}", traceId, translated.getMessage(), ex);
 
                 ErrorResponse errorResponse = ErrorResponse.of(
                                 translated.getHttpStatus().value(),
@@ -251,6 +254,9 @@ public ResponseEntity<ErrorResponse> handleDataIntegrityViolation(
                                 translated.getErrorCode(),
                                 translated.getMessage(),
                                 getPath(request));
+                errorResponse.setTraceId(traceId);
+
+                MDC.remove("traceId");
                 return new ResponseEntity<>(errorResponse, translated.getHttpStatus());
         }
 
