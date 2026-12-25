@@ -137,6 +137,7 @@ public class AttendanceServiceImpl implements AttendanceService {
         summary.setIsEarlyOut(false);
 
         summaryRepo.save(summary);
+        summaryRepo.flush();
         log.info("Punch in successful for employee: {}", employee.getEmployeeCode());
         return mapToResponse(punch, summary, zoneId);
     }

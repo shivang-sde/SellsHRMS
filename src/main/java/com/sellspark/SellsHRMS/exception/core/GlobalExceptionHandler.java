@@ -232,7 +232,7 @@ public ResponseEntity<ErrorResponse> handleDataIntegrityViolation(
                         SQLSyntaxErrorException.class,
                         JpaSystemException.class
         })
-        public ResponseEntity<ErrorResponse> handleInvalidSql(InvalidDataAccessResourceUsageException ex,
+        public ResponseEntity<ErrorResponse> handleInvalidSql(Exception ex,
                         WebRequest request) {
 
                 HRMSException translated = DbExceptionTranslator.translate(ex);

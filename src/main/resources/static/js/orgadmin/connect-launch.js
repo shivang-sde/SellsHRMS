@@ -9,6 +9,17 @@
   const CONNECT_API = trimSlash(btn && btn.dataset ? btn.dataset.connectApiBaseUrl : '');
   const CONNECT_APP = trimSlash(btn && btn.dataset ? btn.dataset.connectAppBaseUrl : '');
 
+  // Validate the Connect app base URL before we ever open a tab.
+  // Only absolute https/http URLs are acceptable; relative or malformed values
+  // are rejected so we never navigate the user to an untrusted destination.
+  let CONNECT_APP_ORIGIN = null;
+  try {
+    const u = new URL(CONNECT_APP);
+    if (u.protocol === 'https:' || u.protocol === 'http:') {
+      CONNECT_APP_ORIGIN = u.origin;
+    }
+  } catch (_) { /* CONNECT_APP_ORIGIN stays null */ }
+
   function setStatus(msg, isError) {
     if (!status) return;
     status.textContent = msg;
@@ -20,12 +31,21 @@
       setStatus('Connect is not configured for this deployment.', true);
       return;
     }
+    if (!CONNECT_APP_ORIGIN) {
+      setStatus('Connect is not configured correctly.', true);
+      return;
+    }
 
     btn.disabled = true;
     setStatus('Preparing secure handoff...', false);
 
     // Open a new tab synchronously from the user click to avoid popup blockers.
-    const newTab = window.open('about:blank', '_blank', 'noopener,noreferrer');
+    // We open about:blank and navigate it ourselves after the handoff exchange,
+    // so the handoff token never appears in the URL. noopener/noreferrer are
+    // deliberately omitted: they can prevent the subsequent cross-origin
+    // location.href assignment (leaving the tab stuck on about:blank), and we
+    // own this window so there is no opener-relationship risk.
+    const newTab = window.open('about:blank', '_blank');
     if (!newTab) {
       setStatus('Popup blocked. Allow popups for this site and try again.', true);
       btn.disabled = false;
@@ -62,8 +82,10 @@
         throw new Error((exData && exData.message) || 'Connect exchange failed');
       }
       setStatus('Opening Connect...', false);
-      // Navigate the already-opened tab; the handoff token never appears in the URL.
-      newTab.location.href = CONNECT_APP + '/chatapp';
+      // Navigate the already-opened tab to Connect. The handoff token never
+      // appears in the URL; Connect's session cookies (set by the exchange,
+      // sent with credentials: 'include') authenticate the new tab.
+      newTab.location.href = CONNECT_APP_ORIGIN + '/chatapp';
     } catch (e) {
       // Close the blank tab on failure so the user is not left with an empty page.
       try { newTab.close(); } catch (_) { /* ignore */ }
