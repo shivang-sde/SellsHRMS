@@ -1,8 +1,6 @@
 package com.sellspark.SellsHRMS.dto.attendance;
 
 import java.time.LocalDateTime;
-import java.time.OffsetDateTime;
-import java.time.ZonedDateTime;
 
 import lombok.Data;
 
@@ -15,8 +13,8 @@ public class PunchRecordResponse {
     private String department;
     private String employeeCode;
     private String attendanceDate;
-    private OffsetDateTime punchIn;
-    private OffsetDateTime punchOut;
+    private LocalDateTime punchIn;
+    private LocalDateTime punchOut;
     private Double workHours;
     private String punchSource;
     private String punchedFrom;

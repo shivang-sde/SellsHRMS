@@ -219,7 +219,7 @@ public class AttendanceReportScheduler {
         return html.toString();
     }
 
-    private String formatTime(OffsetDateTime dateTime) {
+    private String formatTime(LocalDateTime dateTime) {
     if (dateTime == null) {
         return "N/A";
     }

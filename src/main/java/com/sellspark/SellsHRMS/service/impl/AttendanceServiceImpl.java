@@ -103,7 +103,13 @@ public class AttendanceServiceImpl implements AttendanceService {
         attendancePolicyService.validatePunchIn(employee, at);
         // Determine if today is a holiday or week-off, and set the appropriate worked status.        boolean isWeekOff = attendancePolicyService.isWeekOff(attendanceDate, attendancePolicyService.requirePolicy(employee));        Optional<Holiday> holidayOpt = attendancePolicyService.holiday(employee, attendanceDate);        AttendanceSummary.AttendanceStatus workedStatus;        if (holidayOpt.isPresent()) {            workedStatus = AttendanceSummary.AttendanceStatus.HOLIDAY_WORKED;        } else if (isWeekOff) {            workedStatus = AttendanceSummary.AttendanceStatus.WEEK_OFF_WORKED;        } else {            workedStatus = null;        }        AttendanceSummary summary = existingSummary == null
                 ? attendancePolicyService.newSummary(employee, attendanceDate)
-                : existingSummary;                PunchInOut.PUNCHFROM punchedFrom = parsePunchedFrom(request.getPunchedFrom());
+                : existingSummary;
+
+                if (summary != null && summary.getAttendanceDate() == null) {
+            summary.setAttendanceDate(attendanceDate);
+        }
+
+                PunchInOut.PUNCHFROM punchedFrom = parsePunchedFrom(request.getPunchedFrom());
         PunchInOut punch = PunchInOut.builder()
                 .organisation(employee.getOrganisation())
                 .employee(employee)
@@ -184,9 +190,17 @@ public class AttendanceServiceImpl implements AttendanceService {
         }
         punchRepo.save(punch);
 
+        if (punch.getAttendanceDate() == null) {
+            punch.setAttendanceDate(LocalDate.ofInstant(punch.getPunchIn(), zoneId));
+        }
+
         AttendanceSummary summary = summaryRepo
                 .findByEmployeeIdAndAttendanceDate(employeeId, punch.getAttendanceDate())
                 .orElseGet(() -> attendancePolicyService.newSummary(employee, punch.getAttendanceDate()));
+
+        if (summary != null && summary.getAttendanceDate() == null) {
+            summary.setAttendanceDate(punch.getAttendanceDate());
+        }
 
         OrganisationPolicy policy = policyRepo.findByOrganisation(employee.getOrganisation()).orElse(null);
         double fullDayHours = policy != null && policy.getStandardDailyHours() != null
@@ -319,8 +333,8 @@ public class AttendanceServiceImpl implements AttendanceService {
         }
 
         ZoneId zoneId = ZoneId.of(summary.getOrganisation().getTimeZone());
-        Instant punchIn = request.getPunchIn() != null ? request.getPunchIn().toInstant() : null;
-        Instant punchOut = request.getPunchOut() != null ? request.getPunchOut().toInstant(): null;
+        Instant punchIn = request.getPunchIn() != null ? request.getPunchIn().atZone(zoneId).toInstant() : null;
+        Instant punchOut = request.getPunchOut() != null ? request.getPunchOut().atZone(zoneId).toInstant() : null;
 
         if (punchIn != null && punchOut != null && punchIn.isAfter(punchOut)) {
             throw new InvalidOperationException("Punch In time cannot be after Punch Out time");
@@ -737,8 +751,8 @@ public class AttendanceServiceImpl implements AttendanceService {
         }
     }
 
-private OffsetDateTime safeConvert(Instant instant, ZoneId zoneId) {
-    return instant != null ? instant.atZone(zoneId).toOffsetDateTime() : null;
+private LocalDateTime safeConvert(Instant instant, ZoneId zoneId) {
+    return instant != null ? LocalDateTime.ofInstant(instant, zoneId) : null;
 }
 
     private PunchInOut.Source parsePunchSource(String value) {

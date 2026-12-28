@@ -58,6 +58,15 @@ public interface AttendanceSummaryRepository
                         Long organisationId,
                         LocalDate date);
 
+        @Query("SELECT s FROM AttendanceSummary s " +
+                        "WHERE s.organisation.id = :orgId " +
+                        "AND s.attendanceDate IS NULL " +
+                        "AND s.punchRecord IS NOT NULL " +
+                        "AND DATE(s.punchRecord.punchIn) = :date")
+        List<AttendanceSummary> findNullAttendanceDateByOrgAndPunchInDate(
+                        @Param("orgId") Long orgId,
+                        @Param("date") LocalDate date);
+
         List<AttendanceSummary> findByAttendanceDate(LocalDate attendanceDate);
 
         List<AttendanceSummary> findByEmployeeIdAndAttendanceDateBetweenOrderByAttendanceDateDesc(

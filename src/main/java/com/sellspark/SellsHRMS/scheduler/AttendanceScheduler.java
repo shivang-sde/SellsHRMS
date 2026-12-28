@@ -156,6 +156,20 @@ public class AttendanceScheduler {
             List<AttendanceSummary> summaries = summaryRepo
                     .findByOrganisationIdAndAttendanceDateOrderByAttendanceDateDesc(org.getId(), today);
 
+            // Also select records with null attendanceDate that have punchIn today,
+            // so they are not missed by the auto punch-out process.
+            try {
+                List<AttendanceSummary> nullDateSummaries = summaryRepo
+                        .findNullAttendanceDateByOrgAndPunchInDate(org.getId(), today);
+                for (AttendanceSummary nds : nullDateSummaries) {
+                    if (!summaries.contains(nds)) {
+                        summaries.add(nds);
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("Failed to query null-attendance-date summaries for org {}: {}", org.getId(), e.getMessage());
+            }
+
             for (AttendanceSummary summary : summaries) {
                 try {
                     OrganisationPolicy policy = policyRepo
@@ -199,6 +213,18 @@ public class AttendanceScheduler {
                     }
 
                     PunchInOut punch = summary.getPunchRecord();
+
+                    // Derive attendanceDate from punchIn if null (legacy or edge-case records).
+                    if (summary.getAttendanceDate() == null && punch != null && punch.getPunchIn() != null) {
+                        summary.setAttendanceDate(LocalDate.ofInstant(punch.getPunchIn(), zoneId));
+                        log.info("Derived attendanceDate {} for summary {} from punchIn", summary.getAttendanceDate(), summary.getId());
+                    }
+
+                    if (summary.getAttendanceDate() == null) {
+                        log.warn("Skipping summary {} due to null attendanceDate with no punchIn", summary.getId());
+                        skipped++;
+                        continue;
+                    }
 
                     Instant autoPunchOut = LocalDateTime.of(summary.getAttendanceDate(), finalAutoTime)
                             .atZone(zoneId)
