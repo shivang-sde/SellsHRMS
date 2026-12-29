@@ -2,9 +2,9 @@
 -- Adds version and jurisdiction fields to tbl_statutory_rule
 
 ALTER TABLE tbl_statutory_rule
-    ADD COLUMN IF NOT EXISTS version INT DEFAULT 1,
-    ADD COLUMN IF NOT EXISTS country_code VARCHAR(5),
-    ADD COLUMN IF NOT EXISTS state_code VARCHAR(5);
+    ADD COLUMN version INT DEFAULT 1,
+    ADD COLUMN country_code VARCHAR(5),
+    ADD COLUMN state_code VARCHAR(5);
 
 -- Backfill any pre-existing rows that have NULL version
 UPDATE tbl_statutory_rule SET version = 1 WHERE version IS NULL;
