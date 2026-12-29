@@ -58,23 +58,8 @@ public class StatutoryComponentMappingServiceImpl implements StatutoryComponentM
                 .organisation(organisation)
                 .countryCode(dto.getCountryCode())
                 .stateCode(dto.getStateCode())
-                .employeePercent(statutoryComponent.getRules().getFirst().getEmployeeContributionPercent()) // later you
-                                                                                                            // have to
-                                                                                                            // make sure
-                                                                                                            // only one
-                                                                                                            // rules for
-                                                                                                            // the one
-                                                                                                            // component
-                                                                                                            // or if
-                                                                                                            // planing
-                                                                                                            // to have
-                                                                                                            // more then
-                                                                                                            // make sure
-                                                                                                            // you get
-                                                                                                            // the
-                                                                                                            // latest
-                                                                                                            // one.
-                .employerPercent(statutoryComponent.getRules().getFirst().getEmployeeContributionPercent())
+                .employeePercent(statutoryComponent.getRules().getFirst().getEmployeeContributionPercent())
+                .employerPercent(statutoryComponent.getRules().getFirst().getEmployerContributionPercent())
                 .customRuleConfig(dto.getCustomRuleConfig())
                 .active(dto.getActive() != null ? dto.getActive() : true)
                 .includeInCalculation(dto.getIncludeInCalculation() != null ? dto.getIncludeInCalculation() : true)

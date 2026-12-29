@@ -6,6 +6,7 @@ import com.sellspark.SellsHRMS.entity.payroll.EmployeeSalaryAssignment;
 import com.sellspark.SellsHRMS.entity.payroll.SalaryComponent;
 import com.sellspark.SellsHRMS.service.impl.payroll.StatutoryComputationEngineImpl.StatutoryResult;
 
+import java.time.LocalDate;
 import java.util.Map;
 
 public interface StatutoryComputationEngineService {
@@ -21,4 +22,14 @@ public interface StatutoryComputationEngineService {
     Map<String, StatutoryResult> computeDetailed(EmployeeSalaryAssignment assignment,
             Map<SalaryComponent, Double> componentValues,
             Organisation organisation);
+
+    /**
+     * Compute all statutory deductions for an employee during payroll, using the
+     * supplied processing date to select the effective statutory rule version.
+     * This allows historical payslips to be reproduced deterministically.
+     */
+    Map<String, StatutoryResult> computeDetailed(EmployeeSalaryAssignment assignment,
+            Map<SalaryComponent, Double> componentValues,
+            Organisation organisation,
+            LocalDate processingDate);
 }

@@ -75,55 +75,59 @@ public class ConnectMeetClient {
         return restClient;
     }
 
-    public Map<String, Object> createMeeting(Map<String, Object> body) {
-        return exchange("POST", "/api/service/v1/meetings", body);
+    public Map<String, Object> createMeeting(String sourceTenantId, Map<String, Object> body) {
+        return exchange(sourceTenantId, "POST", "/api/service/v1/meetings", body);
     }
 
-    public Map<String, Object> searchEmployees(String query) {
+    public Map<String, Object> searchEmployees(String sourceTenantId, String query) {
         String path = "/api/service/v1/remote/eligible";
         if (query != null && !query.isBlank()) {
             path += "?query=" + java.net.URLEncoder.encode(query.trim(), java.nio.charset.StandardCharsets.UTF_8);
         }
-        return exchange("GET", path, null);
+        return exchange(sourceTenantId, "GET", path, null);
     }
 
-    public Map<String, Object> inviteParticipant(String ref, Map<String, Object> body) {
-        return exchange("POST", "/api/service/v1/meetings/{ref}/invitations", body, ref);
+    public Map<String, Object> inviteParticipant(String sourceTenantId, String ref, Map<String, Object> body) {
+        return exchange(sourceTenantId, "POST", "/api/service/v1/meetings/{ref}/invitations", body, ref);
     }
 
-    public Map<String, Object> getMeeting(String ref) {
-        return exchange("GET", "/api/service/v1/meetings/{ref}", null, ref);
+    public Map<String, Object> getMeeting(String sourceTenantId, String ref) {
+        return exchange(sourceTenantId, "GET", "/api/service/v1/meetings/{ref}", null, ref);
     }
 
-    public Map<String, Object> listMeetings(String sourceUserId, String status) {
+    public Map<String, Object> listMeetings(String sourceTenantId, String sourceUserId, String status) {
         StringBuilder path = new StringBuilder("/api/service/v1/meetings?sourceUserId={sourceUserId}");
         if (status != null && !status.isBlank()) {
             path.append("&status={status}");
-            return exchange("GET", path.toString(), null, sourceUserId, status);
+            return exchange(sourceTenantId, "GET", path.toString(), null, sourceUserId, status);
         }
-        return exchange("GET", path.toString(), null, sourceUserId);
+        return exchange(sourceTenantId, "GET", path.toString(), null, sourceUserId);
     }
 
-    public Map<String, Object> cancelMeeting(String ref, String sourceUserId) {
-        return exchange("POST", "/api/service/v1/meetings/{ref}/cancel", Map.of("sourceUserId", sourceUserId), ref);
+    public Map<String, Object> cancelMeeting(String sourceTenantId, String ref, String sourceUserId) {
+        return exchange(sourceTenantId, "POST", "/api/service/v1/meetings/{ref}/cancel", Map.of("sourceUserId", sourceUserId), ref);
     }
 
-    public Map<String, Object> endMeeting(String ref, String sourceUserId) {
-        return exchange("POST", "/api/service/v1/meetings/{ref}/end", Map.of("sourceUserId", sourceUserId), ref);
+    public Map<String, Object> endMeeting(String sourceTenantId, String ref, String sourceUserId) {
+        return exchange(sourceTenantId, "POST", "/api/service/v1/meetings/{ref}/end", Map.of("sourceUserId", sourceUserId), ref);
     }
 
-    public Map<String, Object> joinToken(String ref, Map<String, Object> body) {
-        return exchange("POST", "/api/service/v1/meetings/{ref}/join-token", body, ref);
+    public Map<String, Object> joinToken(String sourceTenantId, String ref, Map<String, Object> body) {
+        return exchange(sourceTenantId, "POST", "/api/service/v1/meetings/{ref}/join-token", body, ref);
     }
 
-    private Map<String, Object> exchange(String method, String path, Map<String, Object> body, Object... vars) {
+    private Map<String, Object> exchange(String sourceTenantId, String method, String path, Map<String, Object> body, Object... vars) {
+        String tenant = sourceTenantId == null ? "" : sourceTenantId.trim();
+        if (tenant.isEmpty()) {
+            throw new ConnectMeetException("SOURCE_TENANT_REQUIRED", 500);
+        }
         try {
             RestClient.RequestHeadersSpec<?> spec = switch (method) {
                 case "GET" -> client().get().uri(path, vars);
                 case "POST" -> client().post().uri(path, vars).contentType(MediaType.APPLICATION_JSON).body(body);
                 default -> throw new IllegalStateException("unsupported method");
             };
-            String json = spec.retrieve().body(String.class);
+            String json = spec.header("X-Connect-Source-Tenant", tenant).retrieve().body(String.class);
             if (json == null || json.isBlank()) {
                 return Map.of();
             }

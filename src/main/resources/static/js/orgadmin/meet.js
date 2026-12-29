@@ -13,6 +13,22 @@
   var searchTimer = null;
   var searchResults = [];
   var activeResultIndex = -1;
+  var joinStatusEl = document.getElementById('meetJoinStatus');
+  var meetPage = document.getElementById('meetPage');
+
+  function trimSlash(value) {
+    return String(value || '').replace(/\/+$/, '');
+  }
+
+  var CONNECT_API = trimSlash(meetPage && meetPage.dataset ? meetPage.dataset.connectApiBaseUrl : '');
+  var CONNECT_APP = trimSlash(meetPage && meetPage.dataset ? meetPage.dataset.connectAppBaseUrl : '');
+  var CONNECT_APP_BASE = null;
+  try {
+    var connectUrl = new URL(CONNECT_APP);
+    if (connectUrl.protocol === 'https:' || connectUrl.protocol === 'http:') {
+      CONNECT_APP_BASE = trimSlash(connectUrl.href);
+    }
+  } catch (_) { /* CONNECT_APP_BASE stays null */ }
 
   function esc(value) {
     return String(value == null ? '' : value)
@@ -32,6 +48,74 @@
       return 'Your account or organisation is not active.';
     }
     return 'Could not load meetings. Please refresh.';
+  }
+
+  function setJoinStatus(message, isError) {
+    if (!joinStatusEl) { return; }
+    joinStatusEl.innerHTML = isError ? '<span class="text-danger">' + esc(message) + '</span>' : esc(message);
+  }
+
+  function joinMeeting(meetingCode, button) {
+    if (!CONNECT_API || !CONNECT_APP_BASE) {
+      setJoinStatus('Connect is not configured for this deployment.', true);
+      return;
+    }
+    if (!meetingCode) {
+      setJoinStatus('This meeting is not ready to join yet.', true);
+      return;
+    }
+
+    // Open the new tab synchronously from the click so popup blockers allow it.
+    // The handoff token is exchanged by POST and never goes into a URL.
+    var newTab = window.open('about:blank', '_blank');
+    if (!newTab) {
+      setJoinStatus('Popup blocked. Allow popups for this site and try again.', true);
+      return;
+    }
+    var meetingUrl = CONNECT_APP_BASE + '/meet/' + encodeURIComponent(meetingCode);
+    if (button) { button.disabled = true; }
+    setJoinStatus('Preparing secure handoff...', false);
+
+    Promise.resolve().then(function () {
+      var userId = String((window.APP && window.APP.USER_ID) || '');
+      var tenantId = String((window.APP && window.APP.ORG_ID) || '');
+      if (!userId || !tenantId) { throw new Error('Not authenticated'); }
+      return fetch(ctx + '/api/hrms/connect-handoff', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: userId, tenantId: tenantId })
+      });
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; })
+        .then(function (body) { return { ok: res.ok, body: body }; });
+    }).then(function (r) {
+      if (!r.ok) {
+        throw new Error((r.body && (r.body.message || r.body.error)) || 'HRMS handoff failed');
+      }
+      var token = r.body && r.body.handoffToken;
+      if (!token) { throw new Error('No handoff token returned'); }
+      setJoinStatus('Exchanging handoff with Connect...', false);
+      return fetch(CONNECT_API + '/api/connect/exchange-handoff', {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: token })
+      });
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; })
+        .then(function (body) { return { ok: res.ok, body: body }; });
+    }).then(function (r) {
+      if (!r.ok) {
+        throw new Error((r.body && (r.body.message || r.body.error)) || 'Connect exchange failed');
+      }
+      setJoinStatus('Opening Connect...', false);
+      // Navigate only after the exchange succeeds. Connect's cookies from the
+      // exchange authenticate the new tab on the Connect origin.
+      newTab.location.href = meetingUrl;
+    }).catch(function (error) {
+      try { newTab.close(); } catch (_) { /* ignore */ }
+      if (button) { button.disabled = false; }
+      setJoinStatus((error && error.message) ? error.message : 'Could not open the meeting.', true);
+    });
   }
 
   function isSelected(id) {
@@ -178,9 +262,14 @@
       }
       html += '<div class="d-flex flex-wrap gap-2">';
       if (m.status !== 'cancelled' && m.status !== 'ended' && !local) {
-        html += '<a class="btn btn-primary btn-sm" href="' + ctx +
-          '/org/meet/' + encodeURIComponent(m.externalMeetingRef) + '/room">' +
-          '<i class="fa-solid fa-video me-1"></i>Join</a>';
+        if (m.meetingCode) {
+          html += '<button class="btn btn-primary btn-sm" type="button" data-join data-meeting-code="' +
+            esc(m.meetingCode) + '"><i class="fa-solid fa-video me-1"></i>Join</button>';
+        } else {
+          html += '<button class="btn btn-outline-secondary btn-sm" type="button" disabled' +
+            ' title="The meeting link is not ready yet.">' +
+            '<i class="fa-solid fa-video me-1"></i>Join unavailable</button>';
+        }
       }
       if (m.myRole === 'host' && local === 'FAILED') {
         html += '<button class="btn btn-warning btn-sm" type="button" data-retry="' +
@@ -215,8 +304,13 @@
   }
 
   listEl.addEventListener('click', function (ev) {
+    var join = ev.target.closest('[data-join]');
     var retry = ev.target.closest('[data-retry]');
     var cancel = ev.target.closest('[data-cancel]');
+    if (join) {
+      joinMeeting(join.dataset.meetingCode || '', join);
+      return;
+    }
     if (retry) {
       fetch(ctx + '/api/hrms/meet/' + encodeURIComponent(retry.dataset.retry) + '/retry-sync',
         { method: 'POST', credentials: 'same-origin' }).then(load);

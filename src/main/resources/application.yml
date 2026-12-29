@@ -66,6 +66,14 @@ notification:
     from-email: ${SYSTEM_FROM_EMAIL:noreply@sellspark.com}
     from-name: ${SYSTEM_FROM_NAME:Sellspark HRMS}
 
+# Monthly leave accrual is disabled by default. Enabling it in production
+# requires explicit approval and the deployment sequence in the Phase B report.
+leave:
+  accrual:
+    scheduler:
+      enabled: ${LEAVE_ACCRUAL_SCHEDULER_ENABLED:false}
+      cron: ${LEAVE_ACCRUAL_SCHEDULER_CRON:0 0 12 1 * *}
+
 # Keep scheduled employee emails disabled unless explicitly enabled for a safe test.
 greetings:
   delivery:

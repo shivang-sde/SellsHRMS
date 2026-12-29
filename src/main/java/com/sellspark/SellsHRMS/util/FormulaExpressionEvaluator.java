@@ -40,31 +40,31 @@ public class FormulaExpressionEvaluator {
         if (formula == null || formula.isBlank())
             return 0.0;
 
-        log.info("FormulaExpressionEvaluator - Evaluating formula: '{}'", formula);
-        log.info("FormulaExpressionEvaluator - Initial Context keys: {}", context.keySet());
+        log.debug("FormulaExpressionEvaluator - Evaluating formula");
+        log.debug("FormulaExpressionEvaluator - Initial Context keys: {}", context.keySet());
 
         try {
             // Step 1️: Replace COMP: references with actual values
             String parsedFormula = replaceComponentRefs(formula, context);
-            log.info("FormulaExpressionEvaluator - After COMP replacement: '{}'", parsedFormula);
+            log.debug("FormulaExpressionEvaluator - After COMP replacement");
 
             // Step 2️: Replace missing direct tokens (e.g., BASE, BASIC, PF) with "0"
             parsedFormula = replaceMissingTokens(parsedFormula, context);
-            log.info("FormulaExpressionEvaluator - After Missing Token replacement: '{}'", parsedFormula);
+            log.debug("FormulaExpressionEvaluator - After Missing Token replacement");
 
             // Step 3️: Create safe evaluation context
             StandardEvaluationContext evalContext = new StandardEvaluationContext(context);
             evalContext.addPropertyAccessor(new MapAccessor());
             evalContext.setRootObject(context);
             Object value = parser.parseExpression(parsedFormula).getValue(evalContext);
-            log.info("FormulaExpressionEvaluator - Evaluation Result: {}", value);
+            log.debug("FormulaExpressionEvaluator - Evaluation completed");
 
             if (value instanceof Number num)
                 return num.doubleValue();
             return 0.0;
 
         } catch (SpelEvaluationException e) {
-            log.info("⚠️ Formula evaluation error ( {} ): {}", formula, e.getMessage());
+            log.debug("Formula evaluation error: {}", e.getMessage());
 
             return 0.0;
         } catch (Exception e) {

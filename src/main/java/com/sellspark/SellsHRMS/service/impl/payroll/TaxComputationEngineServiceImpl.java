@@ -9,14 +9,18 @@ import com.sellspark.SellsHRMS.repository.payroll.IncomeTaxRuleRepository;
 import com.sellspark.SellsHRMS.repository.payroll.IncomeTaxSlabRepository;
 import com.sellspark.SellsHRMS.service.payroll.TaxComputationEngineService;
 import com.sellspark.SellsHRMS.util.FormulaExpressionEvaluator;
+import com.sellspark.SellsHRMS.util.payroll.PayrollMoney;
+import com.sellspark.SellsHRMS.util.payroll.PayrollRoundingPolicy;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.Month;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -32,7 +36,6 @@ public class TaxComputationEngineServiceImpl implements TaxComputationEngineServ
 
     @Override
     public double compute(Employee employee, EmployeeSalaryAssignment assignment, double grossMonthly) {
-
         if (assignment == null || assignment.getTaxSlab() == null) {
             log.warn("⚠️ No tax slab assigned for employee {}", employee.getId());
             return 0.0;
@@ -40,25 +43,26 @@ public class TaxComputationEngineServiceImpl implements TaxComputationEngineServ
 
         IncomeTaxSlab slab = taxSlabRepository.findById(assignment.getTaxSlab().getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Tax Slab", "Id", assignment.getTaxSlab().getId()));
-        // dentify applicable tax slab for employee country/org
         String countryCode = assignment.getOrganisation().getCountryCode();
         int remainingMonths = getRemainingMonths(countryCode);
-        double annualGross = grossMonthly * remainingMonths;
+
+        BigDecimal grossMonthlyBd = PayrollMoney.fromDouble(grossMonthly);
+        BigDecimal annualGross = PayrollMoney.multiply(grossMonthlyBd, new BigDecimal(remainingMonths));
 
         String empCode = employee.getEmployeeCode();
-        log.info("📑 TDS Calculation for {}: Gross Monthly: {} | Remaining Months: {}",
-                empCode, grossMonthly, remainingMonths);
+        log.debug("TDS Calculation for employee {}: remaining months {}", employee.getId(), remainingMonths);
 
         // Apply standard exemption
-        double exemption = Optional.ofNullable(slab.getStandardExemptionLimit()).orElse(0.0);
-        double taxableIncome = Math.max(0, annualGross - exemption);
+        BigDecimal exemption = PayrollMoney.fromDouble(Optional.ofNullable(slab.getStandardExemptionLimit()).orElse(0.0));
+        BigDecimal taxableIncome = annualGross.subtract(exemption);
+        taxableIncome = PayrollMoney.max(taxableIncome, BigDecimal.ZERO);
 
-        // Apply provisional declared exemptions (future extension)
-        double declaredExemptions = getProvisionalDeclarations(employee, taxableIncome);
-        taxableIncome = Math.max(0, taxableIncome - declaredExemptions);
+        // Apply provisional declared exemptions
+        BigDecimal declaredExemptions = PayrollMoney.fromDouble(getProvisionalDeclarations(employee, taxableIncome.doubleValue()));
+        taxableIncome = taxableIncome.subtract(declaredExemptions);
+        taxableIncome = PayrollMoney.max(taxableIncome, BigDecimal.ZERO);
 
-        log.info("📑 {} Taxable Income Calc: Annualized: {} - Exemption: {} - Declarations: {} = Taxable: {}",
-                empCode, annualGross, exemption, declaredExemptions, taxableIncome);
+        log.debug("Taxable income calc for employee {}: computed", employee.getId());
 
         List<IncomeTaxRule> rules = taxRuleRepository.findByTaxSlabId(slab.getId());
         if (rules.isEmpty()) {
@@ -66,61 +70,56 @@ public class TaxComputationEngineServiceImpl implements TaxComputationEngineServ
             return 0.0;
         }
 
-        // Sort ascending by income range for deterministic calculation
+        rules = new ArrayList<>(rules);
         rules.sort(Comparator.comparing(IncomeTaxRule::getMinIncome));
 
-        // Compute tax progressively
-        double annualTax = computeTaxFromRules(rules, taxableIncome, countryCode);
+        // Compute tax progressively using BigDecimal
+        BigDecimal annualTax = computeTaxFromRules(rules, taxableIncome, countryCode);
 
         // Monthly TDS (spread over remaining months)
-        double monthlyTDS = annualTax / remainingMonths;
-        log.info("💰 [{}] AnnualGross={} | Taxable={} | AnnualTax={} | MonthlyTDS={}",
-                employee.getEmployeeCode(), annualGross, taxableIncome, annualTax, monthlyTDS);
+        BigDecimal monthlyTDS = PayrollMoney.divide(annualTax, new BigDecimal(remainingMonths),
+                PayrollRoundingPolicy.INTERMEDIATE_SCALE, PayrollRoundingPolicy.DIVISION_ROUNDING_MODE);
 
-        return roundToTwoDecimals(monthlyTDS);
+        log.debug("TDS result for employee {}: computed", employee.getId());
+
+        return PayrollMoney.toDouble(PayrollMoney.round(monthlyTDS));
     }
 
-    // ───────────────────────────────────────────────
-    // Progressive slab-based tax calculation
-    // ───────────────────────────────────────────────
-    private double computeTaxFromRules(List<IncomeTaxRule> rules, double income, String countryCode) {
-        double tax = 0.0;
+    private BigDecimal computeTaxFromRules(List<IncomeTaxRule> rules, BigDecimal income, String countryCode) {
+        BigDecimal tax = BigDecimal.ZERO;
 
         for (IncomeTaxRule rule : rules) {
-            // Optional condition support (like COUNTRY == 'IN' && income > X)
             if (rule.getCondition() != null && !rule.getCondition().isBlank()) {
-                Map<String, Object> ctx = Map.of("INCOME", income, "COUNTRY", countryCode);
+                Map<String, Object> ctx = Map.of("INCOME", income.doubleValue(), "COUNTRY", countryCode);
                 if (!FormulaExpressionEvaluator.evaluateCondition(rule.getCondition(), ctx)) {
                     continue;
                 }
             }
 
-            double min = Optional.ofNullable(rule.getMinIncome()).orElse(0.0);
-            double max = Optional.ofNullable(rule.getMaxIncome()).orElse(Double.MAX_VALUE);
+            BigDecimal min = PayrollMoney.fromDouble(Optional.ofNullable(rule.getMinIncome()).orElse(0.0));
+            BigDecimal max = PayrollMoney.fromDouble(Optional.ofNullable(rule.getMaxIncome()).orElse(Double.MAX_VALUE));
 
-            if (income > min) {
-                double taxablePortion = Math.min(income, max) - min;
-                if (taxablePortion > 0) {
-                    double taxRate = Optional.ofNullable(rule.getDeductionPercent()).orElse(0.0);
-                    double portionTax = taxablePortion * (taxRate / 100.0);
-                    tax += portionTax;
+            if (income.compareTo(min) > 0) {
+                BigDecimal taxablePortion = PayrollMoney.min(income, max).subtract(min);
+                if (taxablePortion.compareTo(BigDecimal.ZERO) > 0) {
+                    BigDecimal taxRate = PayrollMoney.fromDouble(Optional.ofNullable(rule.getDeductionPercent()).orElse(0.0));
+                    BigDecimal portionTax = PayrollMoney.multiply(taxablePortion,
+                            PayrollMoney.divide(taxRate, new BigDecimal("100"), PayrollRoundingPolicy.INTERMEDIATE_SCALE, PayrollRoundingPolicy.INTERMEDIATE_ROUNDING_MODE));
+                    tax = PayrollMoney.add(tax, portionTax);
 
-                    log.info("      ⚖️ Tax Slab Match: Range[{} - {}] | Rate: {}% | Tax for this slice: {}",
-                            min, (max == Double.MAX_VALUE ? "Above" : max), taxRate, portionTax);
+                    log.debug("Tax slab match computed");
                 }
             }
         }
         return tax;
     }
 
-    // ───────────────────────────────────────────────
-    // Placeholder — phase 2: fetch from EmployeeTaxDeclaration
-    // ───────────────────────────────────────────────
     private double getProvisionalDeclarations(Employee employee, double taxableIncome) {
         try {
             if ("IN".equalsIgnoreCase(employee.getOrganisation().getCountryCode())) {
                 // Simple assumption: 10% declared up to ₹1.5L
-                return Math.min(150000.0, taxableIncome * 0.1);
+                double declared = Math.min(150000.0, taxableIncome * 0.1);
+                return declared;
             }
         } catch (Exception e) {
             log.warn("Unable to compute provisional declarations for emp {}: {}", employee.getId(), e.getMessage());
@@ -128,28 +127,19 @@ public class TaxComputationEngineServiceImpl implements TaxComputationEngineServ
         return 0.0;
     }
 
-    // ───────────────────────────────────────────────
-    // Remaining months in financial year
-    // ───────────────────────────────────────────────
     private int getRemainingMonths(String countryCode) {
         LocalDate today = LocalDate.now();
         Month current = today.getMonth();
 
-        // India FY = Apr–Mar
         if ("IN".equalsIgnoreCase(countryCode)) {
             int currentMonth = current.getValue();
             if (currentMonth >= 4) {
-                return 12 - (currentMonth - 4); // e.g., May = 11 remaining
+                return 12 - (currentMonth - 4);
             } else {
-                return 3 - (currentMonth - 1); // Jan–Mar
+                return 3 - (currentMonth - 1);
             }
         }
 
-        // Default: calendar year
         return 12 - current.getValue() + 1;
-    }
-
-    private double roundToTwoDecimals(double value) {
-        return Math.round(value * 100.0) / 100.0;
     }
 }

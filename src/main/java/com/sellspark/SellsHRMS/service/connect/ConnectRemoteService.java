@@ -111,6 +111,11 @@ public class ConnectRemoteService {
         return String.valueOf(principal.getId());
     }
 
+    /** The tenant sent to Connect is always the authenticated principal's organisation. */
+    private static String sourceTenantId(UserPrincipal principal) {
+        return String.valueOf(principal.getOrganisationId());
+    }
+
     private ConnectRemoteConsentSigner requireSigner() {
         ConnectRemoteConsentSigner signer = signerProvider.getIfAvailable();
         if (signer == null) {
@@ -124,7 +129,7 @@ public class ConnectRemoteService {
         requireEligible(principal);
         requireView(principal);
         requireConfigured();
-        Map<String, Object> remote = call(() -> connect.eligible());
+        Map<String, Object> remote = call(() -> connect.eligible(sourceTenantId(principal)));
         Map<String, Object> out = new LinkedHashMap<>(remote);
         out.put("canView", true);
         out.put("canControl", principal.hasPermission(PERM_CONTROL));
@@ -136,7 +141,7 @@ public class ConnectRemoteService {
         requireEligible(principal);
         requireView(principal);
         requireConfigured();
-        Map<String, Object> remote = call(() -> connect.listMine(sourceUserId(principal)));
+        Map<String, Object> remote = call(() -> connect.listMine(sourceTenantId(principal), sourceUserId(principal)));
         Map<String, Object> out = new LinkedHashMap<>();
         List<Object> rows = new ArrayList<>();
         Object listObj = remote.get("sessions");
@@ -194,7 +199,7 @@ public class ConnectRemoteService {
         body.put("requestedAccess", "view");
 
         try {
-            Map<String, Object> created = connect.create(body);
+            Map<String, Object> created = connect.create(sourceTenantId(principal), body);
             applyRemote(row, created);
             sessions.save(row);
             Map<String, Object> out = new LinkedHashMap<>(created);
@@ -216,7 +221,7 @@ public class ConnectRemoteService {
         requireConfigured();
         // Any party may read its own session (the employee needs this for the
         // consent screen, without holding remote.view). Non-parties fail closed.
-        Map<String, Object> remote = call(() -> connect.get(ref));
+        Map<String, Object> remote = call(() -> connect.get(sourceTenantId(principal), ref));
         requireParty(principal, remote);
         Map<String, Object> out = new LinkedHashMap<>(remote);
         out.put("canView", principal.hasPermission(PERM_VIEW));
@@ -232,19 +237,19 @@ public class ConnectRemoteService {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("sourceUserId", sourceUserId(principal));
         if (device != null && !device.isBlank()) body.put("device", device);
-        return call(() -> connect.viewToken(ref, body));
+        return call(() -> connect.viewToken(sourceTenantId(principal), ref, body));
     }
 
     @Transactional(readOnly = true)
     public Map<String, Object> presenterToken(UserPrincipal principal, String ref, String device) {
         requireEligible(principal);
         requireConfigured();
-        Map<String, Object> session = call(() -> connect.get(ref));
+        Map<String, Object> session = call(() -> connect.get(sourceTenantId(principal), ref));
         requireEmployee(principal, session);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("sourceUserId", sourceUserId(principal));
         if (device != null && !device.isBlank()) body.put("device", device);
-        return call(() -> connect.presenterToken(ref, body));
+        return call(() -> connect.presenterToken(sourceTenantId(principal), ref, body));
     }
 
     @Transactional
@@ -253,7 +258,7 @@ public class ConnectRemoteService {
         requireControl(principal);
         requireConfigured();
         Map<String, Object> body = Map.of("sourceUserId", sourceUserId(principal));
-        Map<String, Object> result = call(() -> connect.requestControl(ref, body));
+        Map<String, Object> result = call(() -> connect.requestControl(sourceTenantId(principal), ref, body));
         syncLocal(principal, ref, result);
         return result;
     }
@@ -266,7 +271,7 @@ public class ConnectRemoteService {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("sourceUserId", sourceUserId(principal));
         if (device != null && !device.isBlank()) body.put("device", device);
-        return call(() -> connect.controlToken(ref, body));
+        return call(() -> connect.controlToken(sourceTenantId(principal), ref, body));
     }
 
     /**
@@ -288,7 +293,7 @@ public class ConnectRemoteService {
             throw new RemoteException("invalid_request", HttpStatus.BAD_REQUEST);
         }
 
-        Map<String, Object> session = call(() -> connect.get(ref));
+        Map<String, Object> session = call(() -> connect.get(sourceTenantId(principal), ref));
         requireEmployee(principal, session);
         String deviceId = string(session.get("deviceId"));
         if (deviceId == null || deviceId.isBlank()) {
@@ -314,11 +319,11 @@ public class ConnectRemoteService {
         Map<String, Object> body = Map.of("assertion", assertion);
         Map<String, Object> result;
         if ("view".equals(access)) {
-            result = call(() -> connect.consentView(ref, body));
+            result = call(() -> connect.consentView(sourceTenantId(principal), ref, body));
         } else if ("withdraw".equals(decision)) {
-            result = call(() -> connect.withdraw(ref, body));
+            result = call(() -> connect.withdraw(sourceTenantId(principal), ref, body));
         } else {
-            result = call(() -> connect.consentControl(ref, body));
+            result = call(() -> connect.consentControl(sourceTenantId(principal), ref, body));
         }
         syncLocal(principal, ref, result.get("session") instanceof Map<?, ?> ? cast(result.get("session")) : result);
         return result;
@@ -328,10 +333,10 @@ public class ConnectRemoteService {
     public Map<String, Object> deviceDisconnected(UserPrincipal principal, String ref) {
         requireEligible(principal);
         requireConfigured();
-        Map<String, Object> session = call(() -> connect.get(ref));
+        Map<String, Object> session = call(() -> connect.get(sourceTenantId(principal), ref));
         requireEmployee(principal, session);
         Map<String, Object> body = Map.of("sourceUserId", sourceUserId(principal));
-        Map<String, Object> result = call(() -> connect.deviceDisconnected(ref, body));
+        Map<String, Object> result = call(() -> connect.deviceDisconnected(sourceTenantId(principal), ref, body));
         syncLocal(principal, ref, unwrapSession(result));
         return result;
     }
@@ -340,7 +345,7 @@ public class ConnectRemoteService {
     public Map<String, Object> end(UserPrincipal principal, String ref) {
         requireEligible(principal);
         requireConfigured();
-        Map<String, Object> session = call(() -> connect.get(ref));
+        Map<String, Object> session = call(() -> connect.get(sourceTenantId(principal), ref));
         requireParty(principal, session);
         // The employee may always end its own session; the requester needs remote.view.
         if (!principal.hasPermission(PERM_VIEW)
@@ -348,7 +353,7 @@ public class ConnectRemoteService {
             throw new RemoteException("forbidden", HttpStatus.FORBIDDEN);
         }
         Map<String, Object> body = Map.of("sourceUserId", sourceUserId(principal));
-        Map<String, Object> result = call(() -> connect.end(ref, body));
+        Map<String, Object> result = call(() -> connect.end(sourceTenantId(principal), ref, body));
         syncLocal(principal, ref, unwrapSession(result));
         return result;
     }
@@ -363,12 +368,12 @@ public class ConnectRemoteService {
         requireEligible(principal);
         requireView(principal);
         requireConfigured();
-        Map<String, Object> session = call(() -> connect.get(ref));
+        Map<String, Object> session = call(() -> connect.get(sourceTenantId(principal), ref));
         requireParty(principal, session);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("sourceUserId", sourceUserId(principal));
         if (reason != null && !reason.isBlank()) body.put("reason", reason.trim().substring(0, Math.min(191, reason.trim().length())));
-        Map<String, Object> result = call(() -> connect.terminate(ref, body));
+        Map<String, Object> result = call(() -> connect.terminate(sourceTenantId(principal), ref, body));
         syncLocal(principal, ref, unwrapSession(result));
         return result;
     }
@@ -378,9 +383,9 @@ public class ConnectRemoteService {
         requireEligible(principal);
         requireView(principal);
         requireConfigured();
-        Map<String, Object> session = call(() -> connect.get(ref));
+        Map<String, Object> session = call(() -> connect.get(sourceTenantId(principal), ref));
         requireParty(principal, session);
-        return call(() -> connect.audit(ref, sourceUserId(principal)));
+        return call(() -> connect.audit(sourceTenantId(principal), ref, sourceUserId(principal)));
     }
 
     // ── helpers ──

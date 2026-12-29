@@ -51,11 +51,11 @@ class ConnectMeetControllerTest {
                 .thenReturn(List.of());
         ConnectMeetClient connect = mock(ConnectMeetClient.class);
         when(connect.configured()).thenReturn(true);
-        when(connect.listMeetings(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any()))
+        when(connect.listMeetings(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any()))
                 .thenReturn(Map.of("meetings", List.of()));
-        when(connect.joinToken(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyMap()))
+        when(connect.joinToken(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyMap()))
                 .thenReturn(Map.of("token", "jwt-token", "role", "attendee", "url", "ws://x"));
-        when(connect.createMeeting(org.mockito.ArgumentMatchers.anyMap()))
+        when(connect.createMeeting(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyMap()))
                 .thenReturn(Map.of("status", "scheduled", "externalMeetingRef", "HRMS-MEET-x"));
 
         ConnectMeetService service = new ConnectMeetService(meetings, organisations, connect);

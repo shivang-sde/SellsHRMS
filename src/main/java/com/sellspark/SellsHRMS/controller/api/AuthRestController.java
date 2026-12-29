@@ -86,6 +86,21 @@ public class AuthRestController {
         }
 
         if (loginOtpAuthenticationService.isOtpRequired(principal)) {
+            // Preserve the desktop binding across the session invalidation that
+            // follows, but only for the same account (or a fresh session). A
+            // different account logging in must not inherit a prior binding.
+            HttpSession oldSession = httpRequest.getSession(false);
+            Long existingUserId = (oldSession != null) ? (Long) oldSession.getAttribute("USER_ID") : null;
+            boolean preserveDesktopBinding = (existingUserId == null || existingUserId.equals(principal.getId()));
+
+            java.util.Map<String, Object> preservedDesktopBinding = new java.util.HashMap<>();
+            if (preserveDesktopBinding && oldSession != null) {
+                for (String k : DESKTOP_BINDING_KEYS) {
+                    Object v = oldSession.getAttribute(k);
+                    if (v != null) preservedDesktopBinding.put(k, v);
+                }
+            }
+
             clearExistingAuthentication(httpRequest);
             var issue = loginOtpAuthenticationService.initiate(principal);
             if (issue == null) {
@@ -93,6 +108,11 @@ public class AuthRestController {
                         .body(Map.of("error", "Unable to start login verification. Please try again."));
             }
             HttpSession pendingSession = httpRequest.getSession(true);
+            if (preserveDesktopBinding) {
+                for (java.util.Map.Entry<String, Object> e : preservedDesktopBinding.entrySet()) {
+                    pendingSession.setAttribute(e.getKey(), e.getValue());
+                }
+            }
             pendingSession.setAttribute(PENDING_LOGIN_CHALLENGE,
                     new PendingLoginChallenge(principal.getId(), principal.getOrganisationId(),
                             issue.challengeId(), issue.challengeExpiresAt()));
@@ -104,6 +124,18 @@ public class AuthRestController {
                     "resendAfterSeconds", Math.max(0,
                             java.time.Duration.between(java.time.LocalDateTime.now(),
                                     issue.resendAvailableAt()).toSeconds())));
+        }
+
+        // Do not let a desktop binding created for another account survive a
+        // login by a different account in the same browser session.
+        HttpSession existingSession = httpRequest.getSession(false);
+        if (existingSession != null) {
+            Long existingUserId = (Long) existingSession.getAttribute("USER_ID");
+            if (existingUserId != null && !existingUserId.equals(principal.getId())) {
+                for (String k : DESKTOP_BINDING_KEYS) {
+                    existingSession.removeAttribute(k);
+                }
+            }
         }
 
         principal = authService.authenticateVerifiedUser(principal.getId(), httpRequest);
@@ -147,6 +179,8 @@ public class AuthRestController {
                     .body(Map.of("error", "Login verification is no longer valid. Start again."));
         }
 
+        // Preserve desktop binding across session rotation during OTP completion.
+        HttpSession pendingSession = session;
         session.removeAttribute(PENDING_LOGIN_CHALLENGE);
         UserPrincipal principal = loginOtpAuthenticationService.completeAfterOtp(challenge, httpRequest);
         if (principal == null) {
@@ -157,6 +191,7 @@ public class AuthRestController {
         HttpSession authenticatedSession = httpRequest.getSession(false);
         if (authenticatedSession != null) {
             authenticatedSession.setAttribute("OrgId", principal.getOrganisationId());
+            copyDesktopBinding(pendingSession, authenticatedSession);
         }
         return ResponseEntity.ok(toLoginResponse(principal, authenticatedSession));
     }
@@ -281,6 +316,17 @@ public class AuthRestController {
         HttpSession existing = request.getSession(false);
         if (existing != null) {
             existing.invalidate();
+        }
+    }
+
+    private static final String[] DESKTOP_BINDING_KEYS = {
+            "CONNECT_DESKTOP_ATTEMPT_ID", "CONNECT_DESKTOP_STATE", "CONNECT_DESKTOP_SOURCE" };
+
+    private void copyDesktopBinding(HttpSession from, HttpSession to) {
+        if (from == null || to == null || from == to) return;
+        for (String k : DESKTOP_BINDING_KEYS) {
+            Object v = from.getAttribute(k);
+            if (v != null) to.setAttribute(k, v);
         }
     }
 

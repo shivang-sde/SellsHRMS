@@ -71,7 +71,7 @@ class ConnectMeetServiceTest {
                     assertThat(ex.getCode()).isEqualTo("forbidden");
                     assertThat(ex.getStatus()).isEqualTo(HttpStatus.FORBIDDEN);
                 });
-        verify(connect, never()).createMeeting(anyMap());
+        verify(connect, never()).createMeeting(anyString(), anyMap());
     }
 
     @Test
@@ -90,12 +90,12 @@ class ConnectMeetServiceTest {
         assertThatThrownBy(() -> service.list(admin(), null))
                 .isInstanceOfSatisfying(ConnectMeetService.MeetException.class, ex ->
                         assertThat(ex.getCode()).isEqualTo("principal_ineligible"));
-        verify(connect, never()).listMeetings(anyString(), any());
+        verify(connect, never()).listMeetings(anyString(), anyString(), any());
     }
 
     @Test
     void createPersistsPendingThenSyncsAndReturnsRemoteMeeting() {
-        when(connect.createMeeting(anyMap())).thenReturn(Map.of(
+        when(connect.createMeeting(eq("10"), anyMap())).thenReturn(Map.of(
                 "externalMeetingRef", "HRMS-MEET-x", "status", "scheduled",
                 "connectMeetingId", "m-1", "meetingCode", "abc-def", "version", 1));
         Map<String, Object> out = service.create(admin(), Map.of("title", "Team sync"));
@@ -106,7 +106,7 @@ class ConnectMeetServiceTest {
 
     @Test
     void createFailureIsNotFalseSuccess() {
-        when(connect.createMeeting(anyMap())).thenThrow(
+        when(connect.createMeeting(eq("10"), anyMap())).thenThrow(
                 new ConnectMeetClient.ConnectMeetException("SOURCE_USER_UNMAPPED", 403));
         assertThatThrownBy(() -> service.create(admin(), Map.of("title", "Team sync")))
                 .isInstanceOfSatisfying(ConnectMeetService.MeetException.class, ex ->
@@ -123,15 +123,98 @@ class ConnectMeetServiceTest {
 
     @Test
     void joinTokenUsesAuthenticatedIdentityOnly() {
-        when(connect.joinToken(eq("HRMS-MEET-x"), anyMap())).thenReturn(Map.of("token", "jwt", "role", "host"));
+        when(connect.joinToken(eq("10"), eq("HRMS-MEET-x"), anyMap())).thenReturn(Map.of("token", "jwt", "role", "host"));
         Map<String, Object> out = service.joinToken(admin(), "HRMS-MEET-x", "browser1");
         assertThat(out.get("role")).isEqualTo("host");
     }
 
-    @Test
+        @Test
     void invalidTitleIsRejected() {
         assertThatThrownBy(() -> service.create(admin(), Map.of("title", "x")))
-                .isInstanceOfSatisfying(ConnectMeetService.MeetException.class, ex ->
-                        assertThat(ex.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST));
+                .isInstanceOfSatisfying(ConnectMeetService.MeetException.class,
+                        ex -> assertThat(ex.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST));
+    }
+
+    @Test
+    void listSendsPrincipalOrganisationIdAsSourceTenant() {
+        when(connect.listMeetings(eq("10"), eq("7"), eq("scheduled"))).thenReturn(Map.of("meetings", List.of()));
+        service.list(admin(), "scheduled");
+        verify(connect).listMeetings("10", "7", "scheduled");
+    }
+
+    @Test
+    void createSendsPrincipalOrganisationIdEvenWhenInputNamesAnotherTenant() {
+        when(connect.createMeeting(eq("10"), anyMap())).thenReturn(Map.of(
+                "externalMeetingRef", "HRMS-MEET-x", "status", "scheduled"));
+        service.create(admin(), Map.of(
+                "title", "Team sync", "organisationId", 99, "sourceTenantId", "99", "tenantId", "99"));
+        verify(connect).createMeeting(eq("10"), anyMap());
+    }
+
+    @Test
+    void joinTokenSendsPrincipalOrganisationIdAsSourceTenant() {
+        when(connect.joinToken(eq("10"), eq("HRMS-MEET-x"), anyMap())).thenReturn(Map.of("token", "jwt", "role", "host"));
+        service.joinToken(admin(), "HRMS-MEET-x", "browser1");
+        verify(connect).joinToken(eq("10"), eq("HRMS-MEET-x"), anyMap());
+    }
+
+    @Test
+    void retrieveBackfillsLegacyMeetingCodeWithoutCreatingMeeting() {
+        HrmsConnectMeeting row = HrmsConnectMeeting.builder()
+                .organisationId(10L).createdByUserId(7L).externalRef("HRMS-MEET-x")
+                .title("Legacy").syncStatus(HrmsConnectMeeting.SYNC_SYNCED).build();
+        when(meetings.findByExternalRef("HRMS-MEET-x")).thenReturn(Optional.of(row));
+        when(connect.getMeeting("10", "HRMS-MEET-x")).thenReturn(Map.of(
+                "externalMeetingRef", "HRMS-MEET-x", "status", "scheduled",
+                "meetingCode", "abc-defg-hij"));
+
+        Map<String, Object> out = service.retrieve(admin(), "HRMS-MEET-x");
+
+        assertThat(out.get("meetingCode")).isEqualTo("abc-defg-hij");
+        assertThat(row.getMeetingCode()).isEqualTo("abc-defg-hij");
+        verify(meetings).save(row);
+        verify(connect, never()).createMeeting(anyString(), anyMap());
+    }
+
+    @Test
+    void retrieveDoesNotOverwriteExistingMeetingCode() {
+        HrmsConnectMeeting row = HrmsConnectMeeting.builder()
+                .organisationId(10L).createdByUserId(7L).externalRef("HRMS-MEET-x")
+                .title("Existing").meetingCode("abc-defg-hij")
+                .syncStatus(HrmsConnectMeeting.SYNC_SYNCED).build();
+        when(meetings.findByExternalRef("HRMS-MEET-x")).thenReturn(Optional.of(row));
+        when(connect.getMeeting("10", "HRMS-MEET-x")).thenReturn(Map.of(
+                "externalMeetingRef", "HRMS-MEET-x", "status", "scheduled",
+                "meetingCode", "zzz-yyyy-xxx"));
+
+        service.retrieve(admin(), "HRMS-MEET-x");
+
+        assertThat(row.getMeetingCode()).isEqualTo("abc-defg-hij");
+        verify(meetings, never()).save(any(HrmsConnectMeeting.class));
+    }
+
+    @Test
+    void listKeepsPendingAndFailedRowsWithoutMeetingCode() {
+        HrmsConnectMeeting pending = HrmsConnectMeeting.builder()
+                .organisationId(10L).createdByUserId(7L).externalRef("HRMS-MEET-p")
+                .title("Pending").syncStatus(HrmsConnectMeeting.SYNC_PENDING).build();
+        HrmsConnectMeeting failed = HrmsConnectMeeting.builder()
+                .organisationId(10L).createdByUserId(7L).externalRef("HRMS-MEET-f")
+                .title("Failed").syncStatus(HrmsConnectMeeting.SYNC_FAILED).build();
+        when(meetings.findByOrganisationIdAndSyncStatusInOrderByCreatedAtDesc(eq(10L), any()))
+                .thenReturn(List.of(pending, failed));
+        when(connect.listMeetings(eq("10"), eq("7"), org.mockito.ArgumentMatchers.isNull()))
+                .thenReturn(Map.of("meetings", List.of()));
+
+        Map<String, Object> out = service.list(admin(), null);
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) out.get("meetings");
+        assertThat(rows).hasSize(2);
+        assertThat(rows).allSatisfy(row -> {
+            assertThat(row.get("localSyncStatus")).isIn("PENDING", "FAILED");
+            assertThat(row).doesNotContainKey("meetingCode");
+        });
+        verify(connect, never()).createMeeting(anyString(), anyMap());
     }
 }

@@ -67,74 +67,78 @@ public class ConnectRemoteClient {
         return restClient;
     }
 
-    public Map<String, Object> eligible() {
-        return exchange("GET", "/api/service/v1/remote/eligible", null);
+    public Map<String, Object> eligible(String sourceTenantId) {
+        return exchange(sourceTenantId, "GET", "/api/service/v1/remote/eligible", null);
     }
 
-    public Map<String, Object> create(Map<String, Object> body) {
-        return exchange("POST", BASE, body);
+    public Map<String, Object> create(String sourceTenantId, Map<String, Object> body) {
+        return exchange(sourceTenantId, "POST", BASE, body);
     }
 
-    public Map<String, Object> get(String ref) {
-        return exchange("GET", BASE + "/{ref}", null, ref);
+    public Map<String, Object> get(String sourceTenantId, String ref) {
+        return exchange(sourceTenantId, "GET", BASE + "/{ref}", null, ref);
     }
 
-    public Map<String, Object> listMine(String sourceUserId) {
-        return exchange("GET", BASE + "?sourceUserId={sourceUserId}", null, sourceUserId);
+    public Map<String, Object> listMine(String sourceTenantId, String sourceUserId) {
+        return exchange(sourceTenantId, "GET", BASE + "?sourceUserId={sourceUserId}", null, sourceUserId);
     }
 
-    public Map<String, Object> viewToken(String ref, Map<String, Object> body) {
-        return exchange("POST", BASE + "/{ref}/view-token", body, ref);
+    public Map<String, Object> viewToken(String sourceTenantId, String ref, Map<String, Object> body) {
+        return exchange(sourceTenantId, "POST", BASE + "/{ref}/view-token", body, ref);
     }
 
-    public Map<String, Object> presenterToken(String ref, Map<String, Object> body) {
-        return exchange("POST", BASE + "/{ref}/presenter-token", body, ref);
+    public Map<String, Object> presenterToken(String sourceTenantId, String ref, Map<String, Object> body) {
+        return exchange(sourceTenantId, "POST", BASE + "/{ref}/presenter-token", body, ref);
     }
 
-    public Map<String, Object> consentView(String ref, Map<String, Object> body) {
-        return exchange("POST", BASE + "/{ref}/consent/view", body, ref);
+    public Map<String, Object> consentView(String sourceTenantId, String ref, Map<String, Object> body) {
+        return exchange(sourceTenantId, "POST", BASE + "/{ref}/consent/view", body, ref);
     }
 
-    public Map<String, Object> requestControl(String ref, Map<String, Object> body) {
-        return exchange("POST", BASE + "/{ref}/control-request", body, ref);
+    public Map<String, Object> requestControl(String sourceTenantId, String ref, Map<String, Object> body) {
+        return exchange(sourceTenantId, "POST", BASE + "/{ref}/control-request", body, ref);
     }
 
-    public Map<String, Object> consentControl(String ref, Map<String, Object> body) {
-        return exchange("POST", BASE + "/{ref}/consent/control", body, ref);
+    public Map<String, Object> consentControl(String sourceTenantId, String ref, Map<String, Object> body) {
+        return exchange(sourceTenantId, "POST", BASE + "/{ref}/consent/control", body, ref);
     }
 
-    public Map<String, Object> controlToken(String ref, Map<String, Object> body) {
-        return exchange("POST", BASE + "/{ref}/control-token", body, ref);
+    public Map<String, Object> controlToken(String sourceTenantId, String ref, Map<String, Object> body) {
+        return exchange(sourceTenantId, "POST", BASE + "/{ref}/control-token", body, ref);
     }
 
-    public Map<String, Object> withdraw(String ref, Map<String, Object> body) {
-        return exchange("POST", BASE + "/{ref}/withdraw-consent", body, ref);
+    public Map<String, Object> withdraw(String sourceTenantId, String ref, Map<String, Object> body) {
+        return exchange(sourceTenantId, "POST", BASE + "/{ref}/withdraw-consent", body, ref);
     }
 
-    public Map<String, Object> deviceDisconnected(String ref, Map<String, Object> body) {
-        return exchange("POST", BASE + "/{ref}/device-disconnected", body, ref);
+    public Map<String, Object> deviceDisconnected(String sourceTenantId, String ref, Map<String, Object> body) {
+        return exchange(sourceTenantId, "POST", BASE + "/{ref}/device-disconnected", body, ref);
     }
 
-    public Map<String, Object> end(String ref, Map<String, Object> body) {
-        return exchange("POST", BASE + "/{ref}/end", body, ref);
+    public Map<String, Object> end(String sourceTenantId, String ref, Map<String, Object> body) {
+        return exchange(sourceTenantId, "POST", BASE + "/{ref}/end", body, ref);
     }
 
-    public Map<String, Object> terminate(String ref, Map<String, Object> body) {
-        return exchange("POST", BASE + "/{ref}/terminate", body, ref);
+    public Map<String, Object> terminate(String sourceTenantId, String ref, Map<String, Object> body) {
+        return exchange(sourceTenantId, "POST", BASE + "/{ref}/terminate", body, ref);
     }
 
-    public Map<String, Object> audit(String ref, String sourceUserId) {
-        return exchange("GET", BASE + "/{ref}/audit?sourceUserId={sourceUserId}", null, ref, sourceUserId);
+    public Map<String, Object> audit(String sourceTenantId, String ref, String sourceUserId) {
+        return exchange(sourceTenantId, "GET", BASE + "/{ref}/audit?sourceUserId={sourceUserId}", null, ref, sourceUserId);
     }
 
-    private Map<String, Object> exchange(String method, String path, Map<String, Object> body, Object... vars) {
+    private Map<String, Object> exchange(String sourceTenantId, String method, String path, Map<String, Object> body, Object... vars) {
+        String tenant = sourceTenantId == null ? "" : sourceTenantId.trim();
+        if (tenant.isEmpty()) {
+            throw new ConnectRemoteException("SOURCE_TENANT_REQUIRED", 500);
+        }
         try {
             RestClient.RequestHeadersSpec<?> spec = switch (method) {
                 case "GET" -> client().get().uri(path, vars);
                 case "POST" -> client().post().uri(path, vars).contentType(MediaType.APPLICATION_JSON).body(body);
                 default -> throw new IllegalStateException("unsupported method");
             };
-            String json = spec.retrieve().body(String.class);
+            String json = spec.header("X-Connect-Source-Tenant", tenant).retrieve().body(String.class);
             if (json == null || json.isBlank()) {
                 return Map.of();
             }

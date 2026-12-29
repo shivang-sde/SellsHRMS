@@ -55,6 +55,36 @@ public interface EmployeeLeaveBalanceRepository extends JpaRepository<EmployeeLe
 
     List<EmployeeLeaveBalance> findByOrganisationIdAndLeaveYear(Long orgId, String leaveYear);
 
+    /**
+     * Active monthly-accrual candidates for one organisation/leave-year.
+     * Non-active balances, employees and leave types are filtered out before
+     * locking so a run never locks or credits rows it is not eligible to change.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT b FROM EmployeeLeaveBalance b JOIN FETCH b.employee e JOIN FETCH b.leaveType lt "
+            + "WHERE b.organisation.id = :orgId AND b.leaveYear = :leaveYear "
+            + "AND b.balanceStatus = :balanceStatus AND e.organisation.id = :orgId "
+            + "AND e.deleted = false AND e.status = :employeeStatus "
+            + "AND lt.organisation.id = :orgId AND lt.isActive = true AND lt.accrualMethod = :accrualMethod "
+            + "ORDER BY b.id")
+    List<EmployeeLeaveBalance> findAccruableForUpdate(@Param("orgId") Long orgId,
+            @Param("leaveYear") String leaveYear,
+            @Param("balanceStatus") EmployeeLeaveBalance.BalanceStatus balanceStatus,
+            @Param("employeeStatus") Employee.EmployeeStatus employeeStatus,
+            @Param("accrualMethod") LeaveType.AccrualMethod accrualMethod);
+
+    @Query("SELECT b FROM EmployeeLeaveBalance b JOIN FETCH b.employee e JOIN FETCH b.leaveType lt "
+            + "WHERE b.organisation.id = :orgId AND b.leaveYear = :leaveYear "
+            + "AND b.balanceStatus = :balanceStatus AND e.organisation.id = :orgId "
+            + "AND e.deleted = false AND e.status = :employeeStatus "
+            + "AND lt.organisation.id = :orgId AND lt.isActive = true AND lt.accrualMethod = :accrualMethod "
+            + "ORDER BY b.id")
+    List<EmployeeLeaveBalance> findAccruable(@Param("orgId") Long orgId,
+            @Param("leaveYear") String leaveYear,
+            @Param("balanceStatus") EmployeeLeaveBalance.BalanceStatus balanceStatus,
+            @Param("employeeStatus") Employee.EmployeeStatus employeeStatus,
+            @Param("accrualMethod") LeaveType.AccrualMethod accrualMethod);
+
     @Query("SELECT DISTINCT b.leaveYear FROM EmployeeLeaveBalance b " +
             "WHERE b.organisation.id = :orgId AND b.leaveYear IS NOT NULL AND b.leaveYear <> ''")
     List<String> findDistinctLeaveYearsByOrganisationId(@Param("orgId") Long orgId);

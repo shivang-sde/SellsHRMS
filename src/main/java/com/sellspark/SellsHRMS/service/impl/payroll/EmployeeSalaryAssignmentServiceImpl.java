@@ -50,7 +50,7 @@ public class EmployeeSalaryAssignmentServiceImpl implements EmployeeSalaryAssign
     // ---------------- CREATE (Assign) ----------------
     @Override
     public EmployeeSalaryAssignmentDTO assignSalaryStructure(EmployeeSalaryAssignmentDTO dto) {
-        log.info("inside service impl {}", dto);
+        log.debug("Salary assignment request received");
         Employee employee = employeeRepository.findById(dto.getEmployeeId())
                 .orElseThrow(() -> new ResourceNotFoundException("Employee not found"));
         Organisation org = organisationRepository.findById(dto.getOrganisationId())
@@ -69,7 +69,7 @@ public class EmployeeSalaryAssignmentServiceImpl implements EmployeeSalaryAssign
         assignment.setSalaryStructure(structure);
         assignment.setTaxSlab(taxSlab);
 
-        log.info("emp slry assign new {}", employee.getFirstName());
+        log.debug("Salary assignment created for employee {}", employee.getId());
         /*
          * ----------- Futre Implementation -------------------
          * 
@@ -233,7 +233,7 @@ public class EmployeeSalaryAssignmentServiceImpl implements EmployeeSalaryAssign
             // Use existing FormulaExpressionEvaluator logic here
             log.info("Baseline Calc: Processing Component {} ({}) with context keys {}", comp.getName(), comp.getAbbreviation(), context.keySet());
             double amount = payrollCalculationService.computeComponentAmount(comp, context);
-            log.info("Baseline Calc: Evaluated Component {} ({}) -> Amount: {}", comp.getName(), comp.getAbbreviation(), amount);
+            log.debug("Baseline calc: component {} evaluated", comp.getAbbreviation());
             
             context.put(comp.getAbbreviation(), amount);
             context.put("COMP:" + comp.getAbbreviation(), amount);

@@ -56,26 +56,26 @@ class ConnectRemoteControllerTest {
 
         ConnectRemoteClient connect = mock(ConnectRemoteClient.class);
         when(connect.configured()).thenReturn(true);
-        when(connect.eligible()).thenReturn(Map.of("employees", java.util.List.of(), "total", 0));
-        when(connect.listMine(anyString())).thenReturn(Map.of("sessions", java.util.List.of()));
-        when(connect.create(anyMap())).thenReturn(Map.of(
+        when(connect.eligible(anyString())).thenReturn(Map.of("employees", java.util.List.of(), "total", 0));
+        when(connect.listMine(anyString(), anyString())).thenReturn(Map.of("sessions", java.util.List.of()));
+        when(connect.create(anyString(), anyMap())).thenReturn(Map.of(
                 "externalRemoteRef", "HRMS-REMOTE-x", "status", "PENDING_EMPLOYEE_CONSENT",
                 "requesterSourceUserId", "7", "employeeSourceUserId", "8",
                 "deviceId", "laptop-1", "connectMeetingId", "m-1"));
-        when(connect.get(anyString())).thenReturn(Map.of(
+        when(connect.get(anyString(), anyString())).thenReturn(Map.of(
                 "externalRemoteRef", "HRMS-REMOTE-x", "status", "VIEW_ACTIVE",
                 "sourceTenantId", "org-1",
                 "requesterSourceUserId", "7", "employeeSourceUserId", "8",
                 "deviceId", "laptop-1", "viewStatus", "ACTIVE", "controlStatus", "NONE"));
-        when(connect.viewToken(anyString(), anyMap()))
+        when(connect.viewToken(anyString(), anyString(), anyMap()))
                 .thenReturn(Map.of("token", "jwt-view", "role", "viewer", "mode", "view"));
-        when(connect.terminate(anyString(), anyMap()))
+        when(connect.terminate(anyString(), anyString(), anyMap()))
                 .thenReturn(Map.of("session", Map.of("status", "TERMINATED"), "alreadyTerminated", false));
 
         ConnectRemoteConsentSigner signer = mock(ConnectRemoteConsentSigner.class);
         when(signer.sign(any(UserPrincipal.class), anyString(), anyString(), anyString(), anyString(), anyString()))
                 .thenReturn("assertion-value");
-        when(connect.consentView(anyString(), anyMap()))
+        when(connect.consentView(anyString(), anyString(), anyMap()))
                 .thenReturn(Map.of("session", Map.of("status", "VIEW_ACTIVE")));
 
         @SuppressWarnings("unchecked")

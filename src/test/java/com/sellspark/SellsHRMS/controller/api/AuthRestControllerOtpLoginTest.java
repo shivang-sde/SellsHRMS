@@ -96,4 +96,47 @@ class AuthRestControllerOtpLoginTest {
         assertFalse(body.containsValue("004219"));
         verify(authService, never()).authenticateVerifiedUser(USER_ID, request);
     }
+
+    @Test
+    void otpLoginPreservesDesktopBinding() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setSession(new org.springframework.mock.web.MockHttpSession());
+        request.getSession().setAttribute("CONNECT_DESKTOP_ATTEMPT_ID", "att1");
+        when(authService.verifyPassword("person@example.test", "password")).thenReturn(principal);
+        when(loginOtpAuthenticationService.isOtpRequired(principal)).thenReturn(true);
+        when(loginOtpAuthenticationService.initiate(principal)).thenReturn(
+                new OtpService.LoginOtpIssue("internal-challenge", "004219",
+                        LocalDateTime.now().plusMinutes(5), LocalDateTime.now().plusMinutes(10),
+                        LocalDateTime.now().plusSeconds(60)));
+
+        ResponseEntity<?> response = controller.login(
+                LoginRequest.builder().email("person@example.test").password("password").build(),
+                request);
+
+        assertTrue(response.getStatusCode().is2xxSuccessful());
+        org.junit.jupiter.api.Assertions.assertEquals("att1",
+                request.getSession(false).getAttribute("CONNECT_DESKTOP_ATTEMPT_ID"));
+    }
+
+    @Test
+    void otpLoginDropsDesktopBindingForDifferentAccount() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setSession(new org.springframework.mock.web.MockHttpSession());
+        request.getSession().setAttribute("USER_ID", 999L);
+        request.getSession().setAttribute("CONNECT_DESKTOP_ATTEMPT_ID", "att1");
+        when(authService.verifyPassword("person@example.test", "password")).thenReturn(principal);
+        when(loginOtpAuthenticationService.isOtpRequired(principal)).thenReturn(true);
+        when(loginOtpAuthenticationService.initiate(principal)).thenReturn(
+                new OtpService.LoginOtpIssue("internal-challenge", "004219",
+                        LocalDateTime.now().plusMinutes(5), LocalDateTime.now().plusMinutes(10),
+                        LocalDateTime.now().plusSeconds(60)));
+
+        ResponseEntity<?> response = controller.login(
+                LoginRequest.builder().email("person@example.test").password("password").build(),
+                request);
+
+        assertTrue(response.getStatusCode().is2xxSuccessful());
+        org.junit.jupiter.api.Assertions.assertNull(
+                request.getSession(false).getAttribute("CONNECT_DESKTOP_ATTEMPT_ID"));
+    }
 }

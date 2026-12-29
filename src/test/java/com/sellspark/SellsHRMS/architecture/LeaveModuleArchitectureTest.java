@@ -43,7 +43,7 @@ class LeaveModuleArchitectureTest {
             .that().haveNameNotMatching(
                     ".*\\.(LeaveServiceImpl|LeaveReconciliationServiceImpl|LeaveBalanceGuard"
                             + "|LeaveBalanceCalculator|LeaveTypeServiceImpl|LeaveBalanceAdjustmentServiceImpl"
-                            + "|LeaveYearRolloverServiceImpl)")
+                            + "|LeaveYearRolloverServiceImpl|LeaveMonthlyAccrualServiceImpl)")
             .should().callMethodWhere(target(owner(assignableTo(EmployeeLeaveBalanceRepository.class))))
             .because("balance rows must only be mutated by LeaveServiceImpl/heal/adjustments "
                     + "and read via LeaveBalanceGuard");

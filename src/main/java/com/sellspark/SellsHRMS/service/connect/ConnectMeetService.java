@@ -106,13 +106,18 @@ public class ConnectMeetService {
         return String.valueOf(principal.getId());
     }
 
+    /** The tenant sent to Connect is always the authenticated principal's organisation. */
+    private static String sourceTenantId(UserPrincipal principal) {
+        return String.valueOf(principal.getOrganisationId());
+    }
+
     @Transactional(readOnly = true)
     public Map<String, Object> list(UserPrincipal principal, String status) {
         requireEligible(principal);
         requireConfigured();
         Map<String, Object> remote;
         try {
-            remote = connect.listMeetings(sourceUserId(principal), status);
+            remote = connect.listMeetings(sourceTenantId(principal), sourceUserId(principal), status);
         } catch (ConnectMeetClient.ConnectMeetException ex) {
             throw mapConnect(ex);
         }
@@ -213,7 +218,7 @@ public class ConnectMeetService {
         body.put("sourceUserId", sourceUserId(principal));
 
         try {
-            Map<String, Object> created = connect.createMeeting(body);
+            Map<String, Object> created = connect.createMeeting(sourceTenantId(principal), body);
             applyRemote(row, created);
             meetings.save(row);
             Map<String, Object> out = new LinkedHashMap<>(created);
@@ -229,15 +234,30 @@ public class ConnectMeetService {
         }
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public Map<String, Object> retrieve(UserPrincipal principal, String ref) {
         requireEligible(principal);
         requireConfigured();
+        Map<String, Object> remote;
         try {
-            return connect.getMeeting(ref);
+            remote = connect.getMeeting(sourceTenantId(principal), ref);
         } catch (ConnectMeetClient.ConnectMeetException ex) {
             throw mapConnect(ex);
         }
+        String code = string(remote.get("meetingCode"));
+        if (code != null && !code.isBlank()) {
+            meetings.findByExternalRef(ref)
+                    .filter(r -> principal.getOrganisationId().equals(r.getOrganisationId()))
+                    .filter(r -> HrmsConnectMeeting.SYNC_SYNCED.equals(r.getSyncStatus()))
+                    .filter(r -> r.getMeetingCode() == null || r.getMeetingCode().isBlank())
+                    .ifPresent(row -> {
+                        // Read-only resolution of legacy rows: store the existing
+                        // Connect meeting code, never create another meeting.
+                        row.setMeetingCode(code);
+                        meetings.save(row);
+                    });
+        }
+        return remote;
     }
 
     @Transactional
@@ -248,7 +268,7 @@ public class ConnectMeetService {
         }
         requireConfigured();
         try {
-            Map<String, Object> result = connect.cancelMeeting(ref, sourceUserId(principal));
+            Map<String, Object> result = connect.cancelMeeting(sourceTenantId(principal), ref, sourceUserId(principal));
             syncLocal(principal, ref, result);
             return result;
         } catch (ConnectMeetClient.ConnectMeetException ex) {
@@ -264,7 +284,7 @@ public class ConnectMeetService {
         }
         requireConfigured();
         try {
-            Map<String, Object> result = connect.endMeeting(ref, sourceUserId(principal));
+            Map<String, Object> result = connect.endMeeting(sourceTenantId(principal), ref, sourceUserId(principal));
             syncLocal(principal, ref, result);
             return result;
         } catch (ConnectMeetClient.ConnectMeetException ex) {
@@ -277,7 +297,7 @@ public class ConnectMeetService {
         requireEligible(principal);
         requireConfigured();
         try {
-            Map<String, Object> remote = connect.searchEmployees(query);
+            Map<String, Object> remote = connect.searchEmployees(sourceTenantId(principal), query);
             // Keep Connect principal ids out of the HRMS-facing response: they
             // are internal identity material, not display identity.
             Object employees = remote.get("employees");
@@ -316,7 +336,7 @@ public class ConnectMeetService {
         body.put("participantType", "internal");
         body.put("participantSourceUserId", participantSourceUserId.trim());
         try {
-            return connect.inviteParticipant(ref, body);
+            return connect.inviteParticipant(sourceTenantId(principal), ref, body);
         } catch (ConnectMeetClient.ConnectMeetException ex) {
             throw mapConnect(ex);
         }
@@ -332,7 +352,7 @@ public class ConnectMeetService {
             body.put("device", device);
         }
         try {
-            return connect.joinToken(ref, body);
+            return connect.joinToken(sourceTenantId(principal), ref, body);
         } catch (ConnectMeetClient.ConnectMeetException ex) {
             throw mapConnect(ex);
         }
@@ -362,7 +382,7 @@ public class ConnectMeetService {
             body.put("timezone", row.getTimezone());
             body.put("sourceUserId", sourceUserId(principal));
             try {
-                Map<String, Object> created = connect.createMeeting(body);
+                Map<String, Object> created = connect.createMeeting(sourceTenantId(principal), body);
                 applyRemote(row, created);
                 meetings.save(row);
                 Map<String, Object> out = new LinkedHashMap<>(created);

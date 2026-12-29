@@ -14,6 +14,8 @@ import com.sellspark.SellsHRMS.service.payroll.PayrollCalculationService;
 import com.sellspark.SellsHRMS.service.payroll.StatutoryComputationEngineService;
 import com.sellspark.SellsHRMS.service.payroll.TaxComputationEngineService;
 import com.sellspark.SellsHRMS.util.FormulaExpressionEvaluator;
+import com.sellspark.SellsHRMS.util.payroll.PayrollMoney;
+import com.sellspark.SellsHRMS.util.payroll.PayrollRoundingPolicy;
 
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +23,8 @@ import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -53,10 +57,6 @@ public class PayrollCalculationServiceImpl implements PayrollCalculationService 
         LocalDate cycleStart = payRun.getStartDate();
         LocalDate cycleEnd = payRun.getEndDate();
 
-        // IMPORTANT: totalCycleDays must always be the FULL cycle length
-        // regardless of whether the org or employee joined mid-cycle.
-        // This is the denominator for pro-ration.
-        // We recompute from policy so it's always the canonical cycle length.
         long totalCycleDays = computeFullCycleDays(cycleStart, cycleEnd, org);
 
         List<SalarySlipDTO> slips = new ArrayList<>();
@@ -66,21 +66,18 @@ public class PayrollCalculationServiceImpl implements PayrollCalculationService 
             LocalDate doj = emp.getDateOfJoining();
             LocalDate dox = emp.getDateOfExit();
 
-            // Not joined yet by cycle end — skip
             if (doj != null && doj.isAfter(cycleEnd)) {
                 log.info("⏭ Skipping {} — joins {} after cycle end {}",
                         emp.getEmployeeCode(), doj, cycleEnd);
                 continue;
             }
 
-            // Already exited before cycle started — skip
             if (dox != null && dox.isBefore(cycleStart)) {
                 log.info("⏭ Skipping {} — exited {} before cycle start {}",
                         emp.getEmployeeCode(), dox, cycleStart);
                 continue;
             }
 
-            // Inactive employees — skip
             if (emp.getStatus() == Employee.EmployeeStatus.INACTIVE) {
                 log.info("⏭ Skipping {} — status INACTIVE", emp.getEmployeeCode());
                 continue;
@@ -93,25 +90,7 @@ public class PayrollCalculationServiceImpl implements PayrollCalculationService 
         return slips;
     }
 
-    /**
-     * Recomputes the full canonical cycle length.
-     * Even if payRun.startDate was adjusted for org boundary,
-     * pro-ration denominator must be the original full cycle.
-     *
-     * e.g. Cycle is always Feb 25 – Mar 24 = 28 days
-     * even if org joined Mar 10 and payRun.startDate = Mar 10
-     */
     private long computeFullCycleDays(LocalDate cycleStart, LocalDate cycleEnd, Organisation org) {
-        // cycleEnd is never adjusted — it's always the true end of the cycle.
-        // We recompute the true cycle start as the same day-of-month as cycleStart
-        // but in the month it belongs to, ignoring any org boundary adjustment.
-        // Since cycleEnd = nextCycleStart - 1, full length = cycleEnd - trueStart + 1
-        // trueStart day-of-month = same as cycleStart day-of-month (from policy)
-        // but we need the month it originally fell in.
-        //
-        // Simplest and most reliable: full cycle = cycleEnd.plusDays(1) minus one
-        // month.
-        // This gives us the true first day of this cycle regardless of any adjustment.
         LocalDate trueStart = cycleEnd.plusDays(1).minusMonths(1);
         long days = ChronoUnit.DAYS.between(trueStart, cycleEnd) + 1;
         log.info("📐 Full cycle days: {} [{} to {}] (payRun may start from adjusted date)",
@@ -134,7 +113,6 @@ public class PayrollCalculationServiceImpl implements PayrollCalculationService 
         LocalDate start = now.withDayOfMonth(1);
         LocalDate end = now.withDayOfMonth(now.lengthOfMonth());
 
-        // For manual preview we use calendar month — full cycle is the whole month
         long totalCycleDays = ChronoUnit.DAYS.between(start, end) + 1;
 
         PayRun dummyRun = new PayRun();
@@ -156,7 +134,6 @@ public class PayrollCalculationServiceImpl implements PayrollCalculationService 
             Organisation org,
             long totalCycleDays) {
 
-        // Prevent duplication
         Optional<SalarySlip> existing = slipRepository
                 .findByEmployee_IdAndPayRun_Id(assignment.getEmployee().getId(), payRun.getId());
         if (existing.isPresent()) {
@@ -172,49 +149,38 @@ public class PayrollCalculationServiceImpl implements PayrollCalculationService 
         LocalDate from = payRun.getStartDate();
         LocalDate to = payRun.getEndDate();
 
-        // ───── Attendance derived days ─────
-        // Query always uses full cycleStart→cycleEnd.
-        // Employees who joined mid-cycle simply won't have records before their DOJ,
-        // so paymentDays naturally reflects only days they were present.
         Map<String, Double> att = calculateAttendanceStats(assignment.getEmployee().getId(), from, to);
 
         log.info("Attendance stats: {}", att);
-        double workingDays = att.getOrDefault("WORKING_DAYS", 0.0); // = totalCycleDays always
-        double paymentDays = att.getOrDefault("PAYMENT_DAYS", 0.0); // = actual days paid
+        double workingDays = att.getOrDefault("WORKING_DAYS", 0.0);
+        double paymentDays = att.getOrDefault("PAYMENT_DAYS", 0.0);
         double lopDays = att.getOrDefault("LOP_DAYS", 0.0);
 
         // ───── Build runtime context for formulas ─────
         Map<String, Object> context = buildContext(assignment, org);
-        log.info("🧾 Context before att computation: {}", context);
+        log.debug("Context before attendance computation: keys={}", context.keySet());
 
         context.put("WORKING_DAYS", workingDays);
         context.put("PAYMENT_DAYS", paymentDays);
         context.put("LOP_DAYS", lopDays);
 
         List<SalarySlipComponent> slipComponents = new ArrayList<>();
-        Map<SalaryComponent, Double> componentValueMap = new HashMap<>();
+        Map<SalaryComponent, BigDecimal> componentValueMap = new HashMap<>();
 
-        double totalEarnings = 0.0;
-        double totalDeductions = 0.0;
+        BigDecimal totalEarnings = BigDecimal.ZERO;
+        BigDecimal totalDeductions = BigDecimal.ZERO;
 
         // ───── Step 1: Base Pay pro-rated against full cycle ─────
-        // PRO-RATION KEY CHANGE:
-        // denominator = totalCycleDays (full cycle length, e.g. 31)
-        // numerator = paymentDays (days actually paid, e.g. 12 for mid-joiner)
-        //
-        // Mid-cycle joiner example:
-        // Cycle Mar 1–31 = 31 days, joined Mar 20, present all 12 days
-        // pratedBase = 40,000 * (12 / 31) = 12,903.22 ✅
-        //
-        // Full month employee example:
-        // Cycle Mar 1–31 = 31 days, present 28 days, 3 LOP
-        // pratedBase = 40,000 * (28 / 31) = 36,129.03 ✅
-        //
-        // Using (paymentDays / workingDays) was WRONG for mid-joiners because
-        // workingDays = daysInPeriod from attendance query which equals totalCycleDays
-        // anyway — but kept here explicitly using totalCycleDays for clarity.
-        double pratedBase = round(assignment.getBasePay() * (paymentDays / totalCycleDays));
-        totalEarnings += pratedBase;
+        BigDecimal basePayBd = PayrollMoney.fromDouble(assignment.getBasePay());
+        BigDecimal paymentDaysBd = PayrollMoney.fromDouble(paymentDays);
+        BigDecimal totalCycleDaysBd = PayrollMoney.fromDouble(totalCycleDays);
+
+        BigDecimal pratedBase = PayrollMoney.round(
+                PayrollMoney.multiply(basePayBd,
+                        PayrollMoney.divide(paymentDaysBd, totalCycleDaysBd,
+                                PayrollRoundingPolicy.INTERMEDIATE_SCALE, PayrollRoundingPolicy.DIVISION_ROUNDING_MODE)));
+
+        totalEarnings = PayrollMoney.add(totalEarnings, pratedBase);
 
         slipComponents.add(createSlipComponent(
                 null, "Base Pay", "BASE", "EARNING", pratedBase,
@@ -222,10 +188,8 @@ public class PayrollCalculationServiceImpl implements PayrollCalculationService 
                         + " * (" + paymentDays + " / " + totalCycleDays + ")",
                 context));
 
-        // BASE in context is already pro-rated — all downstream formula components
-        // like HRA (BASE * 0.40) automatically get the correct pro-rated value
-        context.put("BASE", pratedBase);
-        context.put("COMP:BASE", pratedBase);
+        context.put("BASE", PayrollMoney.toDouble(pratedBase));
+        context.put("COMP:BASE", PayrollMoney.toDouble(pratedBase));
 
         // ───── Step 2: Loop Salary Structure Components ─────
         List<SalaryComponent> orderedComponents = SalaryComponentDependencySorter
@@ -242,55 +206,68 @@ public class PayrollCalculationServiceImpl implements PayrollCalculationService 
                     FormulaExpressionEvaluator.evaluateCondition(comp.getComponentCondition(), context),
                     comp.getAbbreviation());
 
-            double amount = computeComponentAmount(comp, context);
-            log.info("component {} -> amount {}", comp.getAbbreviation(), amount);
+            double amountDbl = computeComponentAmount(comp, context);
+            log.debug("Component {} computed", comp.getAbbreviation());
 
-            // dependsOnPaymentDays flag: for FIXED components that need explicit pro-ration
-            // (formula-based components are already pro-rated via BASE in context)
+            // dependsOnPaymentDays flag
             if (Boolean.TRUE.equals(comp.getDependsOnPaymentDays()) && totalCycleDays > 0) {
-                amount = amount * (paymentDays / totalCycleDays);
+                BigDecimal amountBd = PayrollMoney.fromDouble(amountDbl);
+                BigDecimal paymentRatio = PayrollMoney.divide(paymentDaysBd, totalCycleDaysBd,
+                        PayrollRoundingPolicy.INTERMEDIATE_SCALE, PayrollRoundingPolicy.DIVISION_ROUNDING_MODE);
+                amountBd = PayrollMoney.multiply(amountBd, paymentRatio);
+                amountDbl = PayrollMoney.toDouble(amountBd);
             }
-            amount = round(amount);
+            BigDecimal amountBd = PayrollMoney.round(PayrollMoney.fromDouble(amountDbl));
 
-            context.put(comp.getAbbreviation(), amount);
-            context.put("COMP:" + comp.getAbbreviation(), amount);
-            componentValueMap.put(comp, amount);
+            context.put(comp.getAbbreviation(), PayrollMoney.toDouble(amountBd));
+            context.put("COMP:" + comp.getAbbreviation(), PayrollMoney.toDouble(amountBd));
+            componentValueMap.put(comp, amountBd);
 
             slipComponents.add(createSlipComponent(
                     comp, comp.getName(), comp.getAbbreviation(),
-                    comp.getType().name(), amount, comp.getFormula(), context));
+                    comp.getType().name(), amountBd,
+                    comp.getFormula(), context));
 
-            log.info("component computed map -> {}", componentValueMap);
+            log.debug("Component computed map updated");
 
             if (comp.getType() == SalaryComponent.ComponentType.EARNING)
-                totalEarnings += amount;
+                totalEarnings = PayrollMoney.add(totalEarnings, amountBd);
             else
-                totalDeductions += amount;
+                totalDeductions = PayrollMoney.add(totalDeductions, amountBd);
         }
 
         // ───── Step 3: Statutory deductions ─────
+        LocalDate statutoryProcessingDate = (payRun != null && payRun.getEndDate() != null)
+                ? payRun.getEndDate() : LocalDate.now();
         Map<String, StatutoryResult> statutoryMap = statutoryEngine.computeDetailed(
-                assignment, componentValueMap, org);
+                assignment, convertComponentMapToDouble(componentValueMap), org, statutoryProcessingDate);
 
-        double totalEmployerContribution = 0.0;
+        BigDecimal totalEmployerContribution = BigDecimal.ZERO;
 
         for (var entry : statutoryMap.entrySet()) {
             StatutoryResult result = entry.getValue();
-            double empDed = round(result.employeeDeduction());
-            totalDeductions += empDed;
+            BigDecimal empDed = PayrollMoney.round(PayrollMoney.fromDouble(result.employeeDeduction()));
+            totalDeductions = PayrollMoney.add(totalDeductions, empDed);
             slipComponents.add(createStatutoryComponent(entry.getKey(), empDed, "Statutory"));
-            totalEmployerContribution += round(result.employerContribution());
+            BigDecimal orgContrib = PayrollMoney.round(PayrollMoney.fromDouble(result.employerContribution()));
+            totalEmployerContribution = PayrollMoney.add(totalEmployerContribution, orgContrib);
         }
 
         // ───── Step 4: Income tax (TDS) ─────
-        double tds = round(taxEngine.compute(assignment.getEmployee(), assignment, totalEarnings));
-        log.info("tds {}", tds);
-        if (tds > 0) {
-            totalDeductions += tds;
+        BigDecimal tds = PayrollMoney.round(PayrollMoney.fromDouble(
+                taxEngine.compute(assignment.getEmployee(), assignment, PayrollMoney.toDouble(totalEarnings))));
+        log.debug("TDS computed");
+        if (PayrollMoney.isPositive(tds)) {
+            totalDeductions = PayrollMoney.add(totalDeductions, tds);
             slipComponents.add(createStatutoryComponent("INCOME TAX (TDS)", tds, "Income Tax Slab Calculation"));
         }
 
         // ───── Step 5: Build and save slip ─────
+        BigDecimal grossRounded = PayrollMoney.round(totalEarnings);
+        BigDecimal dedRounded = PayrollMoney.round(totalDeductions);
+        BigDecimal netRounded = PayrollMoney.round(PayrollMoney.subtract(totalEarnings, totalDeductions));
+        BigDecimal employerContribRounded = PayrollMoney.round(totalEmployerContribution);
+
         SalarySlip slip = SalarySlip.builder()
                 .status(SalarySlip.SlipStatus.GENERATED)
                 .organisation(org)
@@ -300,10 +277,10 @@ public class PayrollCalculationServiceImpl implements PayrollCalculationService 
                 .workingDays(workingDays)
                 .paymentDays(paymentDays)
                 .lopDays(lopDays)
-                .grossPay(round(totalEarnings))
-                .totalDeductions(round(totalDeductions))
-                .statutoryContributionOrg(round(totalEmployerContribution))
-                .netPay(round(totalEarnings - totalDeductions))
+                .grossPay(PayrollMoney.toDouble(grossRounded))
+                .totalDeductions(PayrollMoney.toDouble(dedRounded))
+                .statutoryContributionOrg(PayrollMoney.toDouble(employerContribRounded))
+                .netPay(PayrollMoney.toDouble(netRounded))
                 .components(slipComponents)
                 .build();
 
@@ -313,23 +290,21 @@ public class PayrollCalculationServiceImpl implements PayrollCalculationService 
         slipRepository.save(slip);
 
         SalarySlipDTO dto = mapToDTO(slip);
-        log.info("Salary slip DTO: {}", dto);
+        log.debug("Salary slip generated for employee {}", assignment.getEmployee().getId());
 
         return dto;
     }
 
-    // Once all slips are generated in a pay run,
-    // you can asynchronously generate all PDFs (to avoid blocking payroll
-    // processing) using:
-    // @Async("fileProcessingExecutor")
-    // public void generateAndStorePdfAsync(SalarySlip slip, Organisation org,
-    // PayRun payRun) { ... }
+    // Convert BigDecimal component map back to Double for statutory engine interface
+    private Map<SalaryComponent, Double> convertComponentMapToDouble(Map<SalaryComponent, BigDecimal> bdMap) {
+        Map<SalaryComponent, Double> result = new HashMap<>();
+        for (var entry : bdMap.entrySet()) {
+            result.put(entry.getKey(), PayrollMoney.toDouble(entry.getValue()));
+        }
+        return result;
+    }
 
-    // ───────────────────────────────────────────────
-    // Build runtime context for formulas
-    // ───────────────────────────────────────────────
     private Map<String, Object> buildContext(EmployeeSalaryAssignment assignment, Organisation org) {
-        log.info("base pay assignment {}", assignment.getBasePay());
         double basePay = Optional.ofNullable(assignment.getBasePay()).orElse(0.0);
         double varPay = Optional.ofNullable(assignment.getVariablePay()).orElse(0.0);
         Map<String, Object> ctx = new HashMap<>();
@@ -342,9 +317,6 @@ public class PayrollCalculationServiceImpl implements PayrollCalculationService 
         return ctx;
     }
 
-    // ───────────────────────────────────────────────
-    // Formula / Fixed / Percentage calculation
-    // ───────────────────────────────────────────────
     @Override
     public double computeComponentAmount(SalaryComponent comp, Map<String, Object> context) {
         log.info("--- computeComponentAmount START ---");
@@ -363,19 +335,16 @@ public class PayrollCalculationServiceImpl implements PayrollCalculationService 
                 }
                 double base = context.containsKey("BASE") ? ((Number) context.get("BASE")).doubleValue() : 0.0;
                 double percent = Optional.ofNullable(comp.getAmount()).orElse(0.0);
-                log.info("percent {}, base {}, yield {}", percent, base, base * (percent / 100.0));
+                log.debug("Percentage component computed");
                 yield base * (percent / 100.0);
             }
         };
 
-        log.info("Computed amount for {}: {}", comp.getAbbreviation(), resultAmount);
+        log.debug("Computed amount for {}", comp.getAbbreviation());
         log.info("--- computeComponentAmount END ---");
         return resultAmount;
     }
 
-    // ───────────────────────────────────────────────
-    // Attendance stats: Working, Payment, LOP
-    // ───────────────────────────────────────────────
     private Map<String, Double> calculateAttendanceStats(Long employeeId, LocalDate from, LocalDate to) {
         List<AttendanceSummary> records = attendanceSummaryRepository
                 .findByEmployeeIdAndAttendanceDateBetweenOrderByAttendanceDateDesc(employeeId, from, to);
@@ -411,9 +380,6 @@ public class PayrollCalculationServiceImpl implements PayrollCalculationService 
         return map;
     }
 
-    // ───────────────────────────────────────────────
-    // Convert to DTO
-    // ───────────────────────────────────────────────
     private SalarySlipDTO mapToDTO(SalarySlip slip) {
         EmployeeSalaryAssignment assignment = slip.getAssignment();
         Employee emp = slip.getEmployee();
@@ -433,17 +399,14 @@ public class PayrollCalculationServiceImpl implements PayrollCalculationService 
                 .grossPay(slip.getGrossPay())
                 .netPay(slip.getNetPay())
                 .totalDeductions(slip.getTotalDeductions())
-                // Pulling from Assignment
                 .monthlyGrossTarget(assignment.getMonthlyGrossTarget())
                 .monthlyNetTarget(assignment.getMonthlyNetTarget())
                 .annualCtc(assignment.getAnnualCtc())
                 .targetBreakdownJson(assignment.getTargetBreakdownJson())
-                // Bank Info
                 .bankName(bank != null ? bank.getBankName() : null)
                 .bankBranch(bank != null ? bank.getBranch() : null)
                 .bankAccountNumber(bank != null ? bank.getAccountNumber() : null)
                 .bankIfscCode(bank != null ? bank.getIfscCode() : null)
-                // Attendance Info
                 .workingDays(slip.getWorkingDays())
                 .paymentDays(slip.getPaymentDays())
                 .lopDays(slip.getLopDays())
@@ -469,17 +432,21 @@ public class PayrollCalculationServiceImpl implements PayrollCalculationService 
 
     @Override
     public SalarySlipDTO calculateTotals(SalarySlipDTO slipDTO) {
-        double gross = slipDTO.getComponents().stream()
-                .filter(c -> "EARNING".equalsIgnoreCase(c.getComponentType()))
-                .mapToDouble(SalarySlipComponentDTO::getAmount).sum();
+        BigDecimal gross = BigDecimal.ZERO;
+        BigDecimal ded = BigDecimal.ZERO;
 
-        double ded = slipDTO.getComponents().stream()
-                .filter(c -> "DEDUCTION".equalsIgnoreCase(c.getComponentType()))
-                .mapToDouble(SalarySlipComponentDTO::getAmount).sum();
+        for (SalarySlipComponentDTO c : slipDTO.getComponents()) {
+            BigDecimal amt = PayrollMoney.fromDouble(c.getAmount());
+            if ("EARNING".equalsIgnoreCase(c.getComponentType())) {
+                gross = PayrollMoney.add(gross, amt);
+            } else if ("DEDUCTION".equalsIgnoreCase(c.getComponentType())) {
+                ded = PayrollMoney.add(ded, amt);
+            }
+        }
 
-        slipDTO.setGrossPay(gross);
-        slipDTO.setTotalDeductions(ded);
-        slipDTO.setNetPay(gross - ded);
+        slipDTO.setGrossPay(PayrollMoney.toDouble(PayrollMoney.round(gross)));
+        slipDTO.setTotalDeductions(PayrollMoney.toDouble(PayrollMoney.round(ded)));
+        slipDTO.setNetPay(PayrollMoney.toDouble(PayrollMoney.round(PayrollMoney.subtract(gross, ded))));
         return slipDTO;
     }
 
@@ -487,30 +454,13 @@ public class PayrollCalculationServiceImpl implements PayrollCalculationService 
         return Math.round(val * 100.0) / 100.0;
     }
 
-    // private boolean hasLeaveBalance(Long employeeId, LeaveType leaveType,
-    // LocalDate periodStart) {
-    // String year = String.valueOf(periodStart.getYear());
-    // Optional<EmployeeLeaveBalance> balanceOpt = leaveBalanceRepository
-    // .findByEmployeeIdAndLeaveTypeIdAndLeaveYear(employeeId, leaveType.getId(),
-    // year);
-
-    // if (balanceOpt.isEmpty()) return false;
-
-    // EmployeeLeaveBalance b = balanceOpt.get();
-    // double available = (b.getOpeningBalance() + b.getAccrued() +
-    // b.getCarriedForward())
-    // - (b.getAvailed() + b.getEncashed());
-
-    // return available > 0;
-    // }
-
     @Override
     public SalarySlipDTO recalculateDeductions(Long employeeId, Long payRunId) {
-        return null; // future enhancement
+        return null;
     }
 
     private SalarySlipComponent createSlipComponent(SalaryComponent comp, String name, String abbr, String type,
-            double amount, String formula, Map<String, Object> context) {
+            BigDecimal amount, String formula, Map<String, Object> context) {
 
         String detailedLog = String.format(
                 "Formula: %s | Evaluated with %s | Result: %.2f",
@@ -518,55 +468,36 @@ public class PayrollCalculationServiceImpl implements PayrollCalculationService 
                 context.entrySet().stream()
                         .map(e -> e.getKey() + "=" + e.getValue())
                         .collect(Collectors.joining(", ")),
-                amount);
+                PayrollMoney.toDouble(amount));
         SalarySlipComponent slipComp = new SalarySlipComponent();
-        slipComp.setComponent(comp); // Can be null for Base Pay
+        slipComp.setComponent(comp);
         slipComp.setComponentName(name);
         slipComp.setComponentAbbreviation(abbr);
         slipComp.setComponentType(type);
-        slipComp.setAmount(round(amount));
+        slipComp.setAmount(PayrollMoney.toDouble(PayrollMoney.round(amount)));
         slipComp.setCalculationLog(detailedLog);
         slipComp.setIsStatutory(false);
         return slipComp;
     }
 
-    private SalarySlipComponent createStatutoryComponent(String name, double amount, String log) {
+    private SalarySlipComponent createStatutoryComponent(String name, BigDecimal amount, String log) {
         SalarySlipComponent statComp = new SalarySlipComponent();
         statComp.setComponentName(name);
-        statComp.setComponentAbbreviation(name); // Usually PF, ESI, TDS
+        statComp.setComponentAbbreviation(name);
         statComp.setComponentType("DEDUCTION");
-        statComp.setAmount(round(amount));
+        statComp.setAmount(PayrollMoney.toDouble(PayrollMoney.round(amount)));
         statComp.setCalculationLog(log);
         statComp.setIsStatutory(true);
         return statComp;
     }
 
-}
+    // Overload for double compatibility
+    private SalarySlipComponent createSlipComponent(SalaryComponent comp, String name, String abbr, String type,
+            double amount, String formula, Map<String, Object> context) {
+        return createSlipComponent(comp, name, abbr, type, PayrollMoney.fromDouble(amount), formula, context);
+    }
 
-/*
- * 
- * ### Complete picture of all three boundaries working together
- * ```
- * Org created: Mar 10, 2026
- * Cycle start day: 25
- * Today: Mar 30, 2026
- * 
- * Cycle Jan 25–Feb 24 → cycleEnd Feb 24 < Mar 10 → skipped entirely ✅
- * Cycle Feb 25–Mar 24 → cycleStart Feb 25 < Mar 10 → adjusted to Mar 10 ✅
- * PayRun saved as [Mar 10 – Mar 24]
- * totalCycleDays = 28 (Feb 25–Mar 24, full cycle)
- * paymentDays from attendance Mar 10–24 only
- * Cycle Mar 25–Apr 24 → full cycle, no adjustment needed ✅
- * 
- * Employee DOJ Mar 20:
- * Cycle Feb 25–Mar 24 (adjusted Mar 10–Mar 24):
- * attendance query Mar 10–Mar 24, but records only exist from Mar 20
- * paymentDays = days present Mar 20–24 = 5
- * salary = basePay * (5 / 28)
- * 
- * Cycle Mar 25–Apr 24:
- * full cycle, attended from Mar 25
- * paymentDays = all days present
- * salary = basePay * (paymentDays / 31)
- * 
- */
+    private SalarySlipComponent createStatutoryComponent(String name, double amount, String log) {
+        return createStatutoryComponent(name, PayrollMoney.fromDouble(amount), log);
+    }
+}

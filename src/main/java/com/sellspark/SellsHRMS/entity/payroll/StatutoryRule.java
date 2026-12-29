@@ -30,6 +30,16 @@ public class StatutoryRule {
     @Column(name = "effective_to")
     private LocalDate effectiveTo;
 
+    @Builder.Default
+    @Column(name = "version")
+    private Integer version = 1;
+
+    @Column(name = "country_code", length = 5)
+    private String countryCode;
+
+    @Column(name = "state_code", length = 5)
+    private String stateCode;
+
     @Column(name = "employer_contribution_percent")
     private Double employerContributionPercent;
 

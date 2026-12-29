@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.CookieManager;
 import java.net.CookiePolicy;
+import java.net.HttpCookie;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -358,10 +359,36 @@ class LeaveYearRolloverHttpTest {
     }
 
     private HttpResponse<String> postJson(HttpClient client, String url, String body) throws Exception {
-        return client.send(HttpRequest.newBuilder(URI.create(url))
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(body))
-                .build(),
+        String token = xsrfToken(client);
+        if (token == null) {
+            URI uri = URI.create(url);
+            get(client, uri.getScheme() + "://" + uri.getAuthority() + "/login");
+            token = xsrfToken(client);
+        }
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(url))
+                .header("Content-Type", "application/json");
+        if (token != null) {
+            request.header("X-XSRF-TOKEN", token);
+        }
+        return client.send(request.POST(HttpRequest.BodyPublishers.ofString(body)).build(),
                 HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static CookieManager cookieManager(HttpClient client) {
+        return client.cookieHandler()
+                .filter(CookieManager.class::isInstance)
+                .map(CookieManager.class::cast)
+                .orElse(null);
+    }
+
+    private static String xsrfToken(HttpClient client) {
+        CookieManager cm = cookieManager(client);
+        if (cm == null) {
+            return null;
+        }
+        return cm.getCookieStore().getCookies().stream()
+                .filter(c -> "XSRF-TOKEN".equals(c.getName()))
+                .map(HttpCookie::getValue)
+                .findFirst().orElse(null);
     }
 }

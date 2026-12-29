@@ -113,6 +113,7 @@ public class SecurityConfig {
                                                                 "/api/auth/otp/verify", "/api/auth/otp/resend",
                                                                 "/api/auth/otp/cancel",
                                                                 "/api/auth/register-superadmin",
+                                                                "/api/hrms/connect-desktop/begin",
                                                                 "/api/device/punch",
                                                                 "/actuator/health", "/actuator/info",
                                                                 "/verify/resume",

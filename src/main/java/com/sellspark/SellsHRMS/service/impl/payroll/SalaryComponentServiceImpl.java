@@ -32,7 +32,7 @@ public class SalaryComponentServiceImpl implements SalaryComponentService {
     // ------------------ CREATE ------------------
     @Override
     public SalaryComponentDTO createComponent(SalaryComponentDTO dto) {
-        log.info("Creating salary component: {}", dto);
+        log.debug("Creating salary component: {}", dto.getAbbreviation());
         Organisation org = organisationRepository.findById(dto.getOrganisationId())
                 .orElseThrow(() -> new ResourceNotFoundException("Organisation not found"));
 

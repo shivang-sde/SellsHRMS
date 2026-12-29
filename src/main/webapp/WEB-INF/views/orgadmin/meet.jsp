@@ -1,7 +1,10 @@
 <%@ page contentType="text/html;charset=UTF-8" %>
 <%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 
-<div class="container py-4">
+<div class="container py-4" id="meetPage"
+  data-connect-api-base-url="${fn:escapeXml(connectApiBaseUrl)}"
+  data-connect-app-base-url="${fn:escapeXml(connectAppBaseUrl)}">
   <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
     <div>
       <h3 class="mb-0">Meet</h3>
@@ -57,6 +60,7 @@
   </div>
 
   <div id="meetListStatus" class="mb-2" role="status" aria-live="polite">Loading meetings…</div>
+  <div id="meetJoinStatus" class="mb-2" role="status" aria-live="polite"></div>
   <div id="meetList" class="row g-3"></div>
   <div id="meetEmpty" class="alert alert-info" style="display:none">No meetings yet.</div>
 </div>

@@ -74,6 +74,14 @@ public class PayRunServiceImpl implements PayRunService {
                 PayRun payRun = payRunRepo.findById(payRunId)
                                 .orElseThrow(() -> new ResourceNotFoundException("PayRun not found"));
 
+                // Only READY status may enter the calculation workflow.
+                // Reject if the PayRun is already in a terminal or processing state.
+                if (payRun.getStatus() != PayRun.PayRunStatus.READY) {
+                        String msg = "PayRun status [" + payRun.getStatus().name() + "] is not eligible for processing. Only READY status may be processed.";
+                        log.warn(msg);
+                        throw new IllegalStateException(msg);
+                }
+
                 Long orgId = payRun.getOrganisation().getId();
 
                 // Trigger full payroll computation

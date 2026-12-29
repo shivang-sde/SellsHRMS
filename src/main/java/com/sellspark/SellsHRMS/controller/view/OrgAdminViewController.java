@@ -146,6 +146,8 @@ public class OrgAdminViewController {
         model.addAttribute("pageTitle", "Meet");
         model.addAttribute("contentPage", "orgadmin/meet");
         model.addAttribute("pageScript", "orgadmin/meet");
+        model.addAttribute("connectApiBaseUrl", connectApiBaseUrl);
+        model.addAttribute("connectAppBaseUrl", connectAppBaseUrl);
         return "layout/main-layout";
     }
 

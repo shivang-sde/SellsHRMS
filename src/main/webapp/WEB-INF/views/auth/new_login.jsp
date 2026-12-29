@@ -1131,6 +1131,25 @@
             </section>
 
 
+            <!-- Desktop approval panel -->
+            <section id="desktopApprovalPanel" class="d-none mt-2">
+                <div class="alert alert-info small">
+                    Approve sign-in for <strong>Sellspark Connect desktop app</strong>.
+                    Open your Sellspark Connect desktop app, read the code shown there, and type it below.
+                </div>
+                <div id="desktopMsg" aria-live="polite"></div>
+                <form id="desktopApprovalForm">
+                    <div class="mb-3">
+                        <label for="desktopUserCode" class="form-label">User code from desktop app</label>
+                        <input type="text" class="form-control" id="desktopUserCode" placeholder="XXXX-XXXX" required>
+                    </div>
+                    <button type="submit" class="btn btn-login" id="approveDesktopBtn">
+                        <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                        <span>Approve <i class="fa-solid fa-arrow-right ms-1"></i></span>
+                    </button>
+                </form>
+            </section>
+
             <!-- Footer -->
 
             <div class="form-footer">
@@ -1256,6 +1275,34 @@
     $(document).ready(function () {
 
         let resendTimer = null;
+        let desktopBound = false;
+
+        // Desktop auth fragment handling: read attempt params, remove from URL, bind via begin.
+        (function initDesktopAuth() {
+            const hash = window.location.hash || '';
+            if (!hash || hash.indexOf('desktop_auth=') === -1) return;
+            const params = new URLSearchParams(hash.replace(/^#/, ''));
+            const attemptId = params.get('desktop_auth');
+            const state = params.get('desktop_state');
+            if (window.history && window.history.replaceState) {
+                window.history.replaceState(null, '', window.location.pathname + window.location.search);
+            }
+            if (!attemptId || !state) return;
+            $.ajax({
+                type: 'POST',
+                url: '/api/hrms/connect-desktop/begin',
+                contentType: 'application/json',
+                data: JSON.stringify({ desktopAuth: attemptId, desktopState: state }),
+                xhrFields: { withCredentials: true },
+                success: function (res) {
+                    if (res && res.ok) { desktopBound = true; }
+                },
+                error: function (jqXHR) {
+                    const msg = jqXHR.responseJSON && (jqXHR.responseJSON.error || jqXHR.responseJSON.message);
+                    showLoginMessage('Desktop sign-in request could not be verified. ' + (msg || 'Please start again from the desktop app.'));
+                }
+            });
+        })();
 
 
         // =====================================
@@ -1657,6 +1704,13 @@
 
         function redirectAfterLogin(response) {
 
+            if (desktopBound) {
+                // Show explicit approval screen; no automatic authorization.
+                $("#loginForm, .form-footer, #otpLoginPanel").addClass("d-none");
+                $("#desktopApprovalPanel").removeClass("d-none");
+                return;
+            }
+
             if ($("#otpLoginPanel").is(":visible")) {
 
                 showOtpMessage(
@@ -1777,9 +1831,42 @@
 
             });
 
-        });
+                    });
 
-    });
+            // Desktop approval submit
+            $("#desktopApprovalForm").on("submit", function (e) {
+                e.preventDefault();
+                const btn = $("#approveDesktopBtn").addClass("loading").attr("disabled", true);
+                $("#desktopMsg").empty();
+                const userCode = $("#desktopUserCode").val();
+                $.ajax({
+                    type: "POST",
+                    url: "/api/hrms/connect-desktop/authorize",
+                    contentType: "application/json",
+                    data: JSON.stringify({ userCode: userCode }),
+                    xhrFields: { withCredentials: true },
+                    success: function (response) {
+                        if (response && response.callbackUrl) {
+                            window.location.href = response.callbackUrl;
+                        } else {
+                            $("#desktopMsg").empty().append(
+                                $("<div>").addClass("alert alert-danger").text("Approval failed. Please try again.")
+                            );
+                        }
+                    },
+                    error: function (jqXHR) {
+                        const msg = jqXHR.responseJSON && (jqXHR.responseJSON.error || jqXHR.responseJSON.message);
+                        $("#desktopMsg").empty().append(
+                            $("<div>").addClass("alert alert-danger").text(msg || "Approval failed. Please try again.")
+                        );
+                    },
+                    complete: function () {
+                        btn.removeClass("loading").attr("disabled", false);
+                    }
+                });
+            });
+
+        });
 </script>
 
 </body>
