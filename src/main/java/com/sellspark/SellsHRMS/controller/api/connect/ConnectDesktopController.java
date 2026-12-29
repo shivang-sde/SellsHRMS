@@ -16,6 +16,8 @@ import com.sellspark.SellsHRMS.service.connect.ConnectDesktopClient;
 import com.sellspark.SellsHRMS.service.connect.ConnectHandoffTokenSigner;
 import com.sellspark.SellsHRMS.service.connect.SignedConnectHandoffToken;
 
+import java.util.Optional;
+
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 
@@ -29,7 +31,7 @@ public class ConnectDesktopController {
     private static final String SESSION_SOURCE = "CONNECT_DESKTOP_SOURCE";
 
     private final ConnectDesktopClient desktopClient;
-    private final ConnectHandoffTokenSigner tokenSigner;
+    private final Optional<ConnectHandoffTokenSigner> tokenSigner;
 
     /**
      * Begin: unauthenticated or pre-auth. Accepts desktopAuth + desktopState from browser.
@@ -77,9 +79,13 @@ public class ConnectDesktopController {
             return ResponseEntity.status(401).body(Map.of("error", "unauthenticated"));
         }
         // Sign handoff token
+        ConnectHandoffTokenSigner signer = tokenSigner.orElse(null);
+        if (signer == null) {
+            return ResponseEntity.status(503).body(Map.of("error", "signing_unavailable"));
+        }
         SignedConnectHandoffToken signed;
         try {
-            signed = tokenSigner.sign(principal);
+            signed = signer.sign(principal);
         } catch (Exception ex) {
             log.error("connect-desktop signing failed");
             return ResponseEntity.status(503).body(Map.of("error", "signing_unavailable"));

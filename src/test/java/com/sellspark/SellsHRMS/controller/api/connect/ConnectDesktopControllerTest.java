@@ -47,7 +47,7 @@ class ConnectDesktopControllerTest {
     void setUp() {
         desktopClient = mock(ConnectDesktopClient.class);
         ConnectHandoffTokenSigner signer = new ConnectHandoffTokenSigner((RSAPrivateKey) keyPair.getPrivate(), "kid");
-        ConnectDesktopController controller = new ConnectDesktopController(desktopClient, signer);
+        ConnectDesktopController controller = new ConnectDesktopController(desktopClient, java.util.Optional.of(signer));
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .build();
