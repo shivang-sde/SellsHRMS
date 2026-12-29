@@ -32,6 +32,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import java.time.LocalDate;
+
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -199,9 +201,30 @@ public class EmployeeSalaryAssignmentServiceImpl implements EmployeeSalaryAssign
 
     @Override
     public void calculateAndSetBaseline(EmployeeSalaryAssignment assignment) {
+        if (assignment.getSalaryStructure() == null) {
+            return;
+        }
+        LocalDate processingDate = assignment.getEffectiveFrom();
+        if (processingDate == null) {
+            throw new IllegalArgumentException(
+                    "Cannot calculate baseline: no processing date available "
+                            + "(assignment.effectiveFrom is null and no explicit processing date supplied)");
+        }
+        calculateAndSetBaseline(assignment, processingDate);
+    }
+
+    @Override
+    public void calculateAndSetBaseline(EmployeeSalaryAssignment assignment, LocalDate processingDate) {
         SalaryStructure structure = assignment.getSalaryStructure();
         if (structure == null)
             return;
+        LocalDate effectiveProcessingDate = (processingDate != null)
+                ? processingDate : assignment.getEffectiveFrom();
+        if (effectiveProcessingDate == null) {
+            throw new IllegalArgumentException(
+                    "Cannot calculate baseline: no processing date available "
+                            + "(neither explicit processing date nor assignment.effectiveFrom supplied)");
+        }
 
         // Simulate context for 100% attendance
         Map<String, Object> context = new HashMap<>();
@@ -251,7 +274,8 @@ public class EmployeeSalaryAssignmentServiceImpl implements EmployeeSalaryAssign
         // Get Employee & Employer Statutory amounts
         // This is the "hidden" cost like Employer PF contribution
         Map<String, StatutoryResult> statutory = statutoryEngine.computeDetailed(
-                assignment, componentValueMap, assignment.getOrganisation());
+                assignment, componentValueMap, assignment.getOrganisation(),
+                effectiveProcessingDate);
 
         // Sum up only Employer Contributions for CTC
         double totalEmpStatutory = statutory.values().stream().mapToDouble(StatutoryResult::employeeDeduction).sum();

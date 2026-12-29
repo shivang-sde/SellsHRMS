@@ -69,15 +69,18 @@ public class StatutoryComputationEngineImpl implements StatutoryComputationEngin
                     .filter(m -> m.getSalaryComponent() != null)
                     .collect(Collectors.toList());
 
+            // Mapped salary components are mandatory in production (schema requires
+            // salary_component_id). An unmapped base-pay fallback is not reachable
+            // there, so we do not carry dead code that could mask a missing mapping.
+            if (mappedComponents.isEmpty()) {
+                log.warn("⚠️ No mapped salary components for statutory {} — skipping", statutory.getCode());
+                continue;
+            }
+
             BigDecimal totalBase = BigDecimal.ZERO;
-            if (!mappedComponents.isEmpty()) {
-                for (StatutoryComponentMapping mapping : mappedComponents) {
-                    Double compValue = componentValues.getOrDefault(mapping.getSalaryComponent(), 0.0);
-                    totalBase = PayrollMoney.add(totalBase, PayrollMoney.fromDouble(compValue));
-                }
-            } else {
-                totalBase = PayrollMoney.fromDouble(
-                        (assignment != null && assignment.getBasePay() != null) ? assignment.getBasePay() : 0.0);
+            for (StatutoryComponentMapping mapping : mappedComponents) {
+                Double compValue = componentValues.getOrDefault(mapping.getSalaryComponent(), 0.0);
+                totalBase = PayrollMoney.add(totalBase, PayrollMoney.fromDouble(compValue));
             }
 
             log.info("🔹 Statutory [{}] Consolidated Total Base: {}", statutory.getCode(), totalBase);
@@ -106,16 +109,15 @@ public class StatutoryComputationEngineImpl implements StatutoryComputationEngin
             try {
                 rules = ruleRepository.findEffectiveRulesByJurisdiction(
                         statutory.getId(), orgCountryCode, orgStateCode, effectiveDate);
-            } catch (Exception e) {
-                // Fall back to all rules if jurisdiction query fails
-                rules = ruleRepository.findByStatutoryComponentId(statutory.getId());
+            } catch (org.springframework.dao.DataAccessException e) {
+                log.error("Jurisdiction rule query failed for statutory {}", statutory.getCode(), e);
+                throw new IllegalStateException("Unable to resolve statutory rules for " + statutory.getCode(), e);
             }
             if (rules.isEmpty()) {
-                // Fall back to all rules for this component
-                rules = ruleRepository.findByStatutoryComponentId(statutory.getId());
-            }
-            if (rules.isEmpty())
+                log.warn("No effective statutory rule for {} in jurisdiction {}/{} on {}",
+                        statutory.getCode(), orgCountryCode, orgStateCode, effectiveDate);
                 continue;
+            }
             StatutoryRule rule = getEffectiveRule(rules, effectiveDate);
             if (rule == null) {
                 log.warn("No effective statutory rule found for {} on {}", statutory.getCode(), effectiveDate);
@@ -127,14 +129,15 @@ public class StatutoryComputationEngineImpl implements StatutoryComputationEngin
             BigDecimal maxSal = PayrollMoney.fromDouble(rule.getMaxApplicableSalary() != null ? rule.getMaxApplicableSalary() : totalBase.doubleValue());
 
             BigDecimal effectiveBase = totalBase;
-            if (PayrollMoney.lessThanOrEqual(effectiveBase, minSal) && minSal.compareTo(BigDecimal.ZERO) > 0) {
-                // Below threshold
-                if (totalBase.compareTo(minSal) < 0) {
-                    log.warn("⚠️ Base {} is below threshold {}. Setting to 0.", totalBase, minSal);
-                    effectiveBase = BigDecimal.ZERO;
-                }
+            if (minSal.compareTo(BigDecimal.ZERO) > 0 && totalBase.compareTo(minSal) < 0) {
+                // Below minimum applicable salary → no contribution
+                log.warn("⚠️ Base {} is below threshold {}. Setting to 0.", totalBase, minSal);
+                effectiveBase = BigDecimal.ZERO;
             } else {
-                effectiveBase = PayrollMoney.min(totalBase, maxSal);
+                // Apply maximum applicable salary cap (if present)
+                if (rule.getMaxApplicableSalary() != null) {
+                    effectiveBase = PayrollMoney.min(totalBase, maxSal);
+                }
             }
 
             // 7. Compute Contributions
@@ -208,11 +211,13 @@ public class StatutoryComputationEngineImpl implements StatutoryComputationEngin
         }
 
         if (effective.size() > 1) {
-            // Check for truly overlapping effective periods
+            // Supersession model (documented): a rule with a higher version
+            // supersedes a lower-version rule when their effective periods
+            // overlap. Overlapping rules of the SAME version are ambiguous and
+            // are rejected. Adjacent (non-overlapping) periods never conflict.
             StatutoryRule first = effective.get(0);
             for (int i = 1; i < effective.size(); i++) {
                 StatutoryRule current = effective.get(i);
-                // If both rules have the same version, it's ambiguous
                 Integer v1 = first.getVersion() != null ? first.getVersion() : 0;
                 Integer v2 = current.getVersion() != null ? current.getVersion() : 0;
                 if (v1.equals(v2)) {

@@ -39,6 +39,10 @@ public class StatutoryComponentMappingServiceImpl implements StatutoryComponentM
         StatutoryComponent statutoryComponent = statutoryComponentRepository.findById(dto.getStatutoryComponentId())
                 .orElseThrow(() -> new ResourceNotFoundException("Statutory Component not found"));
 
+        if (statutoryComponent.getRules() == null || statutoryComponent.getRules().isEmpty()) {
+            throw new InvalidOperationException("Statutory component has no rules configured");
+        }
+
         SalaryComponent salaryComponent = salaryComponentRepository.findById(dto.getSalaryComponentId())
                 .orElseThrow(() -> new ResourceNotFoundException("Salary Component not found"));
 
@@ -82,10 +86,15 @@ public class StatutoryComponentMappingServiceImpl implements StatutoryComponentM
             mapping.setEmployerPercent(dto.getEmployerPercent());
         if (dto.getCustomRuleConfig() != null)
             mapping.setCustomRuleConfig(dto.getCustomRuleConfig());
-        // if (dto.getCountryCode() != null)
-        // mapping.setCountryCode(dto.getCountryCode());
-        // if (dto.getStateCode() != null)
-        // mapping.setStateCode(dto.getStateCode());
+        // Preserve existing jurisdiction when an optional field is omitted.
+        if (dto.getCountryCode() != null) {
+            String cc = dto.getCountryCode().trim().toUpperCase();
+            mapping.setCountryCode(cc.isEmpty() ? null : cc);
+        }
+        if (dto.getStateCode() != null) {
+            String sc = dto.getStateCode().trim().toUpperCase();
+            mapping.setStateCode(sc.isEmpty() ? null : sc);
+        }
         if (dto.getActive() != null)
             mapping.setActive(dto.getActive());
         if (dto.getIncludeInCalculation() != null)

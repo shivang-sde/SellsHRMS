@@ -13,6 +13,11 @@ public class StatutoryRuleDTO {
 
     private Long id;
 
+    private Integer version;
+
+    private String countryCode;
+    private String stateCode;
+
     private Long statutoryComponentId;
 
     private LocalDate effectiveFrom;

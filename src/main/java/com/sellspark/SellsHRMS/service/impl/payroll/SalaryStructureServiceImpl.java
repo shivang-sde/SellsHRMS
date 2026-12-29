@@ -84,6 +84,7 @@ public class SalaryStructureServiceImpl implements SalaryStructureService {
             tempAssignment.setBasePay(assignment.getBasePay());
             tempAssignment.setEmployee(assignment.getEmployee());
             tempAssignment.setOrganisation(assignment.getOrganisation());
+            tempAssignment.setEffectiveFrom(assignment.getEffectiveFrom());
 
             // Use a dummy structure with the NEW components
             SalaryStructure tempStructure = new SalaryStructure();

@@ -141,6 +141,9 @@ public class StatutorySetupServiceImpl implements StatutorySetupService {
     private StatutoryRuleDTO mapEntityToDto(StatutoryRule e) {
         return StatutoryRuleDTO.builder()
                 .id(e.getId())
+                .version(e.getVersion() != null ? e.getVersion() : 1)
+                .countryCode(e.getCountryCode())
+                .stateCode(e.getStateCode())
                 .statutoryComponentId(e.getStatutoryComponent() != null ? e.getStatutoryComponent().getId() : null)
                 .effectiveFrom(e.getEffectiveFrom())
                 .effectiveTo(e.getEffectiveTo())
@@ -155,6 +158,29 @@ public class StatutorySetupServiceImpl implements StatutorySetupService {
     }
 
     private void mapDtoToEntity(StatutoryRuleDTO d, StatutoryRule e) {
+        if (d.getVersion() != null) {
+            if (d.getVersion() < 1) {
+                throw new IllegalArgumentException("version must be >= 1");
+            }
+            e.setVersion(d.getVersion());
+        } else if (e.getVersion() == null) {
+            e.setVersion(1);
+        }
+        // Preserve existing jurisdiction when an optional field is omitted.
+        if (d.getCountryCode() != null) {
+            String cc = d.getCountryCode().trim().toUpperCase();
+            if (!cc.isEmpty() && cc.length() > 5) {
+                throw new IllegalArgumentException("countryCode must be at most 5 characters");
+            }
+            e.setCountryCode(cc.isEmpty() ? null : cc);
+        }
+        if (d.getStateCode() != null) {
+            String sc = d.getStateCode().trim().toUpperCase();
+            if (!sc.isEmpty() && sc.length() > 5) {
+                throw new IllegalArgumentException("stateCode must be at most 5 characters");
+            }
+            e.setStateCode(sc.isEmpty() ? null : sc);
+        }
         e.setEffectiveFrom(d.getEffectiveFrom());
         e.setEffectiveTo(d.getEffectiveTo());
         e.setEmployerContributionPercent(d.getEmployerContributionPercent());

@@ -28,8 +28,8 @@ public class Employee {
     private Long id;
 
     // ------------- BASIC IDENTIFIERS ----------------
-    @Column(unique = true, nullable = false)
-    private String employeeCode; // Human-readable employee ID
+    @Column(nullable = false)
+    private String employeeCode; // Human-readable employee ID, unique within an organisation
 
     private String firstName;
     private String lastName;

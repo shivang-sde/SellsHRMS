@@ -33,6 +33,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -62,10 +63,11 @@ public class EmployeeServiceImpl implements EmployeeService {
     private final NotificationEventPublisher notificationEventPublisher;
 
     @Override
+    @Transactional
     public EmployeeResponse create(EmployeeCreateRequest req) {
 
         Long orgId = req.getOrganisationId();
-        Organisation org = orgRepo.findById(orgId)
+        Organisation org = orgRepo.findByIdForUpdate(orgId)
                 .orElseThrow(() -> new HRMSException(
                         "Organisation not found.",
                         "ORG_NOT_FOUND",
@@ -90,15 +92,22 @@ public class EmployeeServiceImpl implements EmployeeService {
                         "Role not found with Id " + desig.getRole().getId() + ". " + "Please create a role first",
                         "ROLE_NOT_FOUND", HttpStatus.NOT_FOUND));
 
-        // Generate Employee Code
+        // Generate Employee Code, skipping any code already used in this organisation
         String prefix = org.getEmpPrefix() != null ? org.getEmpPrefix() : "ORG";
         Integer padding = org.getPadding() != null ? org.getPadding() : 3;
-        Integer nextSeq = (org.getEmpSequence() == null ? 1 : org.getEmpSequence() + 1);
+        int nextSeq = (org.getEmpSequence() == null ? 1 : org.getEmpSequence() + 1);
         String empCode = String.format("%s%0" + padding + "d", prefix.toUpperCase(), nextSeq);
+        while (employeeRepo.existsByOrganisationIdAndEmployeeCode(orgId, empCode)) {
+            nextSeq++;
+            empCode = String.format("%s%0" + padding + "d", prefix.toUpperCase(), nextSeq);
+        }
 
-        Employee emp = mapRequestToEntity(new Employee(), req);
+        Employee emp = mapRequestToEntity(new Employee(), req, org);
         emp.setEmployeeCode(empCode); // setting up emp code;
         employeeRepo.save(emp);
+
+        org.setEmpSequence(nextSeq);
+        orgRepo.save(org);
 
         User user = userService.createEmpUser(
                 emp.getId(),
@@ -107,9 +116,6 @@ public class EmployeeServiceImpl implements EmployeeService {
                 orgRole.getName(), // system role for employees in all org it is not org dependednt instead it is
                                    // plateform dependednt and fix.
                 req.getOrganisationId());
-
-        org.setEmpSequence(nextSeq);
-        orgRepo.save(org);
 
         notificationEventPublisher.publish(
                 NotificationEventData.builder()
@@ -275,6 +281,12 @@ public class EmployeeServiceImpl implements EmployeeService {
     // ================ Mapping Layer =================
 
     private Employee mapRequestToEntity(Employee emp, EmployeeCreateRequest req) {
+        Organisation organisation = orgRepo.findById(req.getOrganisationId())
+                .orElseThrow(() -> new OrganisationNotFoundException(req.getOrganisationId()));
+        return mapRequestToEntity(emp, req, organisation);
+    }
+
+    private Employee mapRequestToEntity(Employee emp, EmployeeCreateRequest req, Organisation organisation) {
 
         // Basic
         emp.setFirstName(req.getFirstName());
@@ -316,9 +328,7 @@ public class EmployeeServiceImpl implements EmployeeService {
             emp.setPermanentAddress(mapAddress(req.getPermanentAddress()));
 
         // Organisation
-        emp.setOrganisation(
-                orgRepo.findById(req.getOrganisationId())
-                        .orElseThrow(() -> new OrganisationNotFoundException(req.getOrganisationId())));
+        emp.setOrganisation(organisation);
 
         // Department
         if (req.getDepartmentId() != null)

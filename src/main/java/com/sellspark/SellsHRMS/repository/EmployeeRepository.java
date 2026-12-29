@@ -23,6 +23,8 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
 
         Optional<Employee> findByOrganisationIdAndEmployeeCode(Long organisationId, String employeeCode);
 
+        boolean existsByOrganisationIdAndEmployeeCode(Long organisationId, String employeeCode);
+
         Optional<Employee> findByOrganisationIdAndBiometricId(Long organisationId, String biometricId);
 
         Optional<Employee> findByEmail(String email);

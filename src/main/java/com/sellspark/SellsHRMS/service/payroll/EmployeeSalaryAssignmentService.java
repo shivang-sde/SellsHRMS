@@ -11,6 +11,12 @@ public interface EmployeeSalaryAssignmentService {
 
     void calculateAndSetBaseline(EmployeeSalaryAssignment assignment);
 
+    /**
+     * Calculate and set the baseline using the supplied processing date for
+     * statutory rule selection, so historical baselines are reproducible.
+     */
+    void calculateAndSetBaseline(EmployeeSalaryAssignment assignment, java.time.LocalDate processingDate);
+
     EmployeeSalaryAssignmentDTO updateAssignment(Long id, EmployeeSalaryAssignmentDTO dto);
 
     void deactivateAssignment(Long id);
