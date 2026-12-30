@@ -29,6 +29,9 @@
     // Cached config data (used when user clicks "Edit")
     let currentConfig = null;
 
+    // Tracks whether a connection test is currently running
+    let isTesting = false;
+
     // Masked sentinel values the backend returns for an existing password
     const MASKED_SENTINELS = new Set(['********', '••••••••', '<unchanged>']);
 
@@ -54,20 +57,40 @@
         togglePassword.addEventListener('click', togglePasswordVisibility);
         passwordField.addEventListener('input', () => updateTestButtonState());
 
-        // Real-time validation
+        // Real-time validation and button state for all relevant fields
+        ['smtpHost', 'smtpPort', 'username', 'fromEmail', 'password'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.addEventListener('input', () => updateTestButtonState());
+                el.addEventListener('blur', validateField);
+            }
+        });
         form.querySelectorAll('input[required]').forEach(input => {
             input.addEventListener('blur', validateField);
         });
     }
 
-    function updateTestButtonState() {
-        // On edit (existing config), the Test button needs a real password to work.
-        // Enable it only when the user has typed something; keep disabled otherwise.
-        if (configExists && !passwordField.value.trim()) {
-            testBtn.disabled = true;
-        } else {
-            testBtn.disabled = false;
+    function isTestFormValid() {
+        const requiredFields = ['smtpHost', 'smtpPort', 'username', 'fromEmail'];
+        for (const fieldId of requiredFields) {
+            const field = document.getElementById(fieldId);
+            if (!field || !field.value.trim()) {
+                return false;
+            }
         }
+        const password = passwordField.value.trim();
+        if (!password || MASKED_SENTINELS.has(password)) {
+            return false;
+        }
+        return true;
+    }
+
+    function updateTestButtonState() {
+        if (isTesting) {
+            testBtn.disabled = true;
+            return;
+        }
+        testBtn.disabled = !isTestFormValid();
     }
 
     function togglePasswordVisibility() {
@@ -283,7 +306,17 @@
         }
     }
 
-    async function handleTest() {
+    async function handleTest(e) {
+        if (e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        // Prevent repeated submissions while a test is running
+        if (isTesting) {
+            return;
+        }
+
         // Validate required fields first
         const requiredFields = ['smtpHost', 'smtpPort', 'username', 'fromEmail'];
         let isValid = true;
@@ -293,14 +326,17 @@
             if (!field.value.trim()) {
                 field.classList.add('is-invalid');
                 isValid = false;
+            } else {
+                field.classList.remove('is-invalid');
             }
         });
 
-        // When editing an existing config without typing a new password, we cannot test
-        // because the real password is not available.
-        if (configExists && !passwordField.value.trim()) {
-            showToast('warning', 'Please enter a password to test the connection');
-            return;
+        const password = passwordField.value.trim();
+        if (!password || MASKED_SENTINELS.has(password)) {
+            passwordField.classList.add('is-invalid');
+            isValid = false;
+        } else {
+            passwordField.classList.remove('is-invalid');
         }
 
         if (!isValid) {
@@ -314,18 +350,17 @@
             smtpPort: parseInt(document.getElementById('smtpPort').value),
             useTls: document.getElementById('useTls').checked,
             smtpUsername: document.getElementById('username').value.trim(),
-            smtpPassword: passwordField.value.trim(),
+            smtpPassword: password,
             fromEmail: document.getElementById('fromEmail').value.trim(),
             fromName: document.getElementById('fromName').value.trim(),
             isActive: document.getElementById('isActive').value === 'true',
-            dailyLimit: parseInt(document.getElementById('dailyLimit').value),
-            hourlyLimit: parseInt(document.getElementById('hourlyLimit').value)
+            dailyLimit: parseInt(document.getElementById('dailyLimit').value) || 1000,
+            hourlyLimit: parseInt(document.getElementById('hourlyLimit').value) || 100
         };
 
-        // Never send a masked sentinel as the real SMTP password
-        if (MASKED_SENTINELS.has(payload.smtpPassword)) {
-            payload.smtpPassword = '';
-        }
+        isTesting = true;
+        updateTestButtonState();
+        testBtn.innerHTML = '<i class="fa fa-spinner fa-spin me-1"></i>Testing...';
 
         try {
             showLoading(true);
@@ -338,16 +373,19 @@
                     'Your SMTP settings are working correctly. A test email was sent.');
                 showToast('success', 'SMTP test successful!');
             } else {
-                showTestResult('danger', '✗ Connection Failed',
-                    response.data?.message || 'Unable to connect to SMTP server');
+                const msg = response.data?.message || response.data?.error || 'Unable to connect to SMTP server';
+                showTestResult('danger', '✗ Connection Failed', msg);
             }
         } catch (error) {
-            const message = error.response?.data?.message || error.message || 'Test failed';
+            const message = error.response?.data?.message || error.response?.data?.error || error.message || 'Test failed';
             showTestResult('danger', '✗ Test Failed',
                 `Error: ${message}. Please verify your credentials and network.`);
             showErrorModal('SMTP Test Failed', message);
         } finally {
+            isTesting = false;
             showLoading(false);
+            testBtn.innerHTML = '<i class="fa fa-plug me-1"></i>Test Connection';
+            updateTestButtonState();
         }
     }
 

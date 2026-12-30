@@ -100,10 +100,13 @@ public class GlobalExceptionHandler {
                         InvalidSMTPConfigException ex) {
 
                 log.warn("Invalid SMTP configuration: {}", ex.getMessage());
+                String message = ex.getMessage();
+                if (message == null || message.isBlank()) {
+                        message = "Unable to connect to email server. Please verify your SMTP settings.";
+                }
                 return ResponseEntity.badRequest()
                                 .body(Map.of("error", "Configuration Error",
-                                                "message",
-                                                "Unable to connect to email server. Please verify your SMTP settings."));
+                                                "message", message));
         }
 
         @ExceptionHandler(NotificationDisabledException.class)

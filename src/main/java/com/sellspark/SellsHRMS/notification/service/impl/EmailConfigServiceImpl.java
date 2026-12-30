@@ -137,33 +137,57 @@ public class EmailConfigServiceImpl implements EmailConfigService {
         @Override
         public boolean testSmtpConnection(EmailConfigDTO dto) {
 
+                if (dto == null) {
+                        throw new InvalidSMTPConfigException("SMTP configuration is required");
+                }
+                if (dto.getSmtpHost() == null || dto.getSmtpHost().trim().isEmpty()) {
+                        throw new InvalidSMTPConfigException("SMTP host is required");
+                }
+                if (dto.getSmtpPort() == null) {
+                        throw new InvalidSMTPConfigException("SMTP port is required");
+                }
+                if (dto.getSmtpUsername() == null || dto.getSmtpUsername().trim().isEmpty()) {
+                        throw new InvalidSMTPConfigException("SMTP username is required");
+                }
+                if (dto.getSmtpPassword() == null || dto.getSmtpPassword().trim().isEmpty()) {
+                        throw new InvalidSMTPConfigException("SMTP password is required");
+                }
+                if (dto.getFromEmail() == null || dto.getFromEmail().trim().isEmpty()) {
+                        throw new InvalidSMTPConfigException("From email is required");
+                }
+
                 log.info("Testing SMTP connection for org: {},{},{},{}", dto.getOrgId(), dto.getSmtpHost(),
                                 dto.getSmtpPort(),
                                 dto.getSmtpUsername());
                 JavaMailSenderImpl mailSender = new JavaMailSenderImpl();
-                mailSender.setHost(dto.getSmtpHost());
+                mailSender.setHost(dto.getSmtpHost().trim());
                 mailSender.setPort(dto.getSmtpPort());
-                mailSender.setUsername(dto.getSmtpUsername());
+                mailSender.setUsername(dto.getSmtpUsername().trim());
                 mailSender.setPassword(dto.getSmtpPassword());
 
                 Properties props = mailSender.getJavaMailProperties();
                 props.put("mail.transport.protocol", "smtp");
                 props.put("mail.smtp.auth", "true");
 
-                // only use tls, ssl deprecated
+                // TLS / SSL support
                 if (Boolean.TRUE.equals(dto.getUseTls())) {
                         props.put("mail.smtp.starttls.enable", true);
                 }
+                if (Boolean.TRUE.equals(dto.getUseSsl())) {
+                        props.put("mail.smtp.ssl.enable", true);
+                }
                 // Short timeouts for testing
-                props.put("mail.smtp.connectiontimeout", "3000");
-                props.put("mail.smtp.timeout", "3000");
-                props.put("mail.debug", "true");
+                props.put("mail.smtp.connectiontimeout", "5000");
+                props.put("mail.smtp.timeout", "5000");
+                props.put("mail.smtp.writetimeout", "5000");
+                // Do not enable debug logging: it can expose SMTP credentials
+                props.put("mail.debug", "false");
 
                 try {
                         MimeMessage mimeMessage = mailSender.createMimeMessage();
                         MimeMessageHelper helper = new MimeMessageHelper(mimeMessage);
-                        helper.setFrom(dto.getFromEmail());
-                        helper.setTo("shivang.sellpark@gmail.com");
+                        helper.setFrom(dto.getFromEmail().trim());
+                        helper.setTo(dto.getFromEmail().trim());
                         helper.setSubject("SMTP Connection Test - Sellspark HRMS");
                         helper.setText("This is a test email to verify SMTP configuration.");
                         mailSender.send(mimeMessage);
@@ -171,10 +195,12 @@ public class EmailConfigServiceImpl implements EmailConfigService {
                                         dto.getSmtpHost(), dto.getOrgId());
                         return true;
                 } catch (Exception e) {
-                        log.error("SMTP test failed for org: {} - {}", dto.getOrgId(), e.getMessage());
-                        throw new InvalidSMTPConfigException(
-                                        "Failed to connect to SMTP server: " + e.getCause().getMessage() + " Cause2 "
-                                                        + e.getMessage());
+                        String detail = (e.getCause() != null && e.getCause().getMessage() != null
+                                        && !e.getCause().getMessage().isBlank())
+                                                ? e.getCause().getMessage()
+                                                : (e.getMessage() != null ? e.getMessage() : "Unknown error");
+                        log.warn("SMTP test failed for org: {} - {}", dto.getOrgId(), detail);
+                        throw new InvalidSMTPConfigException("Failed to connect to SMTP server: " + detail);
                 }
         }
 

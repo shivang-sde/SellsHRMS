@@ -3,6 +3,8 @@ package com.sellspark.SellsHRMS.notification.controller;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import jakarta.validation.Valid;
+
 import com.sellspark.SellsHRMS.payload.ApiResponse;
 import com.sellspark.SellsHRMS.notification.dto.EmailConfigDTO;
 import com.sellspark.SellsHRMS.notification.service.EmailConfigService;
@@ -28,10 +30,12 @@ public class EmailConfigRestController {
     }
 
     @PostMapping("/test")
-    public ResponseEntity<ApiResponse<Boolean>> testEmailConfig(@RequestBody EmailConfigDTO dto) {
+    public ResponseEntity<ApiResponse<Boolean>> testEmailConfig(@RequestBody @Valid EmailConfigDTO dto) {
         boolean testResult = emailConfigService.testSmtpConnection(dto);
-        return ResponseEntity.ok(ApiResponse.ok("SMTP connection test " + (testResult ? "successful" : "failed"),
-                testResult));
+        if (testResult) {
+            return ResponseEntity.ok(ApiResponse.ok("SMTP connection test successful", true));
+        }
+        return ResponseEntity.ok(ApiResponse.fail("SMTP connection test failed"));
     }
 
     @GetMapping("/org/{orgId}")
